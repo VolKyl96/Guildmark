@@ -1,0 +1,151 @@
+import { z } from "zod";
+import { KRONBURG_TOWN } from "../towns/kronburg";
+
+export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+  "toString",
+  "valueOf",
+  "hasOwnProperty",
+  "isPrototypeOf",
+  "propertyIsEnumerable",
+]);
+
+export const SAFE_ID_PATTERN = /^[A-Za-z0-9:_-]{1,64}$/;
+export const MAX_WIRE_MESSAGE_BYTES = 16 * 1024;
+export const MAX_PRICE_GOLD = 999;
+export const MAX_SEQ = 2 ** 31 - 1;
+
+/** True when `key` can never alias an `Object.prototype` member. */
+export function isSafeKey(key: string): boolean {
+  return typeof key === "string" && !FORBIDDEN_KEYS.has(key) && !Object.hasOwn(Object.prototype, key);
+}
+
+export const SafeIdSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(SAFE_ID_PATTERN)
+  .refine((s) => isSafeKey(s), { message: "forbidden id" });
+
+export const Vec2Schema = z
+  .object({
+    x: z.number().finite().min(0).max(KRONBURG_TOWN.width),
+    y: z.number().finite().min(0).max(KRONBURG_TOWN.height),
+  })
+  .strict();
+
+export const WorkshopPolicySchema = z.enum(["volume", "standard", "guildmark"]);
+export const HeroTaskKindSchema = z.enum(["inspect_yard", "guild_petition", "repair_hearth"]);
+
+export const MoveHeroCommandSchema = z.object({ type: z.literal("moveHero"), target: Vec2Schema }).strict();
+export const SetPriceCommandSchema = z
+  .object({
+    type: z.literal("setPrice"),
+    workshopId: SafeIdSchema,
+    priceGold: z.number().finite().int().min(1).max(MAX_PRICE_GOLD),
+  })
+  .strict();
+export const SetPolicyCommandSchema = z
+  .object({ type: z.literal("setPolicy"), workshopId: SafeIdSchema, policy: WorkshopPolicySchema })
+  .strict();
+export const EquipSlotCommandSchema = z
+  .object({
+    type: z.literal("equipSlot"),
+    workshopId: SafeIdSchema,
+    slotIndex: z.number().finite().int().min(0).max(2),
+    optionId: SafeIdSchema,
+  })
+  .strict();
+export const StartHeroTaskCommandSchema = z
+  .object({
+    type: z.literal("startHeroTask"),
+    kind: HeroTaskKindSchema,
+    targetWorkshopId: SafeIdSchema.optional(),
+  })
+  .strict();
+export const CancelHeroTaskCommandSchema = z.object({ type: z.literal("cancelHeroTask") }).strict();
+export const AssignMemberCommandSchema = z
+  .object({
+    type: z.literal("assignMember"),
+    memberId: SafeIdSchema,
+    workshopId: SafeIdSchema.nullable(),
+  })
+  .strict();
+
+export const ClientCommandSchema = z.discriminatedUnion("type", [
+  MoveHeroCommandSchema,
+  SetPriceCommandSchema,
+  SetPolicyCommandSchema,
+  EquipSlotCommandSchema,
+  StartHeroTaskCommandSchema,
+  CancelHeroTaskCommandSchema,
+  AssignMemberCommandSchema,
+]);
+export type ClientCommand = z.infer<typeof ClientCommandSchema>;
+
+export const SetPaceCommandSchema = z
+  .object({
+    type: z.literal("setPace"),
+    pace: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(4)]),
+  })
+  .strict();
+export const AdvanceTimeCommandSchema = z
+  .object({ type: z.literal("advanceTime"), minutes: z.number().finite().int().min(1).max(1440) })
+  .strict();
+
+export const HostCommandSchema = z.discriminatedUnion("type", [SetPaceCommandSchema, AdvanceTimeCommandSchema]);
+export type HostCommand = z.infer<typeof HostCommandSchema>;
+
+export const AnyCommandSchema = z.discriminatedUnion("type", [
+  ...ClientCommandSchema.options,
+  ...HostCommandSchema.options,
+]);
+export type AnyCommand = ClientCommand | HostCommand;
+
+export const HOST_COMMAND_TYPES: ReadonlySet<string> = new Set(HostCommandSchema.options.map((o) => o.shape.type.value));
+
+/** Remote wire envelope: remote sockets may only ever carry client commands. */
+export const WireClientEnvelopeSchema = z
+  .object({
+    v: z.literal(1),
+    seq: z.number().finite().int().min(0).max(MAX_SEQ),
+    command: ClientCommandSchema,
+  })
+  .strict();
+export type WireClientEnvelope = z.infer<typeof WireClientEnvelopeSchema>;
+
+/** UTF-8 byte length without relying on TextEncoder (core has no DOM/Node libs). */
+export function utf8ByteLength(s: string): number {
+  let bytes = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      bytes += 4;
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+export type WireParseResult =
+  | { readonly ok: true; readonly envelope: WireClientEnvelope }
+  | { readonly ok: false; readonly reason: "too_large" | "bad_json" | "invalid" };
+
+/** Size-capped, never-throwing parse of a raw wire message. */
+export function parseWireClientMessage(raw: string): WireParseResult {
+  if (typeof raw !== "string" || utf8ByteLength(raw) > MAX_WIRE_MESSAGE_BYTES) {
+    return { ok: false, reason: "too_large" };
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: "bad_json" };
+  }
+  const parsed = WireClientEnvelopeSchema.safeParse(json);
+  return parsed.success ? { ok: true, envelope: parsed.data } : { ok: false, reason: "invalid" };
+}

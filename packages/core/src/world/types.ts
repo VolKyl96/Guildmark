@@ -1,0 +1,127 @@
+import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
+import type { CustomerStratum, TownCustomer } from "../economy/customers";
+import type { Workshop } from "../economy/workshops";
+import type { Msg } from "../i18n/types";
+import type { DistrictId, TravelState, Vec2 } from "../nav/types";
+import type { Season } from "../time/clock";
+
+export type HeroTaskKind = "inspect_yard" | "guild_petition" | "repair_hearth";
+export const HERO_TASK_KINDS: readonly HeroTaskKind[] = ["inspect_yard", "guild_petition", "repair_hearth"];
+
+export interface ActiveTask {
+  readonly id: string;
+  readonly kind: HeroTaskKind;
+  readonly targetWorkshopId?: string;
+  readonly startMinute: number;
+  readonly endMinute: number;
+  readonly durationMinutes: number;
+  /** Gold held in escrow; part of the conserved world gold. */
+  readonly escrowGold: number;
+  /** Raw units held in escrow from the target workshop. */
+  readonly escrowRaw: number;
+}
+
+export interface HeroPawn {
+  readonly memberId: string;
+  readonly position: Vec2;
+  readonly travel: TravelState | null;
+  readonly activeTask: ActiveTask | null;
+}
+
+export interface DynastySecretBag {
+  readonly smuggledGoods: number;
+  readonly secretPlotTargetId: string | null;
+  readonly nightStamina: number;
+}
+
+export interface Dynasty {
+  readonly id: string;
+  readonly houseName: string;
+  readonly heraldry: DynastyHeraldry;
+  readonly manorPlotId: string;
+  /** Non-negative integer. */
+  readonly gold: number;
+  readonly renown: number;
+  /** 1..5 */
+  readonly guildmarkRank: number;
+  readonly traditions: readonly TraditionId[];
+  readonly members: readonly DynastyMember[];
+  readonly hero: HeroPawn;
+  readonly isBot: boolean;
+  readonly secretBag: DynastySecretBag;
+}
+
+export interface Pact {
+  readonly id: string;
+  readonly title: Msg;
+  readonly partyADynastyId: string;
+  readonly partyBDynastyId: string;
+  readonly terms: Msg;
+  readonly status: "sealed" | "broken";
+  readonly sealedAtMinute: number;
+  readonly brokenByDynastyId?: string;
+  readonly brokenAtMinute?: number;
+}
+
+export type DisasterKind = "fire" | "flood" | "frost";
+
+export interface UnrevealedDisaster {
+  readonly id: string;
+  readonly season: Season;
+  readonly kind: DisasterKind;
+  readonly targetDistrict: DistrictId;
+  readonly strikeMinute: number;
+  readonly revealed: boolean;
+}
+
+export interface WorldSaleEvent {
+  readonly id: string;
+  readonly minute: number;
+  readonly workshopId: string;
+  readonly buyerId: string;
+  readonly stratum: CustomerStratum;
+  readonly goldPaid: number;
+}
+
+export type WorldPace = 0 | 1 | 2 | 4;
+export const RECENT_SALES_CAP = 24;
+
+export interface WorldState {
+  readonly id: string;
+  readonly townId: "kronburg";
+  readonly minute: number;
+  readonly pace: WorldPace;
+  /** Host-only 32-bit secret seed. NEVER exposed by `viewFor`. */
+  readonly secret: number;
+  /** Municipal clearing chest: every gold flow is closed-loop through it. */
+  readonly townTreasuryGold: number;
+  readonly dynasties: readonly Dynasty[];
+  readonly workshops: readonly Workshop[];
+  readonly customers: readonly TownCustomer[];
+  readonly pacts: readonly Pact[];
+  readonly recentSales: readonly WorldSaleEvent[];
+  readonly unrevealedDisaster: UnrevealedDisaster;
+}
+
+/**
+ * Conserved total: treasury + dynasty gold + escrowed task gold + customer purses.
+ */
+export function totalWorldGold(world: WorldState): number {
+  let total = world.townTreasuryGold;
+  for (const d of world.dynasties) {
+    total += d.gold;
+    total += d.hero.activeTask?.escrowGold ?? 0;
+  }
+  for (const c of world.customers) {
+    total += c.purseGold;
+  }
+  return total;
+}
+
+export function findDynasty(world: WorldState, id: string): Dynasty | null {
+  return world.dynasties.find((d) => d.id === id) ?? null;
+}
+
+export function findWorkshop(world: WorldState, id: string): Workshop | null {
+  return world.workshops.find((w) => w.id === id) ?? null;
+}

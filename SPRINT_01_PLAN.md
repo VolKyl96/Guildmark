@@ -81,23 +81,23 @@
 - `src/view/viewFor.ts`
 - `test/invariants-sim-security.test.ts`
 
-- [ ] **Крок 1:** Закласти модель `WorldState`:
+- [x] **Крок 1:** Закласти модель `WorldState`:
   - **Династія (`Dynasty`):** назва, герб, золото, слава, рівень **Родового Клейма (`guildmarkRank`)**, Кодекс відкритих традицій, члени родини з рисами характеру (`traits`) та сімейними ролями (`master | factor | envoy | warden | heir`).
   - **Майстерня (`Workshop`):** тип (Пекарня, Кузня, Броварня, Ткальня, Торговий дім, Фільварок), **3 слоти оснащення двору (`slots`)**, політика виробництва (`volume | standard | guildmark`), ціна прилавка, запас сировини й виробів, візуальний індикатор стану двору (`working | starved_input | full_output | worn`).
   - **Живі Покупці (`TownCustomer`):** агенти 4 верств міста, які вдень фізично йдуть зі своїх кварталів у ту майстерню, чия привабливість `scoreShop(shop, stratum, dist)` найвища, купують товар із прилавка і приносять видимий дохід!
   - **Угоди й Обіцянки (`Pact`):** пергаментна грамота між домами зі статусом печатки (`sealed | broken`).
   - **Ескроу дій (`ActiveTask`):** будь-яка особиста дія героя з `durationMinutes > 0` резервує витрати в `escrow` і застосовує ефект виключно в момент завершення `endMinute` (відміна чесно повертає ескроу — експлойт `0`-часу неможливий на рівні типів!).
-- [ ] **Крок 2:** Реалізувати `protocol/schemas.ts` на Zod:
+- [x] **Крок 2:** Реалізувати `protocol/schemas.ts` на Zod:
   - Безпечний тип `SafeIdSchema` (`/^[A-Za-z0-9:_-]{1,64}$/` + відмова на `Object.hasOwn(Object.prototype, s)`).
   - Усі числа з `.finite()` і явними `.min()` / `.max()`.
   - Захист у `delta.ts` від ключів `__proto__`, `constructor`, `prototype`.
-- [ ] **Крок 3:** Реалізувати білий список `viewFor(world, viewerDynastyId)` (ніколи не пропускає `world.secret`, чужі нерозкриті задуми та закриті деталі чужих складів).
-- [ ] **Крок 4:** Інваріантні тести `test/invariants-sim-security.test.ts`:
+- [x] **Крок 3:** Реалізувати білий список `viewFor(world, viewerDynastyId)` (ніколи не пропускає `world.secret`, чужі нерозкриті задуми та закриті деталі чужих складів).
+- [x] **Крок 4:** Інваріантні тести `test/invariants-sim-security.test.ts`:
   1. Закон збереження золота на 3 доби симуляції з покупцями й майстернями.
   2. Спроба миттєвого `cancel` активної дії ніколи не дає передчасного результату й не спалює золото.
   3. Фаззинг `SafeIdSchema` та `delta.ts` ключами `"toString"`, `"constructor"`, `"__proto__"`, `NaN`, `Infinity`, `1e300`.
   4. Доказ відсутності секретних полів у `viewFor`.
-- [ ] **Крок 5:** Коміт `feat(core): add workshop slot economy, street customers, action escrow, and hardened protocol/viewFor`.
+- [x] **Крок 5:** Коміт `feat(core): add workshop slot economy, street customers, action escrow, and hardened protocol/viewFor`.
 
 ---
 
