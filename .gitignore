@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+build/bin/
+saves/
+*.tmp
+*.prev
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
