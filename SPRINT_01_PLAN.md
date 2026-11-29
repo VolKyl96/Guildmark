@@ -41,11 +41,11 @@
 - `src/i18n/types.ts`, `src/i18n/uk-inflect.ts`, `src/i18n/en.ts`, `src/i18n/uk.ts`, `src/i18n/index.ts`
 - `test/clock-rng-i18n.test.ts`
 
-- [ ] **Крок 1:** Реалізувати `clock.ts`: хвилинний ігровий час (`MINUTES_PER_HOUR = 60`, `MINUTES_PER_DAY = 1440`, початок дня о `06:00`), функції `dayOf`, `seasonOf` (`spring | summer | autumn | winter`), `yearOf`, `timeOfDayLabel`, а також плавну функцію освітлення `ambientLightAt(minuteOfDay)` (повертає колір тонування й інтенсивність свічення вікон/ліхтарів `0..1` для плавного заходу з `18:00` до `21:30` та світанку `05:00..07:00`).
-- [ ] **Крок 2:** Реалізувати чистий детермінований PRNG `roll(seed: string): number` (у діапазоні `[0, 1)`) та `hiddenRoll(worldSecret: number, scope: string): number` (який гарантує неможливість передбачення кидків клієнтом без знання `worldSecret`), плюс канонічний сортувальник `byId(a, b)` (кодові одиниці без локалезалежного `localeCompare`).
-- [ ] **Крок 3:** Реалізувати двомовну систему повідомлень `Msg` + `t()` та граматичний модуль `uk-inflect.ts` (`bySex`, `stripHousePrefix`, `houseTitle` — жодних подвійних *«Дім Дім X»*).
-- [ ] **Крок 4:** Покрити інваріантними тестами `test/clock-rng-i18n.test.ts` (детермінізм на 10 000 викликів, неперервність кривої світла на межі доби, коректність `uk-inflect` і перевірка повноти українського словника).
-- [ ] **Крок 5:** Коміт `feat(core): add continuous minute clock, hiddenSeed PRNG, and EN/UK i18n with uk-inflect`.
+- [x] **Крок 1:** Реалізувати `clock.ts`: хвилинний ігровий час (`MINUTES_PER_HOUR = 60`, `MINUTES_PER_DAY = 1440`, початок дня о `06:00`), функції `dayOf`, `seasonOf` (`spring | summer | autumn | winter`), `yearOf`, `timeOfDayLabel`, а також плавну функцію освітлення `ambientLightAt(minuteOfDay)` (повертає колір тонування й інтенсивність свічення вікон/ліхтарів `0..1` для плавного заходу з `18:00` до `21:30` та світанку `05:00..07:00`).
+- [x] **Крок 2:** Реалізувати чистий детермінований PRNG `roll(seed: string): number` (у діапазоні `[0, 1)`) та `hiddenRoll(worldSecret: number, scope: string): number` (який гарантує неможливість передбачення кидків клієнтом без знання `worldSecret`), плюс канонічний сортувальник `byId(a, b)` (кодові одиниці без локалезалежного `localeCompare`).
+- [x] **Крок 3:** Реалізувати двомовну систему повідомлень `Msg` + `t()` та граматичний модуль `uk-inflect.ts` (`bySex`, `stripHousePrefix`, `houseTitle` — жодних подвійних *«Дім Дім X»*).
+- [x] **Крок 4:** Покрити інваріантними тестами `test/clock-rng-i18n.test.ts` (детермінізм на 10 000 викликів, неперервність кривої світла на межі доби, коректність `uk-inflect` і перевірка повноти українського словника).
+- [x] **Крок 5:** Коміт `feat(core): add continuous minute clock, hiddenSeed PRNG, and EN/UK i18n with uk-inflect`.
 
 ---
 
