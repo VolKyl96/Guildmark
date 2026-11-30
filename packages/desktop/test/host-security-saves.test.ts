@@ -5,9 +5,9 @@ import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, stepWorld } from "@guildmark/core";
+import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, stepWorld, type WorldState } from "@guildmark/core";
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
-import { SaveStore } from "../src/host/saveStore";
+import { SavedWorldSchema, SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
 import { parseInviteUri, RemoteTable } from "../src/main/remoteTable";
 
@@ -523,5 +523,40 @@ describe("Shared House co-op seats", () => {
     const tampered = { ...w, dynasties: w.dynasties.map((d) => (d.id === "dyn_goldscale" ? { ...d, houseVotes: [badVote] } : d)) };
     await store.save("badvote", tampered as unknown as typeof w);
     await expect(store.loadSave("badvote")).rejects.toThrow(/corrupt/);
+  });
+});
+
+describe("SavedWorldSchema with marriage charters", () => {
+  const aged = (w: WorldState): WorldState => ({
+    ...w,
+    dynasties: w.dynasties.map((d) =>
+      d.id !== PLAYER_DYNASTY_ID ? d : { ...d, members: d.members.map((m) => (m.id === "mem_player_heir" ? { ...m, ageYears: 18 } : m)) }
+    ),
+  });
+  const toGreta = {
+    type: "proposeMarriage", targetDynastyId: "dyn_bruno", proposerMemberId: "mem_player_heir",
+    targetMemberId: "mem_bruno_daughter", receivingDynastyId: PLAYER_DYNASTY_ID, dowryGold: 30,
+  } as const;
+
+  it("accepts open proposals, pending marriage votes and sealed charters", () => {
+    const open = applyPlayerCommand(aged(createInitialWorld({ secret: SECRET })), PLAYER_DYNASTY_ID, toGreta);
+    const sealed = applyPlayerCommand(open, "dyn_bruno", { type: "respondMarriage", proposalId: open.marriageProposals[0].id, accept: true });
+    const shared = createInitialWorld({ secret: SECRET, playerHouseSeatCount: 4 });
+    const proposeVote = applyPlayerCommand(shared, PLAYER_DYNASTY_ID, {
+      ...toGreta, targetDynastyId: "dyn_goldscale", proposerMemberId: "mem_player_sister", targetMemberId: "mem_goldscale_son",
+    });
+    const asked = applyPlayerCommand(shared, "dyn_goldscale", {
+      ...toGreta, targetDynastyId: PLAYER_DYNASTY_ID, proposerMemberId: "mem_goldscale_son", targetMemberId: "mem_player_sister",
+    });
+    const acceptVote = applyPlayerCommand(asked, PLAYER_DYNASTY_ID, { type: "respondMarriage", proposalId: asked.marriageProposals[0].id, accept: true });
+
+    expect(open.marriageProposals).toHaveLength(1);
+    expect(sealed.pacts.some((p) => p.id.startsWith("pact_marriage:"))).toBe(true);
+    expect(proposeVote.dynasties[0].houseVotes[0]?.action.kind).toBe("proposeMarriage");
+    expect(acceptVote.dynasties[0].houseVotes[0]?.action.kind).toBe("acceptMarriage");
+    for (const w of [open, sealed, proposeVote, acceptVote]) {
+      const parsed = SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w)));
+      expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues.slice(0, 3))).toBe(true);
+    }
   });
 });

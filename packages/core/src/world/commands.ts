@@ -103,7 +103,8 @@ export function applyPlayerCommand(
       if (!mp || mp.targetDynastyId !== actor.id) return world;
       // A refusal, or a match that can no longer be sealed, returns the dowry at once.
       if (!cmd.accept || !canAcceptMarriage(world, actor.id, mp.id)) return withdrawMarriageProposal(world, mp.id);
-      return house({ kind: "acceptMarriage", proposalId: mp.id });
+      const pending = actor.houseVotes.some((v) => v.action.kind === "acceptMarriage" && v.action.proposalId === mp.id);
+      return pending ? world : house({ kind: "acceptMarriage", proposalId: mp.id });
     }
     case "cancelMarriageProposal": {
       const mp = world.marriageProposals.find((x) => x.id === cmd.proposalId);

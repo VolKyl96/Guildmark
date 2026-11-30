@@ -177,6 +177,7 @@ describe("Marriage charters", () => {
     const accept = dyn(v, P).houseVotes[0];
     expect(accept).toMatchObject({ action: { kind: "acceptMarriage", proposalId: mp.id }, escrowGold: 0 });
     expect(v.marriageProposals).toHaveLength(1);
+    expect(applyPlayerCommand(v, P, { type: "respondMarriage", proposalId: mp.id, accept: true })).toBe(v);
     v = applyPlayerCommand(v, `${P}:s2`, { type: "castHouseVote", voteId: accept.id, vote: "yes" });
     v = applyPlayerCommand(v, `${P}:s3`, { type: "castHouseVote", voteId: accept.id, vote: "yes" });
     expect(v.marriageProposals).toEqual([]);
