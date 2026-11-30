@@ -203,6 +203,10 @@ describe("package boundaries", () => {
   });
 
   it("depends only on pixi.js, @guildmark/core, and relative modules", () => {
-    expect(imports.filter((s) => !s.startsWith(".") && s !== "pixi.js" && s !== "@guildmark/core")).toEqual([]);
+    expect(
+      imports.filter(
+        (s) => !s.startsWith(".") && s !== "pixi.js" && s !== "pixi.js/unsafe-eval" && s !== "@guildmark/core"
+      )
+    ).toEqual([]);
   });
 });

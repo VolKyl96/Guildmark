@@ -7,6 +7,7 @@ import {
   type PlayerWorldView,
   type Vec2,
 } from "@guildmark/core";
+import "pixi.js/unsafe-eval";
 import { Application, type Ticker } from "pixi.js";
 import { Camera2D } from "./Camera2D";
 import { SaleTracker } from "./SaleTracker";
