@@ -1,5 +1,4 @@
 import { addCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
-import { humanSeatCount, seatOfMember, VOTE_GOLD_THRESHOLD } from "../dynasty/houseSeats";
 import type { DynastyMember } from "../dynasty/traits";
 import { grantServicePoints, isFreeHouse } from "../economy/freeman";
 import { GUILD_ADULT_AGE, GUILD_RANK_DEFS, type GuildId, type GuildRank } from "../economy/guilds";
@@ -112,11 +111,7 @@ export function planActivity(
     if (member.ageYears < GUILD_ADULT_AGE || member.guild === null || member.guildRank >= 3) return null;
     const next = GUILD_RANK_DEFS[(member.guildRank + 1) as GuildRank];
     if (member.tradeXp < next.requiredTradeXp) return null;
-    // shortcut: a vote-sized exam fee must come from the member's pocket in a shared house, add a HouseVoteAction to open the chest.
-    const pocket = seatOfMember(world, dynastyId, member.id)?.pocketGold ?? 0;
-    const cost = next.examCostGold;
-    if (cost >= VOTE_GOLD_THRESHOLD && pocket < cost && humanSeatCount(world, dynastyId) >= 2) return null;
-    return { escrowGold: cost };
+    return { escrowGold: next.examCostGold };
   }
   return { escrowGold };
 }

@@ -221,4 +221,12 @@ describe("activity escrow and eligibility", () => {
     expect(ensureHouseSeats(old)).toEqual(w);
     for (const kind of ACTIVITY_KINDS) expect(t(`deed.${kind}`, "uk")).not.toBe(t(`deed.${kind}`, "en"));
   });
+
+  it("lets a shared house pay a Master exam from the house chest", () => {
+    const coop = createInitialWorld({ secret: 1, playerOrigin: "freeman", playerHouseSeatCount: 2 });
+    const w = patchHead(place(coop, "plot_guildhall"), (x) => ({ ...x, guild: "yeomen", guildRank: 1, tradeXp: 300 }));
+    const begun = start(w, "guild_exam");
+    expect(pawn(begun).activeTask?.escrowGold).toBe(120);
+    expect(house(begun).gold).toBe(house(w).gold - 120);
+  });
 });
