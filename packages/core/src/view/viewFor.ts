@@ -1,6 +1,7 @@
 import { resolveActor, type HouseVoteAction, type HouseVoteProposal } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { TownCustomer } from "../economy/customers";
+import type { CivicRank } from "../economy/freeman";
 import type { OriginId } from "../economy/guilds";
 import type { Workshop } from "../economy/workshops";
 import type { TravelState, Vec2 } from "../nav/types";
@@ -35,6 +36,8 @@ export interface DynastyView {
   readonly manorPlotId: string;
   readonly gold: number;
   readonly renown: number;
+  readonly servicePoints: number;
+  readonly civicRank: CivicRank;
   readonly guildmarkRank: number;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
@@ -105,6 +108,7 @@ function viewTask(t: ActiveTask): ActiveTask {
     id: t.id,
     kind: t.kind,
     ...(t.targetWorkshopId !== undefined ? { targetWorkshopId: t.targetWorkshopId } : {}),
+    ...(t.targetGuild !== undefined ? { targetGuild: t.targetGuild } : {}),
     startMinute: t.startMinute,
     endMinute: t.endMinute,
     durationMinutes: t.durationMinutes,
@@ -160,6 +164,8 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
     manorPlotId: d.manorPlotId,
     gold: d.gold,
     renown: d.renown,
+    servicePoints: d.servicePoints,
+    civicRank: d.civicRank,
     guildmarkRank: d.guildmarkRank,
     traditions: [...d.traditions],
     members: d.members.map(viewMember),

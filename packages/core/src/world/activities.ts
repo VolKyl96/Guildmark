@@ -1,0 +1,256 @@
+import { addCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
+import { humanSeatCount, seatOfMember, VOTE_GOLD_THRESHOLD } from "../dynasty/houseSeats";
+import type { DynastyMember } from "../dynasty/traits";
+import { grantServicePoints, isFreeHouse } from "../economy/freeman";
+import { GUILD_ADULT_AGE, GUILD_RANK_DEFS, type GuildId, type GuildRank } from "../economy/guilds";
+import { computeWorkshopMetrics, type Workshop } from "../economy/workshops";
+import { pointInPolygon } from "../nav/polygon";
+import { dist } from "../nav/spline";
+import type { Vec2 } from "../nav/types";
+import { byId } from "../rng/prng";
+import { MINUTES_PER_DAY } from "../time/clock";
+import { KRONBURG_TOWN } from "../towns/kronburg";
+import { plotDoorway } from "./create";
+import { RECENT_SALES_CAP, type ActiveTask, type ActivityKind, type Dynasty, type WorldState } from "./types";
+
+export const ACTIVITY_REACH_PX = 160;
+/** Wider reach for the open-air trades on the outskirts. */
+export const OUTSKIRTS_REACH_PX = 180;
+
+export interface ActivityDefinition {
+  readonly kind: ActivityKind;
+  readonly durationMinutes: number;
+  readonly energyCost: number;
+  /** For `guild_exam` the real fee depends on the next rank; this is the first one. */
+  readonly escrowGold: number;
+}
+
+function activity(kind: ActivityKind, durationMinutes: number, energyCost: number, escrowGold: number): ActivityDefinition {
+  return { kind, durationMinutes, energyCost, escrowGold };
+}
+
+export const ACTIVITY_DEFS: Readonly<Record<ActivityKind, ActivityDefinition>> = {
+  hired_shift: activity("hired_shift", 120, 1, 0),
+  town_errand: activity("town_errand", 90, 1, 0),
+  watch_patrol: activity("watch_patrol", 120, 1, 0),
+  forage_herbs: activity("forage_herbs", 90, 1, 0),
+  woodcut_fuel: activity("woodcut_fuel", 100, 1, 0),
+  river_fish: activity("river_fish", 90, 1, 0),
+  guild_schooling: activity("guild_schooling", 240, 2, 90),
+  guild_exam: activity("guild_exam", 120, 1, GUILD_RANK_DEFS[1].examCostGold),
+  visit_physician: activity("visit_physician", 60, 0, 14),
+  cathedral_prayer: activity("cathedral_prayer", 60, 1, 4),
+  tavern_toast: activity("tavern_toast", 75, 1, 10),
+  square_speech: activity("square_speech", 75, 1, 5),
+};
+
+export function isActivityKind(kind: string): kind is ActivityKind {
+  return Object.hasOwn(ACTIVITY_DEFS, kind);
+}
+
+const near = (pos: Vec2, plotId: string, reach = ACTIVITY_REACH_PX) => dist(pos, plotDoorway(plotId)) <= reach;
+const inPlaza = (pos: Vec2, plazaId: string) =>
+  KRONBURG_TOWN.plazas.some((p) => p.id === plazaId && pointInPolygon(pos, p.polygon));
+const nearSpline = (pos: Vec2, splineId: string, reach: number) =>
+  KRONBURG_TOWN.splines.some((s) => s.id === splineId && s.controlPoints.some((c) => dist(pos, c) <= reach));
+
+/** Where the pawn must stand, for activities tied to fixed places. */
+const PLACES: Partial<Record<ActivityKind, (pos: Vec2) => boolean>> = {
+  town_errand: (p) => near(p, "plot_magistrat"),
+  watch_patrol: (p) => near(p, "plot_magistrat") || inPlaza(p, "plaza_market"),
+  forage_herbs: (p) => near(p, "plot_east_pasture", OUTSKIRTS_REACH_PX) || near(p, "ws_vacant_valley", OUTSKIRTS_REACH_PX),
+  woodcut_fuel: (p) => near(p, "plot_ne_mine", OUTSKIRTS_REACH_PX) || near(p, "ws_south_farmstead", OUTSKIRTS_REACH_PX),
+  river_fish: (p) => near(p, "plot_wharf_store", OUTSKIRTS_REACH_PX) || nearSpline(p, "sp_east_ford", OUTSKIRTS_REACH_PX),
+  guild_schooling: (p) => near(p, "plot_guildhall"),
+  guild_exam: (p) => near(p, "plot_guildhall"),
+  cathedral_prayer: (p) => near(p, "plot_cathedral"),
+  tavern_toast: (p) => near(p, "plot_crossroads_inn"),
+  square_speech: (p) => near(p, "plot_magistrat") || inPlaza(p, "plaza_upper"),
+};
+
+export interface ActivityRequest {
+  readonly targetWorkshopId?: string;
+  readonly targetGuild?: GuildId;
+}
+
+export interface ActivityPlan extends ActivityRequest {
+  readonly escrowGold: number;
+}
+
+/** Validates place, target and eligibility; `null` when the activity cannot start. Ignores gold and energy. */
+export function planActivity(
+  world: WorldState,
+  dynastyId: string,
+  member: DynastyMember,
+  position: Vec2,
+  kind: ActivityKind,
+  request: ActivityRequest
+): ActivityPlan | null {
+  const { targetWorkshopId, targetGuild } = request;
+  if ((targetGuild !== undefined) !== (kind === "guild_schooling")) return null;
+  const target = targetWorkshopId === undefined ? undefined : world.workshops.find((w) => w.id === targetWorkshopId);
+  if (targetWorkshopId !== undefined && (!target || (kind !== "hired_shift" && kind !== "visit_physician"))) return null;
+  const { escrowGold } = ACTIVITY_DEFS[kind];
+
+  if (kind === "hired_shift") {
+    if (!target || target.ownerDynastyId === dynastyId || !near(position, target.plotId)) return null;
+    return { escrowGold, targetWorkshopId: target.id };
+  }
+  if (kind === "visit_physician") {
+    if (target && target.kind !== "apothecary") return null;
+    const clinic = target ?? world.workshops.find((w) => w.plotId === "ws_upper_apothecary" && w.kind === "apothecary");
+    if (!near(position, clinic?.plotId ?? "ws_upper_apothecary")) return null;
+    return { escrowGold, ...(clinic ? { targetWorkshopId: clinic.id } : {}) };
+  }
+  if (!PLACES[kind]?.(position)) return null;
+
+  if (kind === "guild_schooling") {
+    if (member.ageYears < GUILD_ADULT_AGE || (member.guild === targetGuild && member.guildRank >= 1)) return null;
+    return { escrowGold, targetGuild };
+  }
+  if (kind === "guild_exam") {
+    if (member.ageYears < GUILD_ADULT_AGE || member.guild === null || member.guildRank >= 3) return null;
+    const next = GUILD_RANK_DEFS[(member.guildRank + 1) as GuildRank];
+    if (member.tradeXp < next.requiredTradeXp) return null;
+    // shortcut: a vote-sized exam fee must come from the member's pocket in a shared house, add a HouseVoteAction to open the chest.
+    const pocket = seatOfMember(world, dynastyId, member.id)?.pocketGold ?? 0;
+    const cost = next.examCostGold;
+    if (cost >= VOTE_GOLD_THRESHOLD && pocket < cost && humanSeatCount(world, dynastyId) >= 2) return null;
+    return { escrowGold: cost };
+  }
+  return { escrowGold };
+}
+
+function patchDynasty(world: WorldState, id: string, change: (d: Dynasty) => Dynasty): WorldState {
+  return { ...world, dynasties: world.dynasties.map((d) => (d.id === id ? change(d) : d)) };
+}
+
+function patchMember(world: WorldState, dynastyId: string, memberId: string, change: (m: DynastyMember) => DynastyMember): WorldState {
+  return patchDynasty(world, dynastyId, (d) => ({ ...d, members: d.members.map((x) => (x.id === memberId ? change(x) : x)) }));
+}
+
+function patchWorkshop(world: WorldState, id: string, change: (w: Workshop) => Workshop): WorldState {
+  return { ...world, workshops: world.workshops.map((w) => (w.id === id ? change(w) : w)) };
+}
+
+const addGold = (world: WorldState, id: string, amount: number) =>
+  patchDynasty(world, id, (d) => ({ ...d, gold: d.gold + amount }));
+const addRenown = (world: WorldState, id: string, amount: number) =>
+  patchDynasty(world, id, (d) => ({ ...d, renown: d.renown + amount }));
+
+/** Municipal pay, capped by what the treasury holds. */
+function payFromTreasury(world: WorldState, dynastyId: string, wanted: number): WorldState {
+  const paid = Math.min(world.townTreasuryGold, wanted);
+  return addGold({ ...world, townTreasuryGold: world.townTreasuryGold - paid }, dynastyId, paid);
+}
+
+const toTreasury = (world: WorldState, amount: number): WorldState => ({
+  ...world,
+  townTreasuryGold: world.townTreasuryGold + amount,
+});
+
+function completeShift(world: WorldState, dynastyId: string, memberId: string, task: ActiveTask): WorldState {
+  const yard = world.workshops.find((w) => w.id === task.targetWorkshopId);
+  const owner = yard && world.dynasties.find((d) => d.id === yard.ownerDynastyId);
+  if (!yard || !owner || owner.id === dynastyId) return world;
+  const worker = world.dynasties.find((d) => d.id === dynastyId)!;
+  const wage = 14 + (isFreeHouse(world, dynastyId) ? 4 + worker.civicRank * 2 : 0);
+  // The owner pays in full or not at all; otherwise the town subsidizes the contract.
+  let out =
+    owner.gold >= wage
+      ? addGold(addGold(world, owner.id, -wage), dynastyId, wage)
+      : payFromTreasury(world, dynastyId, wage);
+  const batch = computeWorkshopMetrics(yard, owner).batchMinutes;
+  out = patchWorkshop(out, yard.id, (w) => ({ ...w, progressMinutes: w.progressMinutes + batch * 0.5 }));
+  return patchMember(out, dynastyId, memberId, (x) => ({ ...x, tradeXp: x.tradeXp + 35 }));
+}
+
+/** The apothecary owner takes the fee (spending a remedy when stocked); with no clinic it goes to the town. */
+function completePhysician(world: WorldState, dynastyId: string, memberId: string, task: ActiveTask): WorldState {
+  const fee = task.escrowGold;
+  const cured = patchMember(world, dynastyId, memberId, (x) => {
+    const clean = removeConditionsByCategory(x, ["illness", "injury"]);
+    return { ...clean, health: Math.min(MAX_HEALTH, clean.health + 35) };
+  });
+  const clinic = cured.workshops.find((w) => w.id === task.targetWorkshopId && w.kind === "apothecary");
+  if (!clinic || !cured.dynasties.some((d) => d.id === clinic.ownerDynastyId)) return toTreasury(cured, fee);
+  const paid = addGold(cured, clinic.ownerDynastyId, fee);
+  if (clinic.finishedStock < 1) return paid;
+  const sold = patchWorkshop(paid, clinic.id, (w) => ({
+    ...w,
+    finishedStock: w.finishedStock - 1,
+    lastSaleMinute: world.minute,
+    lastSaleAmountGold: fee,
+  }));
+  // Patients are not townsfolk customers; "burghers" fills the required stratum.
+  const sale = { id: `heal:${world.minute}:${memberId}`, minute: world.minute, workshopId: clinic.id, buyerId: memberId, stratum: "burghers" as const, goldPaid: fee };
+  return { ...sold, recentSales: [...sold.recentSales, sale].slice(-RECENT_SALES_CAP) };
+}
+
+/**
+ * Commits a finished activity. The caller has already cleared the task, so every
+ * branch with `task.escrowGold > 0` must route it to exactly one wallet.
+ */
+export function completeActivity(
+  world: WorldState,
+  dynastyId: string,
+  memberId: string,
+  task: ActiveTask,
+  kind: ActivityKind
+): WorldState {
+  const dyn = world.dynasties.find((d) => d.id === dynastyId)!;
+  const member = dyn.members.find((x) => x.id === memberId)!;
+  const fee = task.escrowGold;
+  const rank = dyn.civicRank;
+  const serve = (w: WorldState, points: number) => grantServicePoints(w, dynastyId, points);
+  const boon = (w: WorldState, id: "blessed" | "cherished") =>
+    patchMember(w, dynastyId, memberId, (x) => addCondition(x, id, w.minute, MINUTES_PER_DAY));
+
+  switch (kind) {
+    case "hired_shift":
+      return completeShift(toTreasury(world, fee), dynastyId, memberId, task);
+    case "town_errand": {
+      const bonus = isFreeHouse(world, dynastyId) ? 2 : 0;
+      return addRenown(serve(payFromTreasury(world, dynastyId, 14 + rank * 3), 15), dynastyId, bonus);
+    }
+    case "watch_patrol":
+      return addRenown(serve(payFromTreasury(world, dynastyId, 18 + rank * 4), 18), dynastyId, 2);
+    case "forage_herbs": {
+      const shop = world.workshops.filter((w) => w.kind === "apothecary" && w.rawStock < w.maxRawStock).sort(byId)[0];
+      const stocked = shop ? patchWorkshop(world, shop.id, (w) => ({ ...w, rawStock: w.rawStock + 1 })) : world;
+      return serve(payFromTreasury(stocked, dynastyId, 13), 8);
+    }
+    case "woodcut_fuel":
+      return serve(payFromTreasury(world, dynastyId, 14), 8);
+    case "river_fish":
+      return serve(payFromTreasury(world, dynastyId, 12), 6);
+    case "guild_schooling":
+      return patchMember(toTreasury(world, fee), dynastyId, memberId, (x) => ({
+        ...x,
+        guild: task.targetGuild ?? x.guild,
+        guildRank: 1,
+        tradeXp: Math.max(x.tradeXp, GUILD_RANK_DEFS[1].requiredTradeXp),
+      }));
+    case "guild_exam": {
+      const guildRank = Math.min(3, member.guildRank + 1) as GuildRank;
+      const promoted = patchMember(toTreasury(world, fee), dynastyId, memberId, (x) => ({ ...x, guildRank }));
+      return addRenown(promoted, dynastyId, 5);
+    }
+    case "visit_physician":
+      return completePhysician(world, dynastyId, memberId, task);
+    case "cathedral_prayer":
+      return addRenown(boon(toTreasury(world, fee), "blessed"), dynastyId, 2);
+    case "tavern_toast": {
+      const inn = world.workshops.find((w) => w.plotId === "plot_crossroads_inn" && w.kind === "tavern");
+      const paid =
+        inn && world.dynasties.some((d) => d.id === inn.ownerDynastyId)
+          ? addGold(world, inn.ownerDynastyId, fee)
+          : toTreasury(world, fee);
+      return serve(addRenown(boon(paid, "cherished"), dynastyId, 3), 8);
+    }
+    case "square_speech": {
+      const renown = member.traits.includes("sharp_tongue") ? 6 : 4;
+      return serve(addRenown(toTreasury(world, fee), dynastyId, renown), 12);
+    }
+  }
+}

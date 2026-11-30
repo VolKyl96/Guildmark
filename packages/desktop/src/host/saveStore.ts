@@ -4,6 +4,8 @@ import { z } from "zod";
 import {
   CONDITION_IDS,
   GUILDMARK_VERSION,
+  GuildIdSchema,
+  HeroTaskKindSchema,
   MAX_HEALTH,
   MIN_HEALTH,
   SafeIdSchema,
@@ -60,6 +62,21 @@ const SavedMember = IdObject.extend({
     .optional(),
 });
 
+/** An unknown task kind would crash the tick loop, so tasks are checked on load. */
+const SavedPawn = z
+  .object({
+    memberId: SafeIdSchema,
+    activeTask: z
+      .object({
+        kind: HeroTaskKindSchema,
+        targetGuild: GuildIdSchema.optional(),
+        escrowGold: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      })
+      .passthrough()
+      .nullable(),
+  })
+  .passthrough();
+
 /** Bounded structural validation of a persisted `WorldState`. */
 export const SavedWorldSchema = z
   .object({
@@ -79,6 +96,10 @@ export const SavedWorldSchema = z
         IdObject.extend({
           houseName: z.string().min(1).max(80),
           gold: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
+          // Optional so older saves still load (`ensureHouseSeats` backfills them).
+          servicePoints: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+          civicRank: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
+          pawns: z.array(SavedPawn).max(MAX_ENTITIES).optional(),
           members: z.array(SavedMember).max(MAX_ENTITIES),
           hero: z.object({ memberId: SafeIdSchema }).passthrough(),
           secretBag: z.object({}).passthrough(),

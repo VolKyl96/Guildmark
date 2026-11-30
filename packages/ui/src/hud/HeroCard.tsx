@@ -1,4 +1,4 @@
-import { HERO_TASK_DEFINITIONS, HERO_TASK_KINDS, resolveMsg, t, type HeroTaskKind } from "@guildmark/core";
+import { HERO_TASK_DEFINITIONS, resolveMsg, t, type HeroTaskKind, YARD_DEED_KINDS } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, Meter, Rubric } from "../kit/Buttons";
 import { viewerOf } from "../selectors";
@@ -59,7 +59,8 @@ export function HeroCard({ onCenter }: { readonly onCenter?: () => void }) {
       ) : (
         <div class="gm-deeds">
           <Rubric>{yard ? t("deed.target", locale, { name: resolveMsg(yard.name, locale) }) : t("hud.hero.idle", locale)}</Rubric>
-          {HERO_TASK_KINDS.map((kind) => (
+          {/* World activities need a place and a target; this card offers only the yard deeds. */}
+          {YARD_DEED_KINDS.map((kind) => (
             <CodexButton key={kind} class="gm-deed" disabled={!canStart(kind)} onClick={() => start(kind)}>
               <span>{t(`deed.${kind}`, locale)}</span>
               <span class="gm-aux gm-num">

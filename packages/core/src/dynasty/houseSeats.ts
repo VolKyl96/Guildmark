@@ -1,4 +1,5 @@
-import { GUILD_ADULT_AGE } from "../economy/guilds";
+import { deriveCivicRank } from "../economy/freeman";
+import { GUILD_ADULT_AGE, ORIGIN_DEFS } from "../economy/guilds";
 import type { Vec2, WorkshopKind } from "../nav/types";
 import type { Dynasty, MemberPawn, WorldState } from "../world/types";
 import { ensureWorldHealth } from "./health";
@@ -129,10 +130,19 @@ export function makeTableSeats(
   });
 }
 
-/** Fills older saves with pawns, empty votes, primary seats, and member health fields. */
+/** Saves written before civic standing start at their origin's service points. */
+function withCivicStanding(d: Dynasty): Dynasty {
+  const old = d as Partial<Pick<Dynasty, "servicePoints" | "civicRank">>;
+  if (old.servicePoints !== undefined && old.civicRank !== undefined) return d;
+  const servicePoints =
+    old.servicePoints ?? (Object.hasOwn(ORIGIN_DEFS, d.origin) ? ORIGIN_DEFS[d.origin].startingServicePoints : 0);
+  return { ...d, servicePoints, civicRank: deriveCivicRank(servicePoints) };
+}
+
+/** Fills older saves with pawns, empty votes, primary seats, civic standing, and member health fields. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
-  const dynasties = world.dynasties.map((d0) => {
+  const dynasties = world.dynasties.map(withCivicStanding).map((d0) => {
     const d = d0 as Dynasty & { pawns?: readonly MemberPawn[]; houseVotes?: readonly HouseVoteProposal[] };
     if (d.pawns && d.houseVotes) return d0;
     const rest = makePawns(d.members, d.hero.position).filter((p) => p.memberId !== d.hero.memberId);

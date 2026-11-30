@@ -1,19 +1,31 @@
 import type { HouseVoteProposal, TableSeat } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
-import type { OriginId } from "../economy/guilds";
+import type { CivicRank } from "../economy/freeman";
+import type { GuildId, OriginId } from "../economy/guilds";
 import type { Workshop } from "../economy/workshops";
 import type { Msg } from "../i18n/types";
 import type { DistrictId, TravelState, Vec2 } from "../nav/types";
 import type { Season } from "../time/clock";
 
-export type HeroTaskKind = "inspect_yard" | "guild_petition" | "repair_hearth";
-export const HERO_TASK_KINDS: readonly HeroTaskKind[] = ["inspect_yard", "guild_petition", "repair_hearth"];
+/** Sprint 01 deeds: no travel requirement. */
+export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth"] as const;
+/** Place-bound world activities (`world/activities.ts`). */
+export const ACTIVITY_KINDS = [
+  "hired_shift", "town_errand", "watch_patrol", "forage_herbs", "woodcut_fuel", "river_fish",
+  "guild_schooling", "guild_exam", "visit_physician", "cathedral_prayer", "tavern_toast", "square_speech",
+] as const;
+export type YardDeedKind = (typeof YARD_DEED_KINDS)[number];
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+export type HeroTaskKind = YardDeedKind | ActivityKind;
+export const HERO_TASK_KINDS = [...YARD_DEED_KINDS, ...ACTIVITY_KINDS] as const;
 
 export interface ActiveTask {
   readonly id: string;
   readonly kind: HeroTaskKind;
   readonly targetWorkshopId?: string;
+  /** Guild being learned by `guild_schooling`. */
+  readonly targetGuild?: GuildId;
   readonly startMinute: number;
   readonly endMinute: number;
   readonly durationMinutes: number;
@@ -50,6 +62,9 @@ export interface Dynasty {
   /** Non-negative integer. */
   readonly gold: number;
   readonly renown: number;
+  /** Civic service earned by the house; see `economy/freeman.ts`. */
+  readonly servicePoints: number;
+  readonly civicRank: CivicRank;
   /** 1..5 */
   readonly guildmarkRank: number;
   readonly traditions: readonly TraditionId[];

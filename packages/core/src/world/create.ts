@@ -7,6 +7,7 @@ import {
 } from "../dynasty/houseSeats";
 import { DEFAULT_HEALTH_FIELDS } from "../dynasty/health";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
+import { deriveCivicRank } from "../economy/freeman";
 import { CUSTOMER_STRATA, STRATUM_PROFILES, type CustomerStratum, type TownCustomer } from "../economy/customers";
 import { GUILD_RANK_DEFS, ORIGIN_DEFS, type GuildId, type GuildRank, type OriginId } from "../economy/guilds";
 import { computeWorkshopMetrics, deriveYardVisualState, type Workshop } from "../economy/workshops";
@@ -258,6 +259,8 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
   const pawns = makePawns(members, plotDoorway(seed.manorPlotId));
   return {
     ...seed,
+    servicePoints: ORIGIN_DEFS[seed.origin].startingServicePoints,
+    civicRank: deriveCivicRank(ORIGIN_DEFS[seed.origin].startingServicePoints),
     members,
     hero: pawns[0],
     pawns,

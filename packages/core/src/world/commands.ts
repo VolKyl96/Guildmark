@@ -81,7 +81,7 @@ export function applyPlayerCommand(
       return seat?.isHuman ? castHouseVote(world, actor.id, seatMemberId, cmd.voteId, cmd.vote) : world;
     case "startHeroTask": {
       const pawn = pawnFor(cmd.memberId);
-      return pawn ? startHeroTask(world, actor.id, pawn.memberId, cmd.kind, cmd.targetWorkshopId) : world;
+      return pawn ? startHeroTask(world, actor.id, pawn.memberId, cmd.kind, cmd.targetWorkshopId, cmd.targetGuild) : world;
     }
     case "cancelHeroTask": {
       const pawn = pawnFor(cmd.memberId);

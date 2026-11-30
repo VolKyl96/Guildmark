@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { KRONBURG_TOWN } from "../towns/kronburg";
+import { HERO_TASK_KINDS } from "../world/types";
 
 export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
   "__proto__",
@@ -37,7 +38,8 @@ export const Vec2Schema = z
   .strict();
 
 export const WorkshopPolicySchema = z.enum(["volume", "standard", "guildmark"]);
-export const HeroTaskKindSchema = z.enum(["inspect_yard", "guild_petition", "repair_hearth"]);
+export const HeroTaskKindSchema = z.enum(HERO_TASK_KINDS);
+export const GuildIdSchema = z.enum(["yeomen", "craftsmen", "merchants"]);
 export const WorkshopKindSchema = z.enum([
   "bakery", "smithy", "brewery", "weavery", "trading_house", "farmstead", "pasture", "mine", "tavern", "apothecary",
 ]);
@@ -71,6 +73,7 @@ export const StartHeroTaskCommandSchema = z
     type: z.literal("startHeroTask"),
     kind: HeroTaskKindSchema,
     targetWorkshopId: SafeIdSchema.optional(),
+    targetGuild: GuildIdSchema.optional(),
     memberId: SafeIdSchema.optional(),
   })
   .strict();

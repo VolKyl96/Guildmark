@@ -2,7 +2,9 @@ import { computeWorkshopMetrics } from "../economy/workshops";
 import { seatOfMember, setSeatPocket, withPawn } from "../dynasty/houseSeats";
 import { addCondition, hasCondition, nextDawnMinute, withConditions } from "../dynasty/health";
 import type { DynastyMember } from "../dynasty/traits";
-import type { ActiveTask, Dynasty, HeroTaskKind, WorldState } from "./types";
+import type { GuildId } from "../economy/guilds";
+import { ACTIVITY_DEFS, completeActivity, isActivityKind, planActivity } from "./activities";
+import { ACTIVITY_KINDS, type ActiveTask, type ActivityKind, type Dynasty, type HeroTaskKind, type WorldState } from "./types";
 
 export interface HeroTaskDefinition {
   readonly kind: HeroTaskKind;
@@ -10,12 +12,16 @@ export interface HeroTaskDefinition {
   readonly escrowGold: number;
   readonly escrowRaw: number;
   readonly needsOwnWorkshop: boolean;
+  readonly energyCost: number;
 }
 
 export const HERO_TASK_DEFINITIONS: Readonly<Record<HeroTaskKind, HeroTaskDefinition>> = {
-  inspect_yard: { kind: "inspect_yard", durationMinutes: 60, escrowGold: 3, escrowRaw: 0, needsOwnWorkshop: true },
-  repair_hearth: { kind: "repair_hearth", durationMinutes: 120, escrowGold: 12, escrowRaw: 1, needsOwnWorkshop: true },
-  guild_petition: { kind: "guild_petition", durationMinutes: 180, escrowGold: 10, escrowRaw: 0, needsOwnWorkshop: false },
+  ...(Object.fromEntries(
+    ACTIVITY_KINDS.map((k) => [k, { ...ACTIVITY_DEFS[k], escrowRaw: 0, needsOwnWorkshop: false }])
+  ) as Record<ActivityKind, HeroTaskDefinition>),
+  inspect_yard: { kind: "inspect_yard", durationMinutes: 60, escrowGold: 3, escrowRaw: 0, needsOwnWorkshop: true, energyCost: 1 },
+  repair_hearth: { kind: "repair_hearth", durationMinutes: 120, escrowGold: 12, escrowRaw: 1, needsOwnWorkshop: true, energyCost: 1 },
+  guild_petition: { kind: "guild_petition", durationMinutes: 180, escrowGold: 10, escrowRaw: 0, needsOwnWorkshop: false, energyCost: 1 },
 };
 
 export const GUILD_PETITION_RENOWN = 5;
@@ -28,21 +34,23 @@ function replaceMember(d: Dynasty, next: DynastyMember): Dynasty {
   return { ...d, members: d.members.map((mem) => (mem.id === next.id ? next : mem)) };
 }
 
-/** A deed costs 1 energy; spending the last point leaves the member tired until dawn. */
-function spendEnergy(member: DynastyMember, minute: number): DynastyMember {
-  const spent = { ...member, energy: member.energy - 1 };
+/** Spending the last point of energy leaves the member tired until dawn. */
+function spendEnergy(member: DynastyMember, cost: number, minute: number): DynastyMember {
+  if (cost === 0) return member;
+  const spent = { ...member, energy: member.energy - cost };
   return spent.energy > 0 || hasCondition(spent, "tired")
     ? spent
     : addCondition(spent, "tired", minute, nextDawnMinute(minute) - minute);
 }
 
 /** Undoes `spendEnergy`, including the "tired" that this very deed caused. */
-function refundEnergy(member: DynastyMember, startMinute: number): DynastyMember {
+function refundEnergy(member: DynastyMember, cost: number, startMinute: number): DynastyMember {
+  if (cost === 0) return member;
   const restored = withConditions(
     member,
     member.conditions.filter((c) => c.id !== "tired" || c.appliedAtMinute !== startMinute)
   );
-  return { ...restored, energy: Math.min(restored.maxEnergy, restored.energy + 1) };
+  return { ...restored, energy: Math.min(restored.maxEnergy, restored.energy + cost) };
 }
 
 /**
@@ -55,16 +63,24 @@ export function startHeroTask(
   dynastyId: string,
   memberId: string,
   kind: HeroTaskKind,
-  targetWorkshopId?: string
+  targetWorkshopId?: string,
+  targetGuild?: GuildId
 ): WorldState {
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
   const pawn = dyn?.pawns.find((p) => p.memberId === memberId);
   const member = dyn?.members.find((mem) => mem.id === memberId);
-  if (!dyn || !pawn || !member || member.energy < 1 || pawn.activeTask) return world;
   const def = HERO_TASK_DEFINITIONS[kind];
+  if (!dyn || !pawn || !member || member.energy < def.energyCost || pawn.activeTask) return world;
+  const plan = isActivityKind(kind)
+    ? planActivity(world, dynastyId, member, pawn.position, kind, { targetWorkshopId, targetGuild })
+    : targetGuild === undefined
+      ? { escrowGold: def.escrowGold, targetWorkshopId: def.needsOwnWorkshop ? targetWorkshopId : undefined }
+      : null;
+  if (!plan) return world;
+  const { escrowGold } = plan;
   const seat = seatOfMember(world, dynastyId, memberId);
-  const fromPocket = seat !== null && def.escrowGold > 0 && seat.pocketGold >= def.escrowGold;
-  if (!fromPocket && dyn.gold < def.escrowGold) return world;
+  const fromPocket = seat !== null && escrowGold > 0 && seat.pocketGold >= escrowGold;
+  if (!fromPocket && dyn.gold < escrowGold) return world;
 
   let workshops = world.workshops;
   if (def.needsOwnWorkshop) {
@@ -73,26 +89,27 @@ export function startHeroTask(
     if (def.escrowRaw > 0) {
       workshops = world.workshops.map((w) => (w.id === ws.id ? { ...w, rawStock: w.rawStock - def.escrowRaw } : w));
     }
-  } else if (targetWorkshopId !== undefined) {
+  } else if (!isActivityKind(kind) && targetWorkshopId !== undefined) {
     return world;
   }
 
   const task: ActiveTask = {
     id: `task:${dynastyId}:${memberId}:${world.minute}`,
     kind,
-    ...(def.needsOwnWorkshop ? { targetWorkshopId } : {}),
+    ...(plan.targetWorkshopId !== undefined ? { targetWorkshopId: plan.targetWorkshopId } : {}),
+    ...(targetGuild !== undefined ? { targetGuild } : {}),
     startMinute: world.minute,
     endMinute: world.minute + def.durationMinutes,
     durationMinutes: def.durationMinutes,
-    escrowGold: def.escrowGold,
+    escrowGold,
     escrowRaw: def.escrowRaw,
     ...(fromPocket ? { paidFromSeatId: seat.seatId } : {}),
   };
   const next = withPawn(
-    replaceMember({ ...dyn, gold: fromPocket ? dyn.gold : dyn.gold - def.escrowGold }, spendEnergy(member, world.minute)),
+    replaceMember({ ...dyn, gold: fromPocket ? dyn.gold : dyn.gold - escrowGold }, spendEnergy(member, def.energyCost, world.minute)),
     { ...pawn, travel: null, activeTask: task }
   );
-  const paid = fromPocket ? setSeatPocket(world, seat.seatId, seat.pocketGold - def.escrowGold) : world;
+  const paid = fromPocket ? setSeatPocket(world, seat.seatId, seat.pocketGold - escrowGold) : world;
   return replaceDynasty({ ...paid, workshops }, next);
 }
 
@@ -113,13 +130,13 @@ export function cancelHeroTask(world: WorldState, dynastyId: string, memberId: s
   const seat = world.tableSeats.find((s) => s.seatId === task.paidFromSeatId);
   const refunded = seat ? setSeatPocket(world, seat.seatId, seat.pocketGold + task.escrowGold) : world;
   const next = withPawn(
-    replaceMember({ ...dyn, gold: seat ? dyn.gold : dyn.gold + task.escrowGold }, refundEnergy(member, task.startMinute)),
+    replaceMember({ ...dyn, gold: seat ? dyn.gold : dyn.gold + task.escrowGold }, refundEnergy(member, HERO_TASK_DEFINITIONS[task.kind].energyCost, task.startMinute)),
     { ...pawn, activeTask: null }
   );
   return replaceDynasty({ ...refunded, workshops }, next);
 }
 
-/** Commits every pawn task whose `endMinute` has been reached: escrow gold -> treasury, reward applied once. */
+/** Commits every pawn task whose `endMinute` has been reached; reward and escrow gold are settled once. */
 export function completeDueHeroTasks(world: WorldState): WorldState {
   let out = world;
   for (const dyn0 of world.dynasties) {
@@ -128,6 +145,11 @@ export function completeDueHeroTasks(world: WorldState): WorldState {
       if (!task || out.minute < task.endMinute) continue;
       const dyn = out.dynasties.find((d) => d.id === dyn0.id)!;
       const pawn = dyn.pawns.find((p) => p.memberId === pawn0.memberId)!;
+      if (isActivityKind(task.kind)) {
+        const cleared = replaceDynasty(out, withPawn(dyn, { ...pawn, activeTask: null }));
+        out = completeActivity(cleared, dyn.id, pawn.memberId, task, task.kind);
+        continue;
+      }
       let renown = dyn.renown;
       let workshops = out.workshops;
       if (task.kind === "guild_petition") {
