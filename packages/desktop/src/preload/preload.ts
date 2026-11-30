@@ -6,6 +6,7 @@ import type { GuildmarkDesktopBridge, SavedGameSummary } from "../../../ui/src/s
 // Sandboxed preload: no bundled game code, the version arrives via `additionalArguments`.
 const VERSION_FLAG = "--guildmark-version=";
 const version = process.argv.find((a) => a.startsWith(VERSION_FLAG))?.slice(VERSION_FLAG.length) ?? "0.0.0";
+const autoStart = process.argv.includes("--guildmark-autostart=1");
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const handler = (_event: IpcRendererEvent, value: T) => listener(value);
@@ -15,6 +16,7 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 const bridge = {
   version,
+  autoStart,
   sendCommand(command: AnyCommand): void {
     ipcRenderer.send("gm:command", command);
   },

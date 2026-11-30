@@ -6,6 +6,7 @@ import { HeroCard } from "./hud/HeroCard";
 import { LedgerDock } from "./hud/LedgerDock";
 import { StageViewport } from "./hud/StageViewport";
 import { TopBar } from "./hud/TopBar";
+import { useGameHotkeys } from "./hud/useGameHotkeys";
 import { PanelErrorBoundary } from "./kit/ErrorBoundary";
 import { useSelector, useStore } from "./store/store";
 import { DynastyBook } from "./windows/DynastyBook";
@@ -60,6 +61,7 @@ function GameScreen() {
   const workshopId = useSelector((s) => s.selectedWorkshopId);
   const bookOpen = useSelector((s) => s.openBookTab !== null);
   const engine = useRef<StageEngine | null>(null);
+  useGameHotkeys(engine);
 
   return (
     <div class="gm-game">

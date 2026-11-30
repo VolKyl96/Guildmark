@@ -9,6 +9,8 @@ In **Guildmark**, **Antigravity** is the **Chief Architect, Game Designer, Art/U
 
 ## 1. Critical Execution Rules
 
+0. **Local Windows Host Only (Cloud Remote Agent Fallback):**
+   - Only use `claude.exe` when running on the local Windows workstation where `C:\Users\lkill\.local\bin\claude.exe` exists. When running inside an Antigravity Cloud **Remote Agent** sandbox on GitHub (Linux, e.g. triggered from mobile), skip `claude.exe` and perform coding, testing, and commits directly with Antigravity's native tools.
 1. **Binary Path & Auto-Approval Prefix:**
    - Always invoke the binary directly at `C:\Users\lkill\.local\bin\claude.exe` with `BypassSandbox: true` (required so `claude.exe` can read the user's Windows OAuth credentials in `%USERPROFILE%\.claude` and reach Anthropic's API).
    - Keep the command prefix clean (`C:\Users\lkill\.local\bin\claude.exe -p ...`) with NO leading environment variables, command substitutions `$(...)`, or shell wrappers so prefix-based auto-approval works seamlessly.

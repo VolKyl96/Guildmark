@@ -23,6 +23,8 @@ export type InviteResult = "invalid" | "desktop_only" | "sent";
  */
 export interface GuildmarkDesktopBridge {
   readonly version: string;
+  /** Quick launch (`--quick`): resume the newest chronicle or begin a new one. */
+  readonly autoStart?: boolean;
   sendCommand?(command: AnyCommand): void;
   /** Returns an unsubscribe function. */
   onSnapshot?(listener: (view: PlayerWorldView) => void): () => void;
@@ -46,6 +48,8 @@ export interface AppState {
   readonly connectionInfo: ConnectionInfo;
   readonly savedGames: readonly SavedGameSummary[];
   readonly inviteUri: string;
+  /** Short-lived confirmation shown on the dock buttons. */
+  readonly dockNotice: "saved" | "invite_copied" | null;
   /** A chronicle is running in this session and can be returned to. */
   readonly hasActiveGame: boolean;
 }
@@ -67,6 +71,10 @@ export interface AppStore {
   setScreen(screen: Screen): void;
   startNewGame(houseName: string): void;
   loadGame(slot: string): void;
+  /** Resolves false when saving is unavailable or the host refused. */
+  saveGame(slot?: string): Promise<boolean>;
+  /** Resolves null when no invitation can be issued. */
+  requestInviteUri(): Promise<string | null>;
   setInviteUri(uri: string): void;
   joinInvite(uri: string): InviteResult;
   openWorkshop(workshopId: string): void;

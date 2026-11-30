@@ -1,9 +1,11 @@
 import { createContext } from "preact";
 import { useContext, useLayoutEffect, useReducer, useRef } from "preact/hooks";
 import { createSimSession } from "./simSession";
-import type { AppState, AppStore, AppStoreOptions, GuildmarkDesktopBridge } from "./types";
+import type { AppState, AppStore, AppStoreOptions, GuildmarkDesktopBridge, SavedGameSummary } from "./types";
 
 export * from "./types";
+
+const NOTICE_MS = 2500;
 
 const INVITE_PATTERN = /^guildmark:\/\/join\/[A-Za-z0-9.\-]{1,253}(?::\d{1,5})?\?t=[0-9a-f]{32}$/;
 
@@ -45,21 +47,26 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     connectionInfo: { mode: bridge ? "desktop" : "standalone" },
     savedGames: [],
     inviteUri: "",
+    dockNotice: null,
     hasActiveGame: false,
   };
 
   const closed = { selectedWorkshopId: null, selectedPlotId: null, openBookTab: null };
 
-  if (bridge) {
-    cleanups.push(bridge.onSnapshot!((worldView) => setState({ worldView })));
-    if (bridge.onInvite) cleanups.push(bridge.onInvite((inviteUri) => setState({ inviteUri, screen: "lobby" })));
-    bridge.listSaves?.().then(
-      (savedGames) => setState({ savedGames }),
-      (error: unknown) => console.error("listSaves failed", error)
-    );
-  }
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  let destroyed = false;
+  const clearNoticeTimer = () => {
+    if (noticeTimer !== null) clearTimeout(noticeTimer);
+    noticeTimer = null;
+  };
+  const showNotice = (dockNotice: "saved" | "invite_copied", patch: Partial<AppState> = {}) => {
+    if (destroyed) return;
+    clearNoticeTimer();
+    setState({ ...patch, dockNotice });
+    noticeTimer = setTimeout(() => setState({ dockNotice: null }), NOTICE_MS);
+  };
 
-  return {
+  const api: AppStore = {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -85,6 +92,35 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
       if (!bridge?.loadGame) return;
       bridge.loadGame(slot);
       setState({ ...closed, screen: "game", hasActiveGame: true });
+    },
+    async saveGame(slot = "quicksave") {
+      if (!bridge?.saveGame) return false;
+      try {
+        await bridge.saveGame(slot);
+      } catch (error) {
+        console.error("saveGame failed", error);
+        return false;
+      }
+      let refreshed: Partial<AppState> = {};
+      try {
+        if (bridge.listSaves) refreshed = { savedGames: await bridge.listSaves() };
+      } catch (error) {
+        // The chronicle is written; only the list is stale.
+        console.error("listSaves failed", error);
+      }
+      showNotice("saved", refreshed);
+      return true;
+    },
+    async requestInviteUri() {
+      if (!bridge?.getInviteUri) return null;
+      try {
+        const uri = await bridge.getInviteUri();
+        showNotice("invite_copied", { inviteUri: uri });
+        return uri;
+      } catch (error) {
+        console.error("getInviteUri failed", error);
+        return null;
+      }
     },
     setInviteUri(inviteUri) {
       setState({ inviteUri });
@@ -112,11 +148,36 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
       setState(closed);
     },
     destroy() {
+      destroyed = true;
+      clearNoticeTimer();
       session.stop();
       for (const cleanup of cleanups.splice(0)) cleanup();
       listeners.clear();
     },
   };
+
+  if (bridge) {
+    cleanups.push(bridge.onSnapshot!((worldView) => setState({ worldView })));
+    if (bridge.onInvite) cleanups.push(bridge.onInvite((inviteUri) => setState({ inviteUri, screen: "lobby" })));
+    const autoStart = (savedGames: readonly SavedGameSummary[]) => {
+      if (!bridge.autoStart || destroyed || state.hasActiveGame || state.inviteUri) return;
+      if (savedGames.length > 0) api.loadGame(savedGames[0].slot);
+      else api.startNewGame("Velmar");
+    };
+    if (bridge.listSaves) {
+      bridge.listSaves().then(
+        (savedGames) => {
+          setState({ savedGames });
+          autoStart(savedGames);
+        },
+        (error: unknown) => console.error("listSaves failed", error)
+      );
+    } else {
+      autoStart([]);
+    }
+  }
+
+  return api;
 }
 
 export const appStore: AppStore = createAppStore();
@@ -128,6 +189,8 @@ export const {
   setScreen,
   startNewGame,
   loadGame,
+  saveGame,
+  requestInviteUri,
   joinInvite,
   openWorkshop,
   openBook,

@@ -164,4 +164,9 @@ export const UK_MESSAGES: Record<I18nKey, string> = {
   "gallery.book": "Книга Дому: грамоти",
   "gallery.seals": "Сургуч: цілий і розколотий",
   "stage.error": "Не вдалося намалювати сцену міста.",
+  "dock.save": "Зберегти літопис",
+  "dock.saved": "Літопис збережено",
+  "dock.invite": "Запросити за стіл",
+  "dock.invite_copied": "Запрошення скопійовано",
+  "hud.hotkeys": "Пробіл: пауза · 1–3: темп · B: книга · C: голова · F5: запис",
 };

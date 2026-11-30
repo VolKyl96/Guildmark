@@ -20,6 +20,8 @@ const yardKey = (workshops: readonly Workshop[], viewer: string | null) =>
 export function LedgerDock() {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
+  const desktop = useSelector((s) => s.connectionInfo.mode === "desktop");
+  const dockNotice = useSelector((s) => s.dockNotice);
   useSelector((s) => yardKey(s.worldView.workshops, s.worldView.viewerDynastyId));
   const { workshops, viewerDynastyId } = store.getState().worldView;
 
@@ -37,6 +39,18 @@ export function LedgerDock() {
         </CodexButton>
       ));
 
+  const onSave = () => {
+    void store.saveGame().then((ok) => {
+      if (ok) playFoley("seal");
+    });
+  };
+  const onInvite = () => {
+    playFoley("parchment");
+    void store.requestInviteUri().then((uri) => {
+      if (uri) navigator.clipboard?.writeText(uri)?.catch(() => {});
+    });
+  };
+
   return (
     <nav class="gm-card gm-dock">
       <Cluster title={t("hud.cluster.dynasty", locale)}>
@@ -49,10 +63,19 @@ export function LedgerDock() {
       </Cluster>
       <Cluster title={t("hud.cluster.town", locale)}>
         <CodexButton onClick={book("pacts")}>{t("dock.pacts", locale)}</CodexButton>
+        {desktop && (
+          <>
+            <CodexButton onClick={onSave}>{t(dockNotice === "saved" ? "dock.saved" : "dock.save", locale)}</CodexButton>
+            <CodexButton variant="ghost" onClick={onInvite}>
+              {t(dockNotice === "invite_copied" ? "dock.invite_copied" : "dock.invite", locale)}
+            </CodexButton>
+          </>
+        )}
         <CodexButton variant="ghost" onClick={open(() => store.setScreen("lobby"))}>
           {t("dock.title", locale)}
         </CodexButton>
       </Cluster>
+      <div class="gm-aux gm-dock-hint">{t("hud.hotkeys", locale)}</div>
     </nav>
   );
 }

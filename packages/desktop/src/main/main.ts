@@ -3,7 +3,9 @@ import path from "node:path";
 import {
   app,
   BrowserWindow,
+  clipboard,
   ipcMain,
+  Menu,
   protocol,
   session,
   utilityProcess,
@@ -17,6 +19,9 @@ import { SaveSlotSchema } from "../host/saveStore";
 import { parseInviteUri, RemoteTable } from "./remoteTable";
 
 export const DESKTOP_VERSION = GUILDMARK_VERSION;
+
+/** `--quick`: the renderer jumps straight into the latest (or a new) chronicle. */
+const isQuickLaunch = process.argv.includes("--quick");
 
 const APP_ORIGIN = "app://guildmark";
 const CSP =
@@ -178,7 +183,9 @@ function registerIpc(): void {
   });
   ipcMain.handle("gm:getInviteUri", async (event) => {
     if (!trusted(event)) throw new Error("untrusted sender");
-    return String(await hostRequest({ type: "getInviteUri" }));
+    const uri = String(await hostRequest({ type: "getInviteUri" }));
+    clipboard.writeText(uri);
+    return uri;
   });
   ipcMain.on("gm:joinInvite", (event, raw: unknown) => {
     const invite = typeof raw === "string" ? parseInviteUri(raw) : null;
@@ -225,7 +232,10 @@ function createWindow(): BrowserWindow {
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: false,
-      additionalArguments: [`--guildmark-version=${GUILDMARK_VERSION}`],
+      additionalArguments: [
+        `--guildmark-version=${GUILDMARK_VERSION}`,
+        ...(isQuickLaunch ? ["--guildmark-autostart=1"] : []),
+      ],
     },
   });
   win.once("ready-to-show", () => win.show());
@@ -278,6 +288,7 @@ if (!app.requestSingleInstanceLock()) {
   registerProtocolClient();
 
   void app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     protocol.handle("app", serveApp);

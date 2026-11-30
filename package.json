@@ -8,7 +8,9 @@
     "typecheck": "pnpm -r run typecheck",
     "test": "vitest run",
     "build": "pnpm --filter @guildmark/core build && pnpm --filter @guildmark/renderer build && pnpm --filter @guildmark/ui build && pnpm --filter @guildmark/desktop build",
-    "dev:ui": "pnpm --filter @guildmark/ui dev",
+    "play": "node scripts/play.mjs",
+    "play:quick": "node scripts/play.mjs --quick",
+    "dev:ui":"pnpm --filter @guildmark/ui dev",
     "desktop": "pnpm build && pnpm --filter @guildmark/desktop start",
     "editor": "pnpm --filter @guildmark/ui dev -- --open /#editor",
     "gallery": "pnpm --filter @guildmark/ui dev -- --open /#gallery"

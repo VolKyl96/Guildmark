@@ -162,6 +162,11 @@ export const EN_MESSAGES = {
   "gallery.book": "Book of the House: charters",
   "gallery.seals": "Wax seals: intact and broken",
   "stage.error": "The town scene could not be drawn.",
+  "dock.save": "Save Chronicle",
+  "dock.saved": "Chronicle saved",
+  "dock.invite": "Invite to Table",
+  "dock.invite_copied": "Invite copied",
+  "hud.hotkeys": "Space: pause · 1–3: speed · B: book · C: hero · F5: save",
 } as const;
 
 export type I18nKey = keyof typeof EN_MESSAGES;

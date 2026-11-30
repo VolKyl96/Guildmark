@@ -308,8 +308,18 @@ ul {
   bottom: var(--space-3);
 }
 
+.gm-dock-hint {
+  grid-column: 1 / -1;
+}
+
 .gm-cluster {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.gm-cluster .gm-btn {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

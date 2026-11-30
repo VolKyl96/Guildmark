@@ -242,3 +242,49 @@ describe("standalone store", () => {
     expect(store.joinInvite(`guildmark://join/127.0.0.1:4100?t=${"a".repeat(32)}`)).toBe("desktop_only");
   });
 });
+
+describe("manual play ergonomics", () => {
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const save = { slot: "quicksave", houseName: "Koval", year: 1, season: "spring" as const };
+  const baseBridge = { version: "0.1.0", sendCommand: () => {}, onSnapshot: () => () => {} };
+
+  it("saveGame writes through the bridge, refreshes the list and raises a notice", async () => {
+    const written: string[] = [];
+    const store = createAppStore({
+      bridge: {
+        ...baseBridge,
+        saveGame: async (slot) => void written.push(slot),
+        listSaves: async () => (written.length ? [save] : []),
+      },
+    });
+    await flush();
+    expect(store.getState().savedGames).toEqual([]);
+    await expect(store.saveGame("quicksave")).resolves.toBe(true);
+    expect(written).toEqual(["quicksave"]);
+    expect(store.getState().savedGames).toEqual([save]);
+    expect(store.getState().dockNotice).toBe("saved");
+    store.destroy();
+  });
+
+  it.each([
+    { saves: [save, { ...save, slot: "older" }], loaded: ["quicksave"], started: [] },
+    { saves: [], loaded: [], started: ["Velmar"] },
+  ])("autoStart resumes the newest save or founds Velmar (case %#)", async ({ saves, loaded, started }) => {
+    const loads: string[] = [];
+    const starts: string[] = [];
+    const store = createAppStore({
+      bridge: {
+        ...baseBridge,
+        autoStart: true,
+        listSaves: async () => saves,
+        loadGame: (slot) => void loads.push(slot),
+        startGame: ({ houseName }) => void starts.push(houseName),
+      },
+    });
+    await flush();
+    expect(loads).toEqual(loaded);
+    expect(starts).toEqual(started);
+    expect(store.getState().screen).toBe("game");
+    store.destroy();
+  });
+});
