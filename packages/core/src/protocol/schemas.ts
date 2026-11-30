@@ -38,6 +38,7 @@ export const Vec2Schema = z
 
 export const WorkshopPolicySchema = z.enum(["volume", "standard", "guildmark"]);
 export const HeroTaskKindSchema = z.enum(["inspect_yard", "guild_petition", "repair_hearth"]);
+export const FamilyRoleSchema = z.enum(["master", "factor", "envoy", "warden", "heir"]);
 
 export const MoveHeroCommandSchema = z.object({ type: z.literal("moveHero"), target: Vec2Schema }).strict();
 export const SetPriceCommandSchema = z
@@ -73,6 +74,19 @@ export const AssignMemberCommandSchema = z
     workshopId: SafeIdSchema.nullable(),
   })
   .strict();
+export const SetMemberRoleCommandSchema = z
+  .object({
+    type: z.literal("setMemberRole"),
+    memberId: SafeIdSchema,
+    role: FamilyRoleSchema,
+  })
+  .strict();
+export const BreakPactCommandSchema = z
+  .object({
+    type: z.literal("breakPact"),
+    pactId: SafeIdSchema,
+  })
+  .strict();
 
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
@@ -82,6 +96,8 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   StartHeroTaskCommandSchema,
   CancelHeroTaskCommandSchema,
   AssignMemberCommandSchema,
+  SetMemberRoleCommandSchema,
+  BreakPactCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

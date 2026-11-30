@@ -3,6 +3,7 @@ dist/
 release/
 build/bin/
 saves/
+.tasks/
 *.tmp
 *.prev
 *.tsbuildinfo

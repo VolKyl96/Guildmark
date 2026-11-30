@@ -86,6 +86,39 @@ export function applyPlayerCommand(
       });
       return replaceDynasty(world, { ...actor, members });
     }
+    case "setMemberRole": {
+      const member = actor.members.find((mem) => mem.id === cmd.memberId);
+      if (!member || member.role === cmd.role) return world;
+      const members = actor.members.map((mem) =>
+        mem.id === member.id ? { ...mem, role: cmd.role } : mem
+      );
+      return replaceDynasty(world, { ...actor, members });
+    }
+    case "breakPact": {
+      const pact = world.pacts.find((p) => p.id === cmd.pactId);
+      if (
+        !pact ||
+        pact.status !== "sealed" ||
+        (pact.partyADynastyId !== actor.id && pact.partyBDynastyId !== actor.id)
+      ) {
+        return world;
+      }
+      const nextPacts = world.pacts.map((p) =>
+        p.id === pact.id
+          ? {
+              ...p,
+              status: "broken" as const,
+              brokenByDynastyId: actor.id,
+              brokenAtMinute: world.minute,
+            }
+          : p
+      );
+      const penalized = replaceDynasty(world, {
+        ...actor,
+        renown: Math.max(0, actor.renown - 5),
+      });
+      return { ...penalized, pacts: nextPacts };
+    }
     default:
       return world;
   }
