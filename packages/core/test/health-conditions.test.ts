@@ -130,6 +130,13 @@ describe("healMember", () => {
     expect(totalWorldGold(out)).toBe(totalWorldGold(w));
   });
 
+  it("clears fatigue too, so a paid visit never leaves the same patient to pay again", () => {
+    const w = afflict(setStock(fresh(), 5), ["tired", "exhausted"], HEAD, 100);
+    const out = applyPlayerCommand(w, ME, { type: "healMember" });
+    expect(member(out).conditions).toEqual([]);
+    expect(applyPlayerCommand(out, ME, { type: "healMember" })).toBe(out);
+  });
+
   it("spends the seat pocket when it covers the fee", () => {
     const w = afflict(setStock(fresh(2), 0), SICK);
     const out = applyPlayerCommand(w, ME, { type: "healMember" });
@@ -179,6 +186,19 @@ describe("homeRest", () => {
     expect(applyPlayerCommand(away, ME, { type: "homeRest" })).toBe(away);
     const coop = afflict(fresh(2), ["tired"]);
     expect(applyPlayerCommand(coop, `${ME}:s2`, { type: "homeRest", memberId: HEAD })).toBe(coop);
+  });
+
+  it("works after the pawn walks away and back home", () => {
+    const door = plotDoorway(house(fresh()).manorPlotId);
+    const walk = (w0: WorldState, target: { x: number; y: number }) => {
+      let w = applyPlayerCommand(w0, ME, { type: "moveHero", target });
+      expect(w).not.toBe(w0);
+      for (let i = 0; i < 600 && house(w).hero.travel; i++) w = stepWorld(w, 1);
+      expect(house(w).hero.travel).toBeNull();
+      return w;
+    };
+    const w = afflict(walk(walk(fresh(), plotDoorway("plot_cathedral")), door), ["tired"]);
+    expect(has(applyPlayerCommand(w, ME, { type: "homeRest" }), "rested")).toBe(true);
   });
 
   it("cures fever, chill and wounds at home over a few rests and dawns", () => {

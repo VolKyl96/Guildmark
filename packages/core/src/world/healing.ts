@@ -39,7 +39,7 @@ function addGold(world: WorldState, dynastyId: string, amount: number): WorldSta
 }
 
 /**
- * Cures illness and injury at an apothecary (one remedy, paid to its owner), or at
+ * Cures illness, injury and fatigue at an apothecary (one remedy, paid to its owner), or at
  * the town herbalist (paid to the treasury) when no apothecary has stock.
  * The payer is the caller's pocket when it covers the fee, else the house chest.
  */
@@ -88,7 +88,7 @@ export function healMember(
       ].slice(-RECENT_SALES_CAP),
     };
   }
-  const cured = removeConditionsByCategory(patient, ["illness", "injury"]);
+  const cured = removeConditionsByCategory(patient, ["illness", "injury", "fatigue"]);
   return replaceMember(out, actor.id, { ...cured, health: Math.min(MAX_HEALTH, cured.health + CLINIC_HEAL_HEALTH) });
 }
 
