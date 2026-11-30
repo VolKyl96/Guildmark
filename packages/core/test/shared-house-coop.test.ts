@@ -42,7 +42,7 @@ describe("Shared House seats", () => {
       expect(house(w).hero).toBe(house(w).pawns[0]);
     }
     expect(totals.size).toBe(1);
-    expect(coop(3).tableSeats.filter((s) => !s.isHuman).map((s) => s.seatId)).toEqual(["dyn_goldscale", "dyn_bruno", "dyn_raven"]);
+    expect(coop(3).tableSeats.filter((s) => !s.isHuman).map((s) => s.seatId)).toEqual(["dyn_goldscale", "dyn_bruno", "dyn_raven", "dyn_holtz"]);
   });
 
   it("lets 3 partners walk and run deeds on their own pawns without interfering, conserving gold", () => {
@@ -113,8 +113,10 @@ describe("Shared House seats", () => {
       expect(totalWorldGold(expired)).toBe(total0);
     }
     expect(house(expired).houseVotes).toHaveLength(0);
-    // Refund proof: the house ends exactly where a no-proposal control run ends.
-    expect(house(expired).gold).toBe(house(stepWorld(w0, HOUSE_VOTE_TTL_MINUTES)).gold);
+    // Refund proof: escrowed gold is out of the chest at dawn (untithed), so the control house
+    // starts without it too; the expired house ends exactly there plus the full refund.
+    const without = { ...w0, dynasties: w0.dynasties.map((d) => (d.id === PLAYER_DYNASTY_ID ? { ...d, gold: gold0 - FOUND_WORKSHOP_COST_GOLD } : d)) };
+    expect(house(expired).gold).toBe(house(stepWorld(without, HOUSE_VOTE_TTL_MINUTES)).gold + FOUND_WORKSHOP_COST_GOLD);
     expect(expired.workshops.some((ws) => ws.plotId === "ws_vacant_upper")).toBe(false);
     expect(totalWorldGold(expired)).toBe(total0);
   });

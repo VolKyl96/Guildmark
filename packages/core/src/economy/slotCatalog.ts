@@ -85,7 +85,8 @@ const ROWS: Readonly<Record<WorkshopKind, readonly Row[]>> = {
     ["spindle_rack", 1, "Стояк Веретен", "Spindle Rack", "Пряжа не плутається й не рветься.", "Yarn neither tangles nor tears.", 0.1, 0, 0.15, 24, "loom"],
     ["cloth_frame", 2, "Сушильна Рама", "Cloth Frame", "Полотно сохне швидше.", "Cloth dries faster.", 0.2, 0, 0, 22, "loom"],
     ["guild_bench", 2, "Цехова Лава", "Guild Bench", "Учні під оком майстра.", "Apprentices under a master's eye.", 0.05, 1, 0.05, 32, "banner"],
-    ["fulling_wheel", 3, "Сукновальне Колесо", "Fulling Wheel", "Вода валяє сукно щільно й рівно.", "Water fulls the cloth dense and even.", 0.25, 1.5, 0.05, 150, "wheel"],
+    // Not brook-driven: the town's only weavery stands on the Upper Terrace.
+    ["gilded_loom", 3, "Золототканий Верстат", "Gilded Tapestry Loom", "Гобелени із золотою ниткою для знатних палат.", "Gold-thread tapestries for noble halls.", 0.25, 1.5, 0.05, 150, "master_crest"],
   ],
   trading_house: [
     ["weigh_house", 0, "Вагова Палата", "Weigh House", "Чесні ваги — швидкий торг.", "Honest scales make quick trade.", 0.2, 0.5, 0, 40, "scales"],
@@ -143,7 +144,7 @@ const ROWS: Readonly<Record<WorkshopKind, readonly Row[]>> = {
   ],
 };
 
-const BROOK_DRIVEN: ReadonlySet<string> = new Set(["slot:smithy:trip_hammer", "slot:bakery:mill_wheel", "slot:weavery:fulling_wheel"]);
+const BROOK_DRIVEN: ReadonlySet<string> = new Set(["slot:smithy:trip_hammer", "slot:bakery:mill_wheel"]);
 const SPOILAGE_SHIELDS: ReadonlySet<string> = new Set(["slot:farmstead:stone_granary", "slot:tavern:ice_cellar", "slot:brewery:seal_cellar"]);
 
 function buildCatalog(): readonly YardSlotOption[] {

@@ -47,8 +47,8 @@ describe("Kronburg world simulation & strict gold conservation", () => {
   it("creates a rich playable world at Day 1 06:00", () => {
     const w = world0();
     expect(w.minute).toBe(360);
-    expect(w.dynasties).toHaveLength(4);
-    expect(w.workshops).toHaveLength(8);
+    expect(w.dynasties).toHaveLength(5);
+    expect(w.workshops).toHaveLength(10);
     expect(w.customers).toHaveLength(16);
     expect(new Set(w.customers.map((c) => c.stratum))).toEqual(new Set(CUSTOMER_STRATA));
     expect(w.pacts.filter((p) => p.status === "sealed")).toHaveLength(2);
@@ -109,13 +109,15 @@ describe("Kronburg world simulation & strict gold conservation", () => {
     const goldBeforeWalk = player(w).gold;
     w = applyPlayerCommand(w, PLAYER_DYNASTY_ID, { type: "moveHero", target: { x: 2300, y: 1450 } });
     expect(player(w).hero.travel).not.toBeNull();
-    for (let i = 0; i < 120 && player(w).hero.travel; i++) {
+    let walked = 0;
+    for (; walked < 120 && player(w).hero.travel; walked++) {
       w = stepWorld(w, 1);
       expect(totalWorldGold(w)).toBe(total0);
     }
     expect(player(w).hero.travel).toBeNull();
     expect(goldBeforeWalk - player(w).gold).toBe(GATE_TOLL_GOLD);
-    expect(w.townTreasuryGold).toBe(world0().townTreasuryGold + opt.installCostGold + GATE_TOLL_GOLD);
+    // Bots also trade with the town meanwhile, so compare with an idle player over the same minutes.
+    expect(w.townTreasuryGold).toBe(stepWorld(world0(), walked).townTreasuryGold + opt.installCostGold + GATE_TOLL_GOLD);
   });
 });
 

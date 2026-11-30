@@ -1,3 +1,4 @@
+import { stepBots } from "../bots/stepBots";
 import { stepDawnHealth } from "../dynasty/health";
 import { homeComfortFactor, stepCellarDawn, stepHomeDawn, stepHomeSeason } from "../dynasty/homestead";
 import { withPawns } from "../dynasty/houseSeats";
@@ -9,7 +10,7 @@ import { KRONBURG_TOWN } from "../towns/kronburg";
 import { rollSeasonDisaster, seasonIndexOf } from "./disaster";
 import { plotDistrict } from "./routes";
 import { stepCaravans } from "./stepCaravans";
-import { payDawnStipends, stepCustomers, stepWorkshops } from "./stepEconomy";
+import { payDawnStipends, stepCustomers, stepDawnTithes, stepWorkshops } from "./stepEconomy";
 import { expireHouseVotes } from "./houseVotes";
 import { completeDueHeroTasks } from "./tasks";
 import type { Dynasty, WorldState } from "./types";
@@ -73,7 +74,7 @@ function stepDisaster(world: WorldState): WorldState {
 }
 
 function stepDawn(world: WorldState): WorldState {
-  const stocked = executeSeasonalOrders(stepCellarDawn(payDawnStipends(world)));
+  const stocked = executeSeasonalOrders(stepCellarDawn(payDawnStipends(stepDawnTithes(world))));
   const comfort = new Map(stocked.dynasties.map((d) => [d.id, homeComfortFactor(d.homestead)]));
   return stepHomeDawn(stepDawnHealth(stocked, (id) => comfort.get(id) ?? 1));
 }
@@ -84,6 +85,7 @@ function stepOneMinute(world0: WorldState): WorldState {
   if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = stepDawn(world);
   world = expireHouseVotes(world);
   world = completeDueHeroTasks(world);
+  world = stepBots(world);
   world = stepHeroes(world);
   world = stepCaravans(world);
   world = stepWorkshops(world);

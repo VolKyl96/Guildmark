@@ -34,6 +34,7 @@ export interface CreateWorldOptions {
 }
 
 export const PLAYER_DYNASTY_ID = "dyn_player";
+export const HOLTZ_DYNASTY_ID = "dyn_holtz";
 export const INITIAL_TREASURY_GOLD = 2400;
 
 export function plotDoorway(plotId: string): Vec2 {
@@ -148,6 +149,22 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: 
         { id: "mem_raven_nephew", name: "Edric", sex: "m", ageYears: 28, role: "envoy", traits: ["night_fox"], isHead: false, ...standing("merchants", 1) },
       ],
     },
+    {
+      id: HOLTZ_DYNASTY_ID,
+      houseName: "Holtz",
+      heraldry: { primaryHex: "#3d4a22", accentHex: "#c8a65a", sigil: "wheatsheaf" },
+      origin: "yeomen",
+      manorPlotId: "manor_outskirts_estate",
+      gold: 200,
+      renown: 16,
+      guildmarkRank: 2,
+      traditions: ["brook_guild"],
+      isBot: true,
+      members: [
+        { id: "mem_holtz_head", name: "Konrad Holtz", sex: "m", ageYears: 49, role: "master", traits: ["iron_will"], isHead: true, ...standing("yeomen", 2), assignedWorkshopId: "wk_east_pasture" },
+        { id: "mem_holtz_wife", name: "Hedwig Holtz", sex: "f", ageYears: 44, role: "warden", traits: ["golden_hands"], isHead: false, ...standing("yeomen", 1), assignedWorkshopId: "wk_ne_mine" },
+      ],
+    },
   ];
 }
 
@@ -160,13 +177,14 @@ interface WorkshopSeed {
 }
 
 /**
- * Default owners. Player-owned seeds exist only for the yeomen origin; other
- * origins take over the seeds listed in `PLAYER_WORKSHOP_PLOTS` instead.
- * shortcut: pasture & mine plots stay unseeded (no yeomen bot house yet), seed them with the Task 5 bots.
+ * Default owners. Every origin takes over the seeds listed in `PLAYER_WORKSHOP_PLOTS`
+ * (the yeomen player takes Holtz's bakery and farmstead), so all 3 guilds always trade.
  */
 const WORKSHOP_SEEDS: readonly WorkshopSeed[] = [
-  { plotId: "ws_mill_bakery", kind: "bakery", owner: PLAYER_DYNASTY_ID, name: m("Пекарня біля Млина", "Mill Bakery"), policy: "standard" },
-  { plotId: "ws_south_farmstead", kind: "farmstead", owner: PLAYER_DYNASTY_ID, name: m("Південний Фільварок", "South Farmstead"), policy: "volume" },
+  { plotId: "ws_mill_bakery", kind: "bakery", owner: HOLTZ_DYNASTY_ID, name: m("Пекарня біля Млина", "Mill Bakery"), policy: "standard" },
+  { plotId: "ws_south_farmstead", kind: "farmstead", owner: HOLTZ_DYNASTY_ID, name: m("Південний Фільварок", "South Farmstead"), policy: "volume" },
+  { plotId: "plot_east_pasture", kind: "pasture", owner: HOLTZ_DYNASTY_ID, name: m("Пасовища Гольців", "Holtz Pastures"), policy: "volume" },
+  { plotId: "plot_ne_mine", kind: "mine", owner: HOLTZ_DYNASTY_ID, name: m("Штольня Гольців", "Holtz Adit"), policy: "standard" },
   { plotId: "ws_market_trading", kind: "trading_house", owner: "dyn_goldscale", name: m("Торговий Дім Голдскейлів", "Goldscale Trading House"), policy: "standard" },
   { plotId: "plot_crossroads_inn", kind: "tavern", owner: "dyn_goldscale", name: m("Заїзд «Золотий Віз»", "The Golden Wain Inn"), policy: "standard" },
   { plotId: "ws_mill_brewery", kind: "brewery", owner: "dyn_bruno", name: m("Броварня Струмка", "Brookside Brewery"), policy: "volume" },
@@ -212,10 +230,7 @@ export function makeWorkshop(
 
 function seedsForOrigin(origin: OriginId): readonly WorkshopSeed[] {
   const mine = PLAYER_WORKSHOP_PLOTS[origin];
-  return WORKSHOP_SEEDS.flatMap((ws) => {
-    if (mine.includes(ws.plotId)) return [{ ...ws, owner: PLAYER_DYNASTY_ID }];
-    return ws.owner === PLAYER_DYNASTY_ID ? [] : [ws];
-  });
+  return WORKSHOP_SEEDS.map((ws) => (mine.includes(ws.plotId) ? { ...ws, owner: PLAYER_DYNASTY_ID } : ws));
 }
 
 const CUSTOMER_HOMES: Readonly<Record<CustomerStratum, readonly string[]>> = {

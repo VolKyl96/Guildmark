@@ -9,6 +9,7 @@
     "test": "vitest run",
     "build": "pnpm --filter @guildmark/core build && pnpm --filter @guildmark/renderer build && pnpm --filter @guildmark/ui build && pnpm --filter @guildmark/desktop build",
     "play": "node scripts/play.mjs",
+    "balance:sim": "node scripts/balance-sim.mjs",
     "play:quick": "node scripts/play.mjs --quick",
     "dev:ui":"pnpm --filter @guildmark/ui dev",
     "desktop": "pnpm build && pnpm --filter @guildmark/desktop start",

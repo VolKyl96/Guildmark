@@ -221,6 +221,16 @@ export const KRONBURG_PLOTS: readonly PlotSpot[] = [
     defaultWorkshopType: "farmstead",
   },
   {
+    id: "manor_outskirts_estate",
+    name: m("Садиба Гольців на Заріччі", "Holtz Brookfield Estate"),
+    kind: "manor",
+    district: "outskirts",
+    center: { x: 600, y: 1180 },
+    size: { w: 118, h: 88 },
+    doorway: { x: 560, y: 1060 },
+    yardSlots: yardAnchors(600, 1200, 24, 14),
+  },
+  {
     id: "plot_east_pasture",
     name: m("Східні Пасовища та Борті", "Eastern Pastures & Apiary"),
     kind: "resource",

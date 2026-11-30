@@ -7,7 +7,7 @@ import {
   type CaravanSpreadQuote,
   type DistantCityId,
 } from "../economy/caravans";
-import type { GoodId } from "../economy/goods";
+import { GOOD_DEFS, type GoodId } from "../economy/goods";
 import { canDynastyOperateKind } from "../economy/guilds";
 import { advanceTravel, findWalkRoute, startTravel } from "../nav/pathfinder";
 import type { TravelState, Vec2 } from "../nav/types";
@@ -33,7 +33,7 @@ export interface CaravanOrder {
 /** The quote when `dyn` may send this cart right now; `null` otherwise. Ignores affordability. */
 export function caravanDispatchQuote(world: WorldState, dyn: Dynasty, order: CaravanOrder): CaravanSpreadQuote | null {
   // Orders also arrive from saved house votes, so the city key is re-checked here.
-  if (!Object.hasOwn(DISTANT_CITIES, order.cityId)) return null;
+  if (!Object.hasOwn(DISTANT_CITIES, order.cityId) || !Object.hasOwn(GOOD_DEFS, order.cargoGood)) return null;
   const ws = world.workshops.find((w) => w.id === order.tradingHouseId);
   if (!ws || ws.ownerDynastyId !== dyn.id || ws.kind !== "trading_house") return null;
   if (!canDynastyOperateKind(dyn, "trading_house")) return null;

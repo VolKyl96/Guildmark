@@ -10,6 +10,7 @@ import { recordSaleGuildmarkProgress } from "../economy/guildmark";
 import { guildOfWorkshop } from "../economy/guilds";
 import { buyFromMarket, MARKET_ABUNDANT_ABOVE, sellToMarket } from "../economy/market";
 import { advanceTravel, startTravel } from "../nav/pathfinder";
+import type { WorkshopKind } from "../nav/types";
 import { byId, hiddenRoll } from "../rng/prng";
 import { isWorkshopShiftMinute, seasonOf, type Season } from "../time/clock";
 import { plotToPlotRoute } from "./routes";
@@ -49,15 +50,38 @@ export function payDawnStipends(world: WorldState): WorldState {
   return { ...world, townTreasuryGold: treasury, customers };
 }
 
+export const STALL_FEE_GOLD = 2;
+export const WEALTH_TITHE_FLOOR_GOLD = 260;
+export const WEALTH_TITHE_RATE = 0.06;
+
+/**
+ * Dawn municipal recirculation (house chest -> treasury, before stipends): a stall fee per
+ * owned workshop (only when the chest covers it) plus a 6% tithe on gold above 260.
+ */
+export function stepDawnTithes(world: WorldState): WorldState {
+  let treasury = world.townTreasuryGold;
+  const dynasties = world.dynasties.map((d) => {
+    const fees = STALL_FEE_GOLD * world.workshops.filter((w) => w.ownerDynastyId === d.id).length;
+    const stall = d.gold >= fees ? fees : 0;
+    const due = stall + Math.floor(Math.max(0, d.gold - stall - WEALTH_TITHE_FLOOR_GOLD) * WEALTH_TITHE_RATE);
+    if (due === 0) return d;
+    treasury += due;
+    return { ...d, gold: d.gold - due };
+  });
+  return { ...world, townTreasuryGold: treasury, dynasties };
+}
+
 /** Units a supplier keeps on its own counter when feeding a sister workshop. */
 const TRANSFER_RESERVE_UNITS = 2;
-/** An extraction yard wholesales once at most this many output places are free. */
+/** A yard wholesales once at most this many output places are free. */
 const WHOLESALE_HEADROOM_UNITS = 2;
+/** Yards that resell bought wares never dump them back on the exchange. */
+const NO_WHOLESALE_KINDS: ReadonlySet<WorkshopKind> = new Set<WorkshopKind>(["trading_house", "tavern"]);
 
 /**
  * Shift production and supply for every workshop. Extraction yards renew their raw
- * stock for free and wholesale surplus to the town market; the rest draw inputs from
- * a sister workshop of the same guild (free), else buy them on the market.
+ * stock for free; the rest draw inputs from a sister workshop of the same guild (free),
+ * else buy them on the market. Nearly full yards (not taverns/trading houses) wholesale surplus.
  */
 export function stepWorkshops(world: WorldState): WorldState {
   const shift = isWorkshopShiftMinute(world.minute);
@@ -122,22 +146,25 @@ export function stepWorkshops(world: WorldState): WorldState {
 
   // Wholesale after every transfer, so sister workshops are fed first.
   if (shift) {
-    for (const { id } of world.workshops) {
-      const ws = shops.get(id)!;
-      const { inputGood, outputGood } = WORKSHOP_RECIPES[ws.kind];
-      const gold = ledger.dynastyGold.get(ws.ownerDynastyId);
-      if (inputGood !== null || gold === undefined) continue;
-      if (ws.finishedStock < ws.maxFinishedStock - WHOLESALE_HEADROOM_UNITS) continue;
-      // The town buys only up to abundance, so treasury gold never piles into stock nobody draws.
-      const surplus = Math.min(
-        ws.finishedStock - Math.floor(ws.maxFinishedStock / 2),
-        Math.max(0, MARKET_ABUNDANT_ABOVE - market.stocks[outputGood])
-      );
-      const sold = sellToMarket(market, outputGood, season, surplus, ledger.treasury);
+    /** The town buys only up to abundance, so treasury gold never piles into stock nobody draws. */
+    const wholesale = (ownerId: string, good: GoodId, wanted: number): number => {
+      const units = Math.min(wanted, Math.max(0, MARKET_ABUNDANT_ABOVE - market.stocks[good]));
+      const sold = sellToMarket(market, good, season, units, ledger.treasury);
       market = sold.market;
       ledger.treasury -= sold.goldTotal;
-      ledger.dynastyGold.set(ws.ownerDynastyId, gold + sold.goldTotal);
-      shops.set(id, { ...ws, finishedStock: ws.finishedStock - sold.units });
+      ledger.dynastyGold.set(ownerId, ledger.dynastyGold.get(ownerId)! + sold.goldTotal);
+      return sold.units;
+    };
+    for (const { id } of world.workshops) {
+      const ws = shops.get(id)!;
+      if (NO_WHOLESALE_KINDS.has(ws.kind) || !ledger.dynastyGold.has(ws.ownerDynastyId)) continue;
+      if (ws.finishedStock < ws.maxFinishedStock - WHOLESALE_HEADROOM_UNITS) continue;
+      const { outputGood, secondaryGood } = WORKSHOP_RECIPES[ws.kind];
+      const half = Math.floor(ws.maxFinishedStock / 2);
+      const sold = wholesale(ws.ownerDynastyId, outputGood, ws.finishedStock - half);
+      // A full pasture/mine also yields its by-product (herbs/timber) straight to the exchange.
+      if (secondaryGood !== undefined) wholesale(ws.ownerDynastyId, secondaryGood, half);
+      shops.set(id, { ...ws, finishedStock: ws.finishedStock - sold });
     }
   }
 
@@ -150,7 +177,14 @@ export function stepWorkshops(world: WorldState): WorldState {
   return { ...world, ...closeLedger(world.dynasties, ledger), market, workshops };
 }
 
+/**
+ * Max size of a customer's secret errand whim for one craft on one outing: demand spreads
+ * across the trades, while shops of the same craft still compete on merit.
+ */
+export const CUSTOMER_WHIM_SCORE = 4;
+
 function chooseShop(
+  world: WorldState,
   shopMap: ReadonlyMap<string, Workshop>,
   c: TownCustomer,
   owners: ReadonlyMap<string, Dynasty>,
@@ -164,7 +198,8 @@ function chooseShop(
     const owner = owners.get(shop.ownerDynastyId);
     if (!owner) continue;
     const route = plotToPlotRoute(c.homePlotId, shop.plotId);
-    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season);
+    const whim = hiddenRoll(world.secret, `cust:whim:${c.id}:${shop.kind}:${world.minute}`) * CUSTOMER_WHIM_SCORE;
+    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season) + whim;
     if (s > bestScore) {
       bestScore = s;
       best = shop;
@@ -184,7 +219,7 @@ export function stepCustomers(world: WorldState): WorldState {
   const customers = world.customers.map((c): TownCustomer => {
     if (c.state === "at_home") {
       if (!shift || world.minute < c.cooldownUntilMinute || c.purseGold <= 0) return c;
-      const shop = chooseShop(shopMap, c, owners, seasonOf(world.minute));
+      const shop = chooseShop(world, shopMap, c, owners, seasonOf(world.minute));
       if (!shop) return { ...c, cooldownUntilMinute: world.minute + 60 };
       const travel = startTravel(plotToPlotRoute(c.homePlotId, shop.plotId));
       return { ...c, state: "going_to_shop", targetWorkshopId: shop.id, travel, position: travel.position };
