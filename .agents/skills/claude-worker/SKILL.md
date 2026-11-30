@@ -11,9 +11,16 @@ In **Guildmark**, **Antigravity** is the **Chief Architect, Game Designer, Art/U
 
 0. **Local Windows Host Only (Cloud Remote Agent Fallback):**
    - Only use `claude.exe` when running on the local Windows workstation where `C:\Users\lkill\.local\bin\claude.exe` exists. When running inside an Antigravity Cloud **Remote Agent** sandbox on GitHub (Linux, e.g. triggered from mobile), skip `claude.exe` and perform coding, testing, and commits directly with Antigravity's native tools.
-1. **Binary Path & Auto-Approval Prefix:**
-   - Always invoke the binary directly at `C:\Users\lkill\.local\bin\claude.exe` with `BypassSandbox: true` (required so `claude.exe` can read the user's Windows OAuth credentials in `%USERPROFILE%\.claude` and reach Anthropic's API).
-   - Keep the command prefix clean (`C:\Users\lkill\.local\bin\claude.exe -p ...`) with NO leading environment variables, command substitutions `$(...)`, or shell wrappers so prefix-based auto-approval works seamlessly.
+1. **Binary Path, Dual-Account Profiles & Auto-Approval Prefix:**
+   - Two isolated Claude Code subscription profiles exist on this Windows workstation:
+     - **Default / Auxiliary Profile (`C:\Users\lkill\.claude`):** invoke `C:\Users\lkill\.local\bin\claude.exe`
+     - **Main Profile (`C:\Users\lkill\claude-main`, via `CLAUDE_CONFIG_DIR`):** invoke `C:\Users\lkill\.local\bin\claude-main.cmd`
+   - Always invoke the chosen binary (`claude.exe` or `claude-main.cmd`) directly with `BypassSandbox: true` and NO leading environment variables, command substitutions `$(...)`, or shell wrappers so prefix-based auto-approval works seamlessly.
+   - **Automatic Quota / 5-Hour Limit Failover:**
+     - If the active Claude profile hits its 5-hour usage/rate limit (`hit your limit`, `rate_limit`, `quota`, `resets`) or the user asks to switch accounts:
+       1. Check `auth status` on the alternate profile (`C:\Users\lkill\.local\bin\claude-main.cmd auth status` or `C:\Users\lkill\.local\bin\claude.exe auth status`).
+       2. Inspect `git status` and `git diff` in `D:\Source\Guildmark` to handle or clean up any partial edits left by the interrupted run.
+       3. Immediately switch all subsequent invocations to the other logged-in binary (`claude.exe` <-> `claude-main.cmd`) without overwriting either folder's login! (If the alternate profile shows `"loggedIn": false`, ask the user to run `claude-main auth login` or `claude auth login` once in PowerShell.)
 2. **NEVER pass `--bare`:**
    - `--bare` disables OAuth / Keychain subscription reads and demands a paid `ANTHROPIC_API_KEY`. Always omit `--bare` so the user's subscription license is used.
 3. **Never Collide With Active External Sessions:**

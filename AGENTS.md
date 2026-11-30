@@ -13,7 +13,7 @@ Guildmark supports managing development from both your PC and your phone (`https
 1. **Local Workstation & Phone "Remote Control" Mode (Windows Host):**
    - Antigravity runs directly on the local PC (`D:\Source\Guildmark`).
    - Check whether `C:\Users\lkill\.local\bin\claude.exe` exists:
-     - **If available**, follow `.agents/skills/claude-worker/SKILL.md`: Antigravity acts as **Chief Architect, Game Designer, Art/UX Director, and Gatekeeper Code Reviewer**, delegating bounded coding tasks to `claude.exe` on the user's OAuth subscription and auditing every diff afterwards.
+     - **If available**, follow `.agents/skills/claude-worker/SKILL.md`: Antigravity acts as **Chief Architect, Game Designer, Art/UX Director, and Gatekeeper Code Reviewer**, delegating bounded coding tasks to `claude.exe` (default `.claude` profile) or `C:\Users\lkill\.local\bin\claude-main.cmd` (`C:\Users\lkill\claude-main` profile) on the user's OAuth subscriptions — automatically failing over between the two profiles whenever one hits its 5-hour token limit — and auditing every diff afterwards.
    - Manual play launchers on Windows:
      - `Guildmark.cmd` (or `.\run.ps1 play` / `pnpm play`) — incremental build check + opens the Electron desktop app.
      - `Guildmark-Quick.cmd` (or `.\run.ps1 quick` / `pnpm play:quick`) — jumps straight into Kronburg (resumes latest save or founds House Velmar).
