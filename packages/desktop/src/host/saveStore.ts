@@ -16,10 +16,12 @@ import {
   GuildIdSchema,
   HeroTaskKindSchema,
   MAX_HEALTH,
+  MAX_OPEN_HOUSE_VOTES,
   MIN_HEALTH,
   RoomIdSchema,
   SafeIdSchema,
   SEASONS,
+  WorkshopKindSchema,
   chronicleYearOf,
   seasonOf,
   type WorldState,
@@ -152,6 +154,45 @@ const SavedCaravan = z.object({
   ambushed: z.boolean(),
 });
 
+const SavedVoteAction = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("foundWorkshop"), plotId: SafeIdSchema, workshopKind: WorkshopKindSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("equipSlot"),
+      workshopId: SafeIdSchema,
+      slotIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+      optionId: SafeIdSchema,
+    })
+    .strict(),
+  z.object({ kind: z.literal("breakPact"), pactId: SafeIdSchema }).strict(),
+  z.object({ kind: z.literal("upgradeHome"), targetLevel: z.union([z.literal(2), z.literal(3), z.literal(4)]) }).strict(),
+  z.object({ kind: z.literal("buildHomeRoom"), roomId: RoomIdSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("dispatchCaravan"),
+      tradingHouseId: SafeIdSchema,
+      cityId: DistantCityIdSchema,
+      cargoGood: GoodIdSchema,
+      units: z.number().finite().int().min(1).max(MAX_CARAVAN_UNITS),
+      armedGuard: z.boolean(),
+    })
+    .strict(),
+  z.object({ kind: z.literal("treasurySpend"), amountGold: CoinValue, reason: z.string().max(120) }).strict(),
+]);
+
+const SavedHouseVote = z
+  .object({
+    id: SafeIdSchema,
+    proposerMemberId: SafeIdSchema,
+    action: SavedVoteAction,
+    escrowGold: CoinValue,
+    createdAtMinute: MinuteValue,
+    expiresAtMinute: MinuteValue,
+    yesMemberIds: z.array(SafeIdSchema).max(16),
+    noMemberIds: z.array(SafeIdSchema).max(16),
+  })
+  .strict();
+
 /** Bounded structural validation of a persisted `WorldState`. */
 export const SavedWorldSchema = z
   .object({
@@ -177,6 +218,7 @@ export const SavedWorldSchema = z
           guildmarkHonor: z.number().finite().int().min(0).max(100).optional(),
           seasonalOrders: SavedSeasonalOrders.optional(),
           merchantStock: z.object(goodShape(GoodUnits.optional())).strict().optional(),
+          houseVotes: z.array(SavedHouseVote).max(MAX_OPEN_HOUSE_VOTES).optional(),
           // Optional so older saves still load (`ensureHouseSeats` backfills it).
           homestead: SavedHomestead.optional(),
           pawns: z.array(SavedPawn).max(MAX_ENTITIES).optional(),

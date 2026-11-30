@@ -285,6 +285,7 @@ export const UK_MESSAGES: Record<I18nKey, string> = {
   "act.child": "Лише для дорослих",
   "act.known": "Цей фах уже опановано",
   "act.away": "Спершу підійдіть до порога",
+  "act.rested": "Сьогодні вже добре відпочили",
   "found.title": "Вільна ділянка",
   "found.build": "Заснувати · золото {cost}",
   "found.needs": "Потрібен статут: {guild}",

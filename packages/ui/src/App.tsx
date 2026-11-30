@@ -33,7 +33,7 @@ function useShellBindings(): void {
       else if (store.getState().screen === "gallery") store.setScreen("lobby");
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") store.closeOverlays();
+      if (event.code === "Escape") store.closeOverlays();
     };
     // The URL wins on first load.
     if (location.hash === GALLERY_HASH) fromHash();

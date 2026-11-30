@@ -3,6 +3,7 @@ import {
   ACTIVITY_DEFS,
   GUILD_ADULT_AGE,
   GUILD_RANK_DEFS,
+  hasCondition,
   KRONBURG_TOWN,
   PARLOUR_SUPPER_GOLD,
   planActivity,
@@ -108,6 +109,7 @@ export function deedStatus(
   const blocked = (blocker: string, away = false): DeedStatus => ({ costGold, blocker, away });
 
   if (pawn.activeTask) return blocked(t("act.busy", locale));
+  if (kind === "home_rest" && hasCondition(member, "rested")) return blocked(t("act.rested", locale));
   if (lessons && member.ageYears < GUILD_ADULT_AGE) return blocked(t("act.child", locale));
   if (kind === "guild_schooling" && member.guild === request.targetGuild && member.guildRank >= 1) {
     return blocked(t("act.known", locale));

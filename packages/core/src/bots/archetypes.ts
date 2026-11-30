@@ -57,7 +57,7 @@ export const BOT_ARCHETYPES: Readonly<Record<BotArchetypeId, BotArchetype>> = {
   },
   merchant_speculator: {
     id: "merchant_speculator",
-    policies: { trading_house: "guildmark", tavern: "standard" },
+    policies: { trading_house: "standard", tavern: "standard" },
     name: m("Купець-Спекулянт", "Merchant Speculator"),
     goldReserve: 60,
     priceFactor: 0.95,
@@ -76,7 +76,7 @@ export const BOT_ARCHETYPES: Readonly<Record<BotArchetypeId, BotArchetype>> = {
     name: m("Господиня Аптеки", "Apothecary Matron"),
     goldReserve: 70,
     // Under the burghers' price ceiling, so burghers and patricians both visit her clinic.
-    priceFactor: 0.75,
+    priceFactor: 0.7,
     slotFocus: "quality",
     roomPlan: ["chapel", "kitchen", "parlour", "great_hall"],
     seasonalOrders: [],

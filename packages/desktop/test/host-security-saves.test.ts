@@ -509,5 +509,19 @@ describe("Shared House co-op seats", () => {
     const loaded = await store.loadSave("s02_v2");
     expect(loaded.meta.schemaVersion).toBe(2);
     expect(loaded.world).toEqual(w);
+
+    const badVote = {
+      id: "vote:dyn_goldscale:1:0",
+      proposerMemberId: "mem_goldscale_head",
+      escrowGold: 120,
+      createdAtMinute: 1,
+      expiresAtMinute: 99,
+      yesMemberIds: [],
+      noMemberIds: [],
+      action: { kind: "dispatchCaravan", tradingHouseId: "wk_market_trading", cityId: "sonnvik", cargoGood: "__proto__", units: 4, armedGuard: true },
+    };
+    const tampered = { ...w, dynasties: w.dynasties.map((d) => (d.id === "dyn_goldscale" ? { ...d, houseVotes: [badVote] } : d)) };
+    await store.save("badvote", tampered as unknown as typeof w);
+    await expect(store.loadSave("badvote")).rejects.toThrow(/corrupt/);
   });
 });

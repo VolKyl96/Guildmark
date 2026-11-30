@@ -243,6 +243,8 @@ describe("home activities", () => {
     const done = finish(busy, "home_rest");
     expect(head(done)).toMatchObject({ health: 56, energy: 3 });
     expect(head(done).conditions.map((c) => c.id)).toEqual(["rested"]);
+    // Already rested today: cannot spam home_rest for infinite free energy.
+    expect(begin(done, "home_rest")).toBe(done);
   });
 
   it("keeps a grand home's vigour bonus through rest", () => {

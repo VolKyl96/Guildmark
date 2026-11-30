@@ -1,4 +1,4 @@
-import { HOME_LEVEL_DEFS, nextRoomBuild, withRoom, type HomeLevel } from "../dynasty/homestead";
+import { HOME_LEVEL_DEFS, nextRoomBuild, ROOM_DEFS, withRoom, type HomeLevel } from "../dynasty/homestead";
 import {
   HOUSE_VOTE_TTL_MINUTES,
   MAX_OPEN_HOUSE_VOTES,
@@ -47,11 +47,12 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       return party && pact.status === "sealed" ? 0 : null;
     }
     case "upgradeHome": {
+      if (!Object.hasOwn(HOME_LEVEL_DEFS, action.targetLevel)) return null;
       const next = dyn.homestead.level + 1;
       return next <= 4 && action.targetLevel === next ? HOME_LEVEL_DEFS[action.targetLevel].upgradeCostGold : null;
     }
     case "buildHomeRoom":
-      return nextRoomBuild(dyn.homestead, action.roomId)?.costGold ?? null;
+      return Object.hasOwn(ROOM_DEFS, action.roomId) ? (nextRoomBuild(dyn.homestead, action.roomId)?.costGold ?? null) : null;
     case "dispatchCaravan":
       return caravanDispatchQuote(world, dyn, action)?.totalOutlayGold ?? null;
     case "treasurySpend":

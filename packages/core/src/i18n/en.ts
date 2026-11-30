@@ -283,6 +283,7 @@ export const EN_MESSAGES = {
   "act.child": "Adults only",
   "act.known": "Already trained in this guild",
   "act.away": "Walk to the doorway first",
+  "act.rested": "Already well rested today",
   "found.title": "Vacant plot",
   "found.build": "Found · gold {cost}",
   "found.needs": "Charter required: {guild}",

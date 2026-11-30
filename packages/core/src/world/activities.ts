@@ -1,4 +1,4 @@
-import { addCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
+import { addCondition, hasCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
 import { restAtHome, roomTier, studyTradeXp, supAtHome } from "../dynasty/homestead";
 import type { DynastyMember } from "../dynasty/traits";
 import { grantServicePoints, isFreeHouse } from "../economy/freeman";
@@ -113,6 +113,7 @@ export function planActivity(
     return { escrowGold, ...(clinic ? { targetWorkshopId: clinic.id } : {}) };
   }
   if (kind === "home_rest" || kind === "family_supper") {
+    if (kind === "home_rest" && hasCondition(member, "rested")) return null;
     const dyn = world.dynasties.find((d) => d.id === dynastyId);
     if (!dyn || !near(position, dyn.manorPlotId)) return null;
     const hosted = kind === "family_supper" && roomTier(dyn.homestead, "parlour") > 0;
