@@ -108,17 +108,17 @@
 - `src/layers/TerrainLayer.ts`, `src/layers/WaterRoadLayer.ts`, `src/layers/WorldSortedLayer.ts`, `src/layers/NightLightLayer.ts`, `src/layers/WeatherLayer.ts`
 - `src/sprites/WorkshopYard.ts`, `src/sprites/CitizenPawn.ts`
 
-- [ ] **Крок 1:** Побудувати `Camera2D` на Pointer Events (`pointerdown`, `pointermove`, `pointerup` із `setPointerCapture` + плавний зум у курсор і обмеження країв мапи) — нуль залежностей від Preact.
-- [ ] **Крок 2:** Реалізувати `TerrainLayer` та `WaterRoadLayer` для Кронбурга:
+- [x] **Крок 1:** Побудувати `Camera2D` на Pointer Events (`pointerdown`, `pointermove`, `pointerup` із `setPointerCapture` + плавний зум у курсор і обмеження країв мапи) — нуль залежностей від Preact.
+- [x] **Крок 2:** Реалізувати `TerrainLayer` та `WaterRoadLayer` для Кронбурга:
   - Благородна гравюрно-пергаментна стилізація трьох терас рельєфу (кам'яна скеля Верхнього міста, зелена долина живого струмка з анімованою течією води, теплий Ярмарковий посад, лани з кам'яними межами).
   - Малювання вуличних сплайнів, мостів та елегантної пунктирної лінії маршруту героя при наведенні й русі.
-- [ ] **Крок 3:** Реалізувати `WorldSortedLayer` (`sortableChildren = true`, `zIndex = footY`):
+- [x] **Крок 3:** Реалізувати `WorldSortedLayer` (`sortableChildren = true`, `zIndex = footY`):
   - Будівлі та двори майстерень (`WorkshopYard`): візуально показують роботу двору (дим із комина/горна, обертання млинового колеса, виставлений крам на прилавку, геральдичний щиток власника й зрозумілий значок простою при нестачі сировини).
   - Плавне пересування фігурок героїв, містян-покупців і возів із мікро-анімацією кроку та золотими сплесками `+зл.` над дахом крамниці під час живої покупки!
-- [ ] **Крок 4:** Реалізувати `NightLightLayer`:
+- [x] **Крок 4:** Реалізувати `NightLightLayer`:
   - Динамічний світловий шар за `ambientLightAt(minuteOfDay)`: плавні вечірні сутінки, м'яке бурштинове світло у вікнах працюючих будівель, Таверни й Ратуші та рухоме тепле коло ліхтаря навколо героя й нічних вартових у темряві!
-- [ ] **Крок 5:** Перевірити `pnpm typecheck` і чисту збірку пакета `@guildmark/renderer`.
-- [ ] **Крок 6:** Коміт `feat(renderer): build PixiJS v8 world engine with Y-sorting, living workshop yards, and 2D night lighting`.
+- [x] **Крок 5:** Перевірити `pnpm typecheck` і чисту збірку пакета `@guildmark/renderer`.
+- [x] **Крок 6:** Коміт `feat(renderer): build PixiJS v8 world engine with Y-sorting, living workshop yards, and 2D night lighting`.
 
 ---
 

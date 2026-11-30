@@ -1,0 +1,61 @@
+import { minuteOfDay, seasonOf, type AmbientLightState, type Locale, type PlayerWorldView } from "@guildmark/core";
+import { Container, type Texture } from "pixi.js";
+import { createGlowTexture } from "./layers/glowTexture";
+import { NightLightLayer } from "./layers/NightLightLayer";
+import { TerrainLayer } from "./layers/TerrainLayer";
+import { WaterRoadLayer } from "./layers/WaterRoadLayer";
+import { WeatherLayer } from "./layers/WeatherLayer";
+import { WorldSortedLayer } from "./layers/WorldSortedLayer";
+
+/** The world container the camera transforms: owns layer order and per-frame fan-out. */
+export class StageScene extends Container {
+  readonly terrain = new TerrainLayer();
+  readonly roads: WaterRoadLayer;
+  readonly sorted: WorldSortedLayer;
+  readonly weather: WeatherLayer;
+  readonly night: NightLightLayer;
+  private readonly glow: Texture = createGlowTexture();
+
+  constructor(locale: Locale, onPlotPress: (plotId: string) => void) {
+    super();
+    this.roads = new WaterRoadLayer(locale);
+    this.sorted = new WorldSortedLayer(locale, onPlotPress);
+    this.weather = new WeatherLayer(this.glow);
+    this.night = new NightLightLayer(this.glow, this.sorted.yards.values());
+    // Bottom to top. Coins, status badges and selection stay readable above the night.
+    this.addChild(
+      this.terrain,
+      this.roads,
+      this.sorted,
+      this.weather,
+      this.night,
+      this.weather.particles,
+      this.sorted.overlay
+    );
+  }
+
+  applyView(view: PlayerWorldView): void {
+    const season = seasonOf(view.minute);
+    this.terrain.setSeason(season);
+    this.sorted.setSeason(season);
+    this.weather.setSeason(season);
+    this.sorted.sync(view);
+  }
+
+  setLocale(locale: Locale): void {
+    this.roads.setLocale(locale);
+    this.sorted.setLocale(locale);
+  }
+
+  update(dtSeconds: number, leadMinutes: number, worldMinute: number, ambient: AmbientLightState): void {
+    this.roads.update(dtSeconds);
+    this.sorted.update(dtSeconds, leadMinutes, worldMinute);
+    this.weather.update(dtSeconds, ambient, minuteOfDay(worldMinute));
+    this.night.update(dtSeconds, ambient, worldMinute, this.sorted.lanternPositions());
+  }
+
+  /** The shared gradient is not owned by any one sprite, so destroy it explicitly. */
+  disposeTextures(): void {
+    this.glow.destroy(true);
+  }
+}
