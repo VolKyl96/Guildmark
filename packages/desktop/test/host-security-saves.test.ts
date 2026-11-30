@@ -9,7 +9,7 @@ import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, createInitialWorld, stepWorld } f
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
 import { SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
-import { parseInviteUri } from "../src/main/remoteTable";
+import { parseInviteUri, RemoteTable } from "../src/main/remoteTable";
 
 const SECRET = 0xdeadbeef; // 3735928559 — must never appear on the wire
 
@@ -279,13 +279,20 @@ describe("Test 4: atomic SaveStore with .prev recovery", () => {
     ]);
     expect((await store.loadSave("chronicle1")).world.minute).toBe(w2.minute);
 
+    // Third save rotates over an existing `.prev` (the Windows EPERM retry path).
+    const w3 = stepWorld(w2, 30);
+    await store.save("chronicle1", w3);
+    const prev = JSON.parse(await fsp.readFile(path.join(dir, "chronicle1.world.json.prev"), "utf8"));
+    expect(prev.minute).toBe(w2.minute);
+    expect((await store.loadSave("chronicle1")).world.minute).toBe(w3.minute);
+
     // Truncated primary world -> automatic fallback to the previous good save.
     const worldFile = path.join(dir, "chronicle1.world.json");
     const full = await fsp.readFile(worldFile, "utf8");
     await fsp.writeFile(worldFile, full.slice(0, Math.floor(full.length / 2)));
     const recovered = await store.loadSave("chronicle1");
     expect(recovered.recoveredFromPrev).toBe(true);
-    expect(recovered.world.minute).toBe(w1.minute);
+    expect(recovered.world.minute).toBe(w2.minute);
     expect(recovered.world.secret).toBe(7);
 
     // Schema-invalid (but parseable) primary also falls back.
@@ -303,7 +310,7 @@ describe("Test 4: atomic SaveStore with .prev recovery", () => {
     expect(readPaths.every((p) => /\.meta\.json(\.prev)?$/.test(p))).toBe(true);
     expect(list.map((m) => m.slot).sort()).toEqual(["chronicle1", "second"]);
     const meta = list.find((m) => m.slot === "chronicle1")!;
-    expect(meta).toMatchObject({ townId: "kronburg", houseName: "Velmar", version: GUILDMARK_VERSION, minute: w2.minute });
+    expect(meta).toMatchObject({ townId: "kronburg", houseName: "Velmar", version: GUILDMARK_VERSION, minute: w3.minute });
   });
 
   it("rejects path-traversal and device-name slot codes", async () => {
@@ -324,5 +331,35 @@ describe("Test 4: atomic SaveStore with .prev recovery", () => {
     const listed = nextLocal((m) => m.type === "reply" && m.requestId === 2);
     await host.handleLocal({ type: "listSaves", requestId: 2 });
     expect((await listed).value).toEqual([{ slot: "slot_a", houseName: "Velmar", year: 1412, season: "spring" }]);
+  });
+});
+
+describe("Guest relay (RemoteTable)", () => {
+  it("joins via invite, sends client commands, and resumes the same seat with its stored token", async () => {
+    const { wsUrl } = await startTable();
+    const uri = await host.inviteUri();
+    const invite = parseInviteUri(uri)!;
+    expect(invite.wsUrl).toBe(wsUrl);
+
+    const join = () => {
+      let resolveView: (v: { viewerDynastyId: string | null }) => void = () => undefined;
+      const first = new Promise<{ viewerDynastyId: string | null }>((r) => (resolveView = r));
+      const table = new RemoteTable(invite, (v) => resolveView(v), () => undefined);
+      table.connect();
+      return { table, first };
+    };
+
+    const a = join();
+    const seat = (await a.first).viewerDynastyId;
+    expect(seat).toMatch(/^dyn_/);
+    expect(seat).not.toBe(PLAYER_DYNASTY_ID);
+    const ws = host.viewFor(seat!)!.workshops.find((w) => w.ownerDynastyId === seat)!;
+    a.table.send({ type: "setPrice", workshopId: ws.id, priceGold: 42 });
+    await vi.waitFor(() => expect(host.viewFor(seat!)!.workshops.find((w) => w.id === ws.id)!.priceGold).toBe(42));
+    a.table.close();
+
+    const b = join();
+    expect((await b.first).viewerDynastyId).toBe(seat);
+    b.table.close();
   });
 });
