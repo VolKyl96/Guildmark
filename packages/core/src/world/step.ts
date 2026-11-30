@@ -4,6 +4,7 @@ import { homeComfortFactor, stepCellarDawn, stepHomeDawn, stepHomeSeason } from 
 import { awardEarnedHeirlooms } from "../dynasty/heirlooms";
 import { withPawns } from "../dynasty/houseSeats";
 import { stepYearLifecycle } from "../dynasty/lifecycle";
+import { expireMarriageProposals } from "../dynasty/marriage";
 import { executeSeasonalOrders, spoilMerchantStock } from "../economy/market";
 import { MAX_WEAR } from "../economy/workshops";
 import { advanceTravel } from "../nav/pathfinder";
@@ -87,6 +88,7 @@ function stepOneMinute(world0: WorldState): WorldState {
   if (seasonIndexOf(world.minute) > seasonIndexOf(world0.minute)) world = spoilMerchantStock(stepHomeSeason(world));
   if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = stepDawn(world);
   world = expireHouseVotes(world);
+  world = expireMarriageProposals(world);
   world = completeDueHeroTasks(world);
   world = stepBots(world);
   world = stepHeroes(world);

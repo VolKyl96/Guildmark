@@ -261,6 +261,8 @@ export const EN_MESSAGES = {
   "vote.caravan": "Send a caravan: {name}",
   "vote.spend": "Spend from the chest",
   "vote.electHouseHead": "Crown {name} Head of the House",
+  "vote.proposeMarriage": "Propose a marriage: {name}",
+  "vote.acceptMarriage": "Seal the marriage charter: {name}",
   "hud.pocket": "Pocket",
   "hud.kinsman": "Command kinsman",
   "hud.tradexp": "Trade experience: {xp}",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROOM_IDS } from "../dynasty/homestead";
+import { MAX_DOWRY_GOLD } from "../dynasty/marriage";
 import { DISTANT_CITY_IDS, MAX_CARAVAN_UNITS } from "../economy/caravans";
 import { GOOD_IDS, type GoodId } from "../economy/goods";
 import { MAX_ORDER_UNITS } from "../economy/market";
@@ -158,6 +159,27 @@ export const DispatchCaravanCommandSchema = z
   })
   .strict();
 
+/** Offers a marriage charter to another house; the dowry is escrowed until the second seal. */
+export const ProposeMarriageCommandSchema = z
+  .object({
+    type: z.literal("proposeMarriage"),
+    targetDynastyId: SafeIdSchema,
+    proposerMemberId: SafeIdSchema,
+    targetMemberId: SafeIdSchema,
+    receivingDynastyId: SafeIdSchema,
+    dowryGold: z.number().finite().int().min(0).max(MAX_DOWRY_GOLD),
+  })
+  .strict();
+export const RespondMarriageCommandSchema = z
+  .object({ type: z.literal("respondMarriage"), proposalId: SafeIdSchema, accept: z.boolean() })
+  .strict();
+export const CancelMarriageProposalCommandSchema = z
+  .object({ type: z.literal("cancelMarriageProposal"), proposalId: SafeIdSchema })
+  .strict();
+export const FosterApprenticeCommandSchema = z
+  .object({ type: z.literal("fosterApprentice"), memberId: SafeIdSchema, mentorDynastyId: SafeIdSchema })
+  .strict();
+
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
   SetPriceCommandSchema,
@@ -180,6 +202,10 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   SetSeasonalOrderCommandSchema,
   ClearSeasonalOrderCommandSchema,
   DispatchCaravanCommandSchema,
+  ProposeMarriageCommandSchema,
+  RespondMarriageCommandSchema,
+  CancelMarriageProposalCommandSchema,
+  FosterApprenticeCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

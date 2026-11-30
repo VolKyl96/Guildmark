@@ -9,6 +9,7 @@ import {
   type HouseVoteAction,
   type HouseVoteProposal,
 } from "../dynasty/houseSeats";
+import { acceptMarriage, canAcceptMarriage, openMarriageProposal, proposeMarriageCost } from "../dynasty/marriage";
 import { HONOR_BROKEN_PACT_PENALTY, loseGuildmarkHonor } from "../economy/guildmark";
 import { canDynastyOperateKind, GUILD_ADULT_AGE, maxGuildRankForKind } from "../economy/guilds";
 import { getSlotOptionById } from "../economy/workshops";
@@ -62,6 +63,10 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       const heir = dyn.members.find((x) => x.id === action.memberId);
       return heir && heir.ageYears >= GUILD_ADULT_AGE && !heir.isHead ? 0 : null;
     }
+    case "proposeMarriage":
+      return proposeMarriageCost(world, dyn, action);
+    case "acceptMarriage":
+      return canAcceptMarriage(world, dyn.id, action.proposalId) ? 0 : null;
   }
 }
 
@@ -110,21 +115,31 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
       const pawns = [...dyn.pawns.filter((p) => p.memberId === action.memberId), ...dyn.pawns.filter((p) => p.memberId !== action.memberId)];
       return replaceDynasty(world, withPawns({ ...dyn, members }, pawns));
     }
+    case "proposeMarriage": {
+      const { kind: _kind, ...terms } = action;
+      return openMarriageProposal(world, dyn.id, terms);
+    }
+    case "acceptMarriage":
+      return acceptMarriage(world, action.proposalId);
   }
 }
 
-/** Pays `action` from the house chest to the treasury and applies it; unchanged world when invalid or unaffordable. */
+/**
+ * Pays `action` from the house chest and applies it; unchanged world when invalid or unaffordable.
+ * The cost goes to the treasury, except a dowry, which `applyEffects` escrows on the marriage proposal.
+ */
 function performHouseAction(world: WorldState, dynastyId: string, action: HouseVoteAction): WorldState {
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
   const cost = dyn ? actionCost(world, dyn, action) : null;
   if (!dyn || cost === null || dyn.gold < cost) return world;
   const paid = { ...dyn, gold: dyn.gold - cost };
-  return applyEffects(world, replaceDynasty({ ...world, townTreasuryGold: world.townTreasuryGold + cost }, paid), paid, action);
+  const toTreasury = action.kind === "proposeMarriage" ? 0 : cost;
+  return applyEffects(world, replaceDynasty({ ...world, townTreasuryGold: world.townTreasuryGold + toTreasury }, paid), paid, action);
 }
 
 /**
  * Solo houses (<= 1 human seat) act at once. Shared houses escrow the cost of
- * major actions (found a workshop, break a pact, crown a new head, spend >= VOTE_GOLD_THRESHOLD)
+ * major actions (found a workshop, break a pact, crown a new head, marriage charters, spend >= VOTE_GOLD_THRESHOLD)
  * into a `HouseVoteProposal` carrying the proposer's yes.
  */
 export function runHouseAction(
@@ -137,7 +152,12 @@ export function runHouseAction(
   const cost = dyn ? actionCost(world, dyn, action) : null;
   if (!dyn || cost === null || dyn.gold < cost) return world;
   const major =
-    action.kind === "foundWorkshop" || action.kind === "breakPact" || action.kind === "electHouseHead" || cost >= VOTE_GOLD_THRESHOLD;
+    action.kind === "foundWorkshop" ||
+    action.kind === "breakPact" ||
+    action.kind === "electHouseHead" ||
+    action.kind === "proposeMarriage" ||
+    action.kind === "acceptMarriage" ||
+    cost >= VOTE_GOLD_THRESHOLD;
   if (!major || humanSeatCount(world, dyn.id) <= 1) return performHouseAction(world, dyn.id, action);
   if (dyn.houseVotes.length >= MAX_OPEN_HOUSE_VOTES) return world;
 

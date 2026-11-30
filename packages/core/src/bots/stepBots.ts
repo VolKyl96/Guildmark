@@ -20,6 +20,7 @@ import { FOUND_WORKSHOP_COST_GOLD } from "../world/houseVotes";
 import { caravanDispatchQuote, type CaravanOrder } from "../world/stepCaravans";
 import type { ActivityKind, Dynasty, MemberPawn, WorldState } from "../world/types";
 import { archetypeFor, type BotArchetype } from "./archetypes";
+import { stepBotCourtship } from "./courtship";
 
 export const BOT_TURN_PERIOD_MINUTES = 60;
 export const BOT_LAST_TURN_MINUTE = 21 * 60;
@@ -36,9 +37,9 @@ export function isBotTurn(minute: number, houseIndex: number): boolean {
   return mod >= DAY_START_MINUTE && mod <= BOT_LAST_TURN_MINUTE && (mod + houseIndex * 13) % BOT_TURN_PERIOD_MINUTES === 0;
 }
 
-/** Every bot house whose turn it is plays one turn. */
+/** Bots answer marriage charters, then every bot house whose turn it is plays one turn. */
 export function stepBots(world: WorldState): WorldState {
-  let out = world;
+  let out = stepBotCourtship(world);
   world.dynasties.forEach((d, i) => {
     if (d.isBot && isBotTurn(world.minute, i)) out = runBotTurn(out, d.id);
   });

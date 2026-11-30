@@ -20,6 +20,8 @@ import {
   HeroTaskKindSchema,
   MAX_HEALTH,
   MAX_OPEN_HOUSE_VOTES,
+  MAX_DOWRY_GOLD,
+  MAX_OPEN_MARRIAGE_PROPOSALS,
   MIN_HEALTH,
   RoomIdSchema,
   SafeIdSchema,
@@ -203,7 +205,33 @@ const SavedVoteAction = z.discriminatedUnion("kind", [
     .strict(),
   z.object({ kind: z.literal("treasurySpend"), amountGold: CoinValue, reason: z.string().max(120) }).strict(),
   z.object({ kind: z.literal("electHouseHead"), memberId: SafeIdSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("proposeMarriage"),
+      targetDynastyId: SafeIdSchema,
+      proposerMemberId: SafeIdSchema,
+      targetMemberId: SafeIdSchema,
+      receivingDynastyId: SafeIdSchema,
+      dowryGold: z.number().finite().int().min(0).max(MAX_DOWRY_GOLD),
+    })
+    .strict(),
+  z.object({ kind: z.literal("acceptMarriage"), proposalId: SafeIdSchema }).strict(),
 ]);
+
+const SavedMarriageProposal = z
+  .object({
+    id: SafeIdSchema,
+    proposerDynastyId: SafeIdSchema,
+    targetDynastyId: SafeIdSchema,
+    proposerMemberId: SafeIdSchema,
+    targetMemberId: SafeIdSchema,
+    receivingDynastyId: SafeIdSchema,
+    dowryGold: z.number().finite().int().min(0).max(MAX_DOWRY_GOLD),
+    escrowGold: z.number().finite().int().min(0).max(MAX_DOWRY_GOLD),
+    createdAtMinute: MinuteValue,
+    expiresAtMinute: MinuteValue,
+  })
+  .strict();
 
 const SavedHouseVote = z
   .object({
@@ -263,6 +291,8 @@ export const SavedWorldSchema = z
     caravans: z.array(SavedCaravan).max(MAX_ENTITIES).optional(),
     customers: z.array(IdObject).max(MAX_ENTITIES),
     pacts: z.array(IdObject).max(MAX_ENTITIES),
+    // Optional so older saves still load (`ensureHouseSeats` backfills it).
+    marriageProposals: z.array(SavedMarriageProposal).max(MAX_OPEN_MARRIAGE_PROPOSALS * 16).optional(),
     recentSales: z.array(IdObject).max(MAX_ENTITIES),
     unrevealedDisaster: z.object({ id: z.string().min(1).max(64), revealed: z.boolean() }).passthrough(),
   })

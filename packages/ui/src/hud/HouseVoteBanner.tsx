@@ -46,6 +46,15 @@ function describe(action: HouseVoteAction, view: PlayerWorldView, locale: Locale
       const heir = view.dynasties.flatMap((d) => d.members).find((x) => x.id === action.memberId);
       return t("vote.electHouseHead", locale, { name: heir?.name ?? action.memberId });
     }
+    case "proposeMarriage":
+    case "acceptMarriage": {
+      const mp = action.kind === "acceptMarriage" ? view.marriageProposals.find((x) => x.id === action.proposalId) : action;
+      const member = (id: string | undefined) => view.dynasties.flatMap((d) => d.members).find((x) => x.id === id)?.name;
+      const pair = mp
+        ? `${member(mp.proposerMemberId) ?? mp.proposerMemberId} & ${member(mp.targetMemberId) ?? mp.targetMemberId}`
+        : action.kind === "acceptMarriage" ? action.proposalId : "";
+      return t(action.kind === "proposeMarriage" ? "vote.proposeMarriage" : "vote.acceptMarriage", locale, { name: pair });
+    }
   }
 }
 

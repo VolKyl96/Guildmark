@@ -32,14 +32,14 @@
 - `src/protocol/schemas.ts`, `src/view/viewFor.ts`, `src/i18n/uk.ts`, `src/i18n/en.ts`
 - `test/marriage-charters.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Створити `src/dynasty/marriage.ts`:
+- [x] **Крок 1:** Створити `src/dynasty/marriage.ts`:
   - Модель `MarriageProposal` (`id`, `proposerDynastyId`, `targetDynastyId`, `proposerMemberId`, `targetMemberId`, `receivingDynastyId`, `dowryGold`, `escrowGold`, `createdAtMinute`, `expiresAtMinute`). `escrowGold` входить у `totalWorldGold(world)`!
   - Команди `proposeMarriage`, `respondMarriage` (`accept: boolean`), `cancelMarriageProposal` та `fosterApprentice` (сезонне учнівство підлітка/молодого родича у союзному Домі з Вітальнею `parlour`, що дає початковий фах союзної гільдії).
-- [ ] **Крок 2:** При скріпленні шлюбу:
+- [x] **Крок 2:** При скріпленні шлюбу:
   - Обраний член родини переходить у `receivingDynastyId` разом зі своїм `guild` та `guildRank` (відкриваючи **Цеховий Міст**!), оновлюються `spouseMemberId`, `pawns` обох домів, передається `dowryGold`, створюється скріплена сургучем шлюбна грамота в `world.pacts` і завершується строк прострочених пропозицій із поверненням ескроу.
   - Захистити приватні пропозиції у `viewFor.ts` (бачать лише дві залучені сторони!).
-- [ ] **Крок 3:** Інваріантні тести `test/marriage-charters.test.ts` (крос-гільдійський шлюб відкриває будівництво нової гільдії, збереження `totalWorldGold` при прийнятті/відхиленні/простроченні грамоти, секретність у `viewFor`).
-- [ ] **Крок 4:** Коміт `feat(core): implement two-seal marriage charters with dowry escrow, guild bridge, and foster apprenticeship`.
+- [x] **Крок 3:** Інваріантні тести `test/marriage-charters.test.ts` (крос-гільдійський шлюб відкриває будівництво нової гільдії, збереження `totalWorldGold` при прийнятті/відхиленні/простроченні грамоти, секретність у `viewFor`).
+- [x] **Крок 4:** Коміт `feat(core): implement two-seal marriage charters with dowry escrow, guild bridge, and foster apprenticeship`.
 
 ---
 

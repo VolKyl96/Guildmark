@@ -1,6 +1,7 @@
 import type { HomesteadState } from "../dynasty/homestead";
 import { resolveActor, type HouseVoteAction, type HouseVoteProposal } from "../dynasty/houseSeats";
 import type { HeirloomId } from "../dynasty/heirlooms";
+import type { MarriageProposal } from "../dynasty/marriage";
 import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CaravanExpedition } from "../economy/caravans";
 import type { TownCustomer } from "../economy/customers";
@@ -102,6 +103,8 @@ export interface PlayerWorldView {
   readonly caravans: readonly CaravanView[];
   readonly customers: readonly TownCustomer[];
   readonly pacts: readonly Pact[];
+  /** ONLY proposals where the viewer's house is proposer or target; empty for spectators. */
+  readonly marriageProposals: readonly MarriageProposal[];
   readonly recentSales: readonly WorldSaleEvent[];
   readonly revealedDisaster: UnrevealedDisaster | null;
 }
@@ -202,6 +205,17 @@ function viewAction(a: HouseVoteAction): HouseVoteAction {
       return { kind: a.kind, amountGold: a.amountGold, reason: a.reason };
     case "electHouseHead":
       return { kind: a.kind, memberId: a.memberId };
+    case "proposeMarriage":
+      return {
+        kind: a.kind,
+        targetDynastyId: a.targetDynastyId,
+        proposerMemberId: a.proposerMemberId,
+        targetMemberId: a.targetMemberId,
+        receivingDynastyId: a.receivingDynastyId,
+        dowryGold: a.dowryGold,
+      };
+    case "acceptMarriage":
+      return { kind: a.kind, proposalId: a.proposalId };
   }
 }
 
@@ -336,10 +350,25 @@ function viewPact(p: Pact): Pact {
   };
 }
 
+function viewMarriageProposal(mp: MarriageProposal): MarriageProposal {
+  return {
+    id: mp.id,
+    proposerDynastyId: mp.proposerDynastyId,
+    targetDynastyId: mp.targetDynastyId,
+    proposerMemberId: mp.proposerMemberId,
+    targetMemberId: mp.targetMemberId,
+    receivingDynastyId: mp.receivingDynastyId,
+    dowryGold: mp.dowryGold,
+    escrowGold: mp.escrowGold,
+    createdAtMinute: mp.createdAtMinute,
+    expiresAtMinute: mp.expiresAtMinute,
+  };
+}
+
 /**
  * Explicit-allowlist projection of the world for one seat or dynasty id (or a spectator when `null`).
  * Co-owners of a house share its secrets; NEVER includes `world.secret`, unrevealed
- * disasters, or rival secret bags / task escrow / house votes / pockets.
+ * disasters, or rival secret bags / task escrow / house votes / pockets / other houses' marriage proposals.
  */
 export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null): PlayerWorldView {
   const dis = world.unrevealedDisaster;
@@ -367,6 +396,12 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
     caravans: world.caravans.map((c) => viewCaravan(c, viewerDynastyId)),
     customers: world.customers.map(viewCustomer),
     pacts: world.pacts.map(viewPact),
+    marriageProposals:
+      viewerDynastyId === null
+        ? []
+        : world.marriageProposals
+            .filter((mp) => mp.proposerDynastyId === viewerDynastyId || mp.targetDynastyId === viewerDynastyId)
+            .map(viewMarriageProposal),
     recentSales: world.recentSales.map((s) => ({
       id: s.id,
       minute: s.minute,

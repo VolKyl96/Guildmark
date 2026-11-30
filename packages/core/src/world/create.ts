@@ -354,6 +354,7 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     caravans: [],
     customers: makeCustomers(secret),
     pacts,
+    marriageProposals: [],
     recentSales: [],
     unrevealedDisaster: rollSeasonDisaster(secret, 0),
   };

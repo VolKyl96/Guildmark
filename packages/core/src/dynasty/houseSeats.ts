@@ -8,6 +8,7 @@ import type { CaravanOrder } from "../world/stepCaravans";
 import type { Dynasty, MemberPawn, WorldState } from "../world/types";
 import { ensureWorldHealth } from "./health";
 import { DEFAULT_HOMESTEAD, type HomeLevel, type HomesteadState, type RoomId } from "./homestead";
+import type { MarriageProposal, MarriageTerms } from "./marriage";
 import type { DynastyMember } from "./traits";
 
 export const MAX_HOUSE_SEATS = 4;
@@ -40,7 +41,9 @@ export type HouseVoteAction =
   | { readonly kind: "buildHomeRoom"; readonly roomId: RoomId }
   | ({ readonly kind: "dispatchCaravan" } & CaravanOrder)
   | { readonly kind: "treasurySpend"; readonly amountGold: number; readonly reason: string }
-  | { readonly kind: "electHouseHead"; readonly memberId: string };
+  | { readonly kind: "electHouseHead"; readonly memberId: string }
+  | ({ readonly kind: "proposeMarriage" } & MarriageTerms)
+  | { readonly kind: "acceptMarriage"; readonly proposalId: string };
 
 export interface HouseVoteProposal {
   readonly id: string;
@@ -174,7 +177,7 @@ function withMasterSlot(w: Workshop): Workshop {
   return w.slots.length === 4 ? w : { ...w, slots: [a, b, c, d] };
 }
 
-/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market and caravans. */
+/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market, caravans and marriage proposals. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
   const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map(withLineage).map((d0) => {
@@ -189,5 +192,6 @@ export function ensureHouseSeats(world: WorldState): WorldState {
   const workshops = world.workshops.map(withMasterSlot);
   const market = (world as { market?: TownMarketState }).market ?? initialMarket();
   const caravans = (world as { caravans?: readonly CaravanExpedition[] }).caravans ?? [];
-  return ensureWorldHealth({ ...world, dynasties, tableSeats, workshops, market, caravans });
+  const marriageProposals = (world as { marriageProposals?: readonly MarriageProposal[] }).marriageProposals ?? [];
+  return ensureWorldHealth({ ...world, dynasties, tableSeats, workshops, market, caravans, marriageProposals });
 }

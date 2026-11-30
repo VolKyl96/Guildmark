@@ -1,5 +1,7 @@
 import type { HomeLevel } from "../dynasty/homestead";
+import { fosterApprentice } from "../dynasty/fostering";
 import { resolveActor, withPawn, type HouseVoteAction } from "../dynasty/houseSeats";
+import { canAcceptMarriage, withdrawMarriageProposal } from "../dynasty/marriage";
 import { canTradeSeasonally, withSeasonalOrder, withoutSeasonalOrder } from "../economy/market";
 import type { SlotIndex, Workshop } from "../economy/workshops";
 import { findWalkRoute, startTravel } from "../nav/pathfinder";
@@ -92,6 +94,23 @@ export function applyPlayerCommand(
     }
     case "electHouseHead":
       return house({ kind: "electHouseHead", memberId: cmd.memberId });
+    case "proposeMarriage": {
+      const { type: _type, ...terms } = cmd;
+      return house({ kind: "proposeMarriage", ...terms });
+    }
+    case "respondMarriage": {
+      const mp = world.marriageProposals.find((x) => x.id === cmd.proposalId);
+      if (!mp || mp.targetDynastyId !== actor.id) return world;
+      // A refusal, or a match that can no longer be sealed, returns the dowry at once.
+      if (!cmd.accept || !canAcceptMarriage(world, actor.id, mp.id)) return withdrawMarriageProposal(world, mp.id);
+      return house({ kind: "acceptMarriage", proposalId: mp.id });
+    }
+    case "cancelMarriageProposal": {
+      const mp = world.marriageProposals.find((x) => x.id === cmd.proposalId);
+      return mp && mp.proposerDynastyId === actor.id ? withdrawMarriageProposal(world, mp.id) : world;
+    }
+    case "fosterApprentice":
+      return fosterApprentice(world, actor, cmd.memberId, cmd.mentorDynastyId);
     case "repairHome":
       return repairHome(world, actor, seatMemberId);
     case "stockWinterCellar":

@@ -1,6 +1,7 @@
 import type { HomesteadState } from "../dynasty/homestead";
 import type { HouseVoteProposal, TableSeat } from "../dynasty/houseSeats";
 import type { HeirloomId } from "../dynasty/heirlooms";
+import type { MarriageProposal } from "../dynasty/marriage";
 import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CaravanExpedition } from "../economy/caravans";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
@@ -146,13 +147,15 @@ export interface WorldState {
   readonly caravans: readonly CaravanExpedition[];
   readonly customers: readonly TownCustomer[];
   readonly pacts: readonly Pact[];
+  /** Open marriage charters awaiting the second seal; dowries held in escrow. */
+  readonly marriageProposals: readonly MarriageProposal[];
   readonly recentSales: readonly WorldSaleEvent[];
   readonly unrevealedDisaster: UnrevealedDisaster;
 }
 
 /**
  * Conserved total: treasury + dynasty gold + pawn task escrow + house-vote escrow
- * + seat pockets + customer purses + caravan escrows. `hero` mirrors a pawn, so it is not summed.
+ * + seat pockets + customer purses + caravan escrows + marriage dowry escrows. `hero` mirrors a pawn, so it is not summed.
  */
 export function totalWorldGold(world: WorldState): number {
   let total = world.townTreasuryGold;
@@ -170,6 +173,7 @@ export function totalWorldGold(world: WorldState): number {
   for (const c of world.caravans) {
     total += c.tollEscrowGold + c.payoutEscrowGold;
   }
+  for (const mp of world.marriageProposals) total += mp.escrowGold;
   return total;
 }
 

@@ -263,6 +263,8 @@ export const UK_MESSAGES: Record<I18nKey, string> = {
   "vote.caravan": "Відправити караван: {name}",
   "vote.spend": "Витрата зі скрині",
   "vote.electHouseHead": "Обрати {name} Головою Роду",
+  "vote.proposeMarriage": "Запропонувати шлюб: {name}",
+  "vote.acceptMarriage": "Скріпити шлюбну грамоту: {name}",
   "hud.pocket": "Гаманець",
   "hud.kinsman": "Кого вести містом",
   "hud.tradexp": "Досвід фаху: {xp}",
