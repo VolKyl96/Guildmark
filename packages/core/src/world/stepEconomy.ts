@@ -3,9 +3,12 @@ import {
   computeWorkshopMetrics,
   deriveYardVisualState,
   MAX_WEAR,
-  WORKSHOP_KIND_PROFILES,
   type Workshop,
 } from "../economy/workshops";
+import { WORKSHOP_RECIPES, type GoodId } from "../economy/goods";
+import { recordSaleGuildmarkProgress } from "../economy/guildmark";
+import { guildOfWorkshop } from "../economy/guilds";
+import { buyFromMarket, MARKET_ABUNDANT_ABOVE, sellToMarket } from "../economy/market";
 import { advanceTravel, startTravel } from "../nav/pathfinder";
 import { byId, hiddenRoll } from "../rng/prng";
 import { isWorkshopShiftMinute, seasonOf, type Season } from "../time/clock";
@@ -22,10 +25,10 @@ function openLedger(world: WorldState): GoldLedger {
   return { treasury: world.townTreasuryGold, dynastyGold: new Map(world.dynasties.map((d) => [d.id, d.gold])) };
 }
 
-function closeLedger(world: WorldState, ledger: GoldLedger): Pick<WorldState, "townTreasuryGold" | "dynasties"> {
+function closeLedger(dynasties: readonly Dynasty[], ledger: GoldLedger): Pick<WorldState, "townTreasuryGold" | "dynasties"> {
   return {
     townTreasuryGold: ledger.treasury,
-    dynasties: world.dynasties.map((d) => {
+    dynasties: dynasties.map((d) => {
       const g = ledger.dynastyGold.get(d.id)!;
       return g === d.gold ? d : { ...d, gold: g };
     }),
@@ -46,49 +49,105 @@ export function payDawnStipends(world: WorldState): WorldState {
   return { ...world, townTreasuryGold: treasury, customers };
 }
 
-/** Shift production and raw restocking for every workshop. */
+/** Units a supplier keeps on its own counter when feeding a sister workshop. */
+const TRANSFER_RESERVE_UNITS = 2;
+/** An extraction yard wholesales once at most this many output places are free. */
+const WHOLESALE_HEADROOM_UNITS = 2;
+
+/**
+ * Shift production and supply for every workshop. Extraction yards renew their raw
+ * stock for free and wholesale surplus to the town market; the rest draw inputs from
+ * a sister workshop of the same guild (free), else buy them on the market.
+ */
 export function stepWorkshops(world: WorldState): WorldState {
   const shift = isWorkshopShiftMinute(world.minute);
+  const season = seasonOf(world.minute);
   const ledger = openLedger(world);
   const owners = new Map<string, Dynasty>(world.dynasties.map((d) => [d.id, d]));
+  // Mutable: a transfer changes both yards within the same minute.
+  const shops = new Map<string, Workshop>(world.workshops.map((w) => [w.id, w]));
+  let market = world.market;
 
-  const workshops = world.workshops.map((ws0): Workshop => {
-    let ws = ws0;
-    const owner = owners.get(ws.ownerDynastyId);
-    if (shift && owner) {
-      // Auto-restock: owner gold -> treasury, integer units only.
-      if (ws.rawStock <= 1) {
-        const cost = WORKSHOP_KIND_PROFILES[ws.kind].rawUnitCostGold;
-        const gold = ledger.dynastyGold.get(owner.id)!;
-        const units = Math.max(0, Math.min(ws.maxRawStock - ws.rawStock, Math.floor(gold / cost)));
-        if (units > 0) {
-          const paid = units * cost;
-          ledger.dynastyGold.set(owner.id, gold - paid);
-          ledger.treasury += paid;
-          ws = { ...ws, rawStock: ws.rawStock + units };
-        }
-      }
-      if (ws.rawStock >= 1 && ws.finishedStock < ws.maxFinishedStock) {
-        const metrics = computeWorkshopMetrics(ws, owner);
-        let progress = ws.progressMinutes + 1;
-        let raw = ws.rawStock;
-        let finished = ws.finishedStock;
-        let wear = ws.wear;
-        if (progress >= metrics.batchMinutes) {
-          progress -= metrics.batchMinutes;
-          const spared = hiddenRoll(world.secret, `save:${ws.id}:${world.minute}`) < metrics.inputSaveChance;
-          if (!spared) raw -= 1;
-          finished = Math.min(ws.maxFinishedStock, finished + metrics.outputUnits);
-          wear = Math.min(MAX_WEAR, wear + metrics.wearPerBatch);
-        }
-        ws = { ...ws, progressMinutes: progress, rawStock: raw, finishedStock: finished, wear };
-      }
+  /** Moves up to `wanted` input units from the owner's same-guild yards; returns the units moved. */
+  const transfer = (to: Workshop, good: GoodId, wanted: number): number => {
+    let moved = 0;
+    for (const { id } of world.workshops) {
+      const src = shops.get(id)!;
+      if (src.id === to.id || src.ownerDynastyId !== to.ownerDynastyId) continue;
+      if (guildOfWorkshop(src.kind) !== guildOfWorkshop(to.kind) || WORKSHOP_RECIPES[src.kind].outputGood !== good) continue;
+      const n = Math.max(0, Math.min(wanted - moved, src.finishedStock - TRANSFER_RESERVE_UNITS));
+      if (n === 0) continue;
+      shops.set(id, { ...src, finishedStock: src.finishedStock - n });
+      moved += n;
     }
+    return moved;
+  };
+
+  for (const { id } of world.workshops) {
+    let ws = shops.get(id)!;
+    const owner = owners.get(ws.ownerDynastyId);
+    if (!shift || !owner) continue;
+
+    if (ws.rawStock <= 1) {
+      const { inputGood } = WORKSHOP_RECIPES[ws.kind];
+      const room = ws.maxRawStock - ws.rawStock;
+      let units = inputGood === null ? room : transfer(ws, inputGood, room);
+      if (inputGood !== null && units === 0) {
+        const gold = ledger.dynastyGold.get(owner.id)!;
+        const bought = buyFromMarket(market, inputGood, season, room, gold);
+        market = bought.market;
+        ledger.dynastyGold.set(owner.id, gold - bought.goldTotal);
+        ledger.treasury += bought.goldTotal;
+        units = bought.units;
+      }
+      if (units > 0) ws = { ...ws, rawStock: ws.rawStock + units };
+    }
+    if (ws.rawStock >= 1 && ws.finishedStock < ws.maxFinishedStock) {
+      const metrics = computeWorkshopMetrics(ws, owner);
+      let progress = ws.progressMinutes + 1;
+      let raw = ws.rawStock;
+      let finished = ws.finishedStock;
+      let wear = ws.wear;
+      if (progress >= metrics.batchMinutes) {
+        progress -= metrics.batchMinutes;
+        const spared = hiddenRoll(world.secret, `save:${ws.id}:${world.minute}`) < metrics.inputSaveChance;
+        if (!spared) raw -= 1;
+        finished = Math.min(ws.maxFinishedStock, finished + metrics.outputUnits);
+        wear = Math.min(MAX_WEAR, wear + metrics.wearPerBatch);
+      }
+      ws = { ...ws, progressMinutes: progress, rawStock: raw, finishedStock: finished, wear };
+    }
+    shops.set(ws.id, ws);
+  }
+
+  // Wholesale after every transfer, so sister workshops are fed first.
+  if (shift) {
+    for (const { id } of world.workshops) {
+      const ws = shops.get(id)!;
+      const { inputGood, outputGood } = WORKSHOP_RECIPES[ws.kind];
+      const gold = ledger.dynastyGold.get(ws.ownerDynastyId);
+      if (inputGood !== null || gold === undefined) continue;
+      if (ws.finishedStock < ws.maxFinishedStock - WHOLESALE_HEADROOM_UNITS) continue;
+      // The town buys only up to abundance, so treasury gold never piles into stock nobody draws.
+      const surplus = Math.min(
+        ws.finishedStock - Math.floor(ws.maxFinishedStock / 2),
+        Math.max(0, MARKET_ABUNDANT_ABOVE - market.stocks[outputGood])
+      );
+      const sold = sellToMarket(market, outputGood, season, surplus, ledger.treasury);
+      market = sold.market;
+      ledger.treasury -= sold.goldTotal;
+      ledger.dynastyGold.set(ws.ownerDynastyId, gold + sold.goldTotal);
+      shops.set(id, { ...ws, finishedStock: ws.finishedStock - sold.units });
+    }
+  }
+
+  const workshops = world.workshops.map((w0) => {
+    const ws = shops.get(w0.id)!;
     const visualState = deriveYardVisualState(ws, world.minute);
     return visualState === ws.visualState ? ws : { ...ws, visualState };
   });
 
-  return { ...world, ...closeLedger(world, ledger), workshops };
+  return { ...world, ...closeLedger(world.dynasties, ledger), market, workshops };
 }
 
 function chooseShop(
@@ -141,6 +200,8 @@ export function stepCustomers(world: WorldState): WorldState {
       if (shop && shop.finishedStock >= 1 && shop.priceGold <= purse && ledger.dynastyGold.has(shop.ownerDynastyId)) {
         const price = shop.priceGold;
         purse -= price;
+        const owner = owners.get(shop.ownerDynastyId)!;
+        owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner)));
         ledger.dynastyGold.set(shop.ownerDynastyId, ledger.dynastyGold.get(shop.ownerDynastyId)! + price);
         shopMap.set(shop.id, {
           ...shop,
@@ -176,5 +237,6 @@ export function stepCustomers(world: WorldState): WorldState {
   const recentSales =
     sales.length === 0 ? world.recentSales : [...world.recentSales, ...sales].slice(-RECENT_SALES_CAP);
   const workshops = world.workshops.map((w) => shopMap.get(w.id) ?? w);
-  return { ...world, ...closeLedger(world, ledger), customers, workshops, recentSales };
+  const dynasties = world.dynasties.map((d) => owners.get(d.id)!);
+  return { ...world, ...closeLedger(dynasties, ledger), customers, workshops, recentSales };
 }

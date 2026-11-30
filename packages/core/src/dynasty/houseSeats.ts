@@ -1,3 +1,5 @@
+import { initialMarket, type TownMarketState } from "../economy/market";
+import type { SlotIndex, Workshop } from "../economy/workshops";
 import { deriveCivicRank } from "../economy/freeman";
 import { GUILD_ADULT_AGE, ORIGIN_DEFS } from "../economy/guilds";
 import type { Vec2, WorkshopKind } from "../nav/types";
@@ -30,7 +32,7 @@ export interface TableSeat {
 
 export type HouseVoteAction =
   | { readonly kind: "foundWorkshop"; readonly plotId: string; readonly workshopKind: WorkshopKind }
-  | { readonly kind: "equipSlot"; readonly workshopId: string; readonly slotIndex: 0 | 1 | 2; readonly optionId: string }
+  | { readonly kind: "equipSlot"; readonly workshopId: string; readonly slotIndex: SlotIndex; readonly optionId: string }
   | { readonly kind: "breakPact"; readonly pactId: string }
   | { readonly kind: "upgradeHome"; readonly targetLevel: HomeLevel }
   | { readonly kind: "buildHomeRoom"; readonly roomId: RoomId }
@@ -146,10 +148,27 @@ function withHomestead(d: Dynasty): Dynasty {
   return (d as { homestead?: HomesteadState }).homestead ? d : { ...d, homestead: DEFAULT_HOMESTEAD };
 }
 
-/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, and member health fields. */
+function withTrade(d: Dynasty): Dynasty {
+  const old = d as Partial<Pick<Dynasty, "guildmarkHonor" | "seasonalOrders" | "merchantStock">>;
+  if (old.guildmarkHonor !== undefined && old.seasonalOrders && old.merchantStock) return d;
+  return {
+    ...d,
+    guildmarkHonor: old.guildmarkHonor ?? 0,
+    seasonalOrders: old.seasonalOrders ?? [],
+    merchantStock: old.merchantStock ?? {},
+  };
+}
+
+/** Three-slot yards gain an empty Master Module slot. */
+function withMasterSlot(w: Workshop): Workshop {
+  const [a = null, b = null, c = null, d = null] = w.slots;
+  return w.slots.length === 4 ? w : { ...w, slots: [a, b, c, d] };
+}
+
+/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, and member health, Guildmark and merchant fields, 4-slot yards and the market. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
-  const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map((d0) => {
+  const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map((d0) => {
     const d = d0 as Dynasty & { pawns?: readonly MemberPawn[]; houseVotes?: readonly HouseVoteProposal[] };
     if (d.pawns && d.houseVotes) return d0;
     const rest = makePawns(d.members, d.hero.position).filter((p) => p.memberId !== d.hero.memberId);
@@ -158,5 +177,7 @@ export function ensureHouseSeats(world: WorldState): WorldState {
   const tableSeats =
     legacy.tableSeats ??
     dynasties.map((d) => ({ seatId: d.id, dynastyId: d.id, memberId: d.hero.memberId, pocketGold: 0, isHuman: !d.isBot }));
-  return ensureWorldHealth({ ...world, dynasties, tableSeats });
+  const workshops = world.workshops.map(withMasterSlot);
+  const market = (world as { market?: TownMarketState }).market ?? initialMarket();
+  return ensureWorldHealth({ ...world, dynasties, tableSeats, workshops, market });
 }

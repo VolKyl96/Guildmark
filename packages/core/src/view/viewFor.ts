@@ -4,6 +4,8 @@ import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/tra
 import type { TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { OriginId } from "../economy/guilds";
+import { GOOD_IDS } from "../economy/goods";
+import type { MerchantStock, SeasonalOrder, TownMarketState } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
 import type { TravelState, Vec2 } from "../nav/types";
 import type {
@@ -41,6 +43,10 @@ export interface DynastyView {
   readonly servicePoints: number;
   readonly civicRank: CivicRank;
   readonly guildmarkRank: number;
+  readonly guildmarkHonor: number;
+  /** ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly seasonalOrders: readonly SeasonalOrder[] | null;
+  readonly merchantStock: MerchantStock | null;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
   readonly hero: HeroPawnView;
@@ -75,6 +81,7 @@ export interface PlayerWorldView {
   readonly townTreasuryGold: number;
   readonly dynasties: readonly DynastyView[];
   readonly workshops: readonly Workshop[];
+  readonly market: TownMarketState;
   readonly customers: readonly TownCustomer[];
   readonly pacts: readonly Pact[];
   readonly recentSales: readonly WorldSaleEvent[];
@@ -103,6 +110,11 @@ function viewMember(mem: DynastyMember): DynastyMember {
     conditions: mem.conditions.map((c) => ({ id: c.id, appliedAtMinute: c.appliedAtMinute, expiresAtMinute: c.expiresAtMinute })),
     ...(mem.assignedWorkshopId !== undefined ? { assignedWorkshopId: mem.assignedWorkshopId } : {}),
   };
+}
+
+/** Copies only known goods. */
+function viewGoods(goods: MerchantStock): MerchantStock {
+  return Object.fromEntries(GOOD_IDS.filter((g) => Object.hasOwn(goods, g)).map((g) => [g, goods[g]]));
 }
 
 function viewTask(t: ActiveTask): ActiveTask {
@@ -179,6 +191,11 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
     servicePoints: d.servicePoints,
     civicRank: d.civicRank,
     guildmarkRank: d.guildmarkRank,
+    guildmarkHonor: d.guildmarkHonor,
+    seasonalOrders: own
+      ? d.seasonalOrders.map((o) => ({ goodId: o.goodId, buySeason: o.buySeason, sellSeason: o.sellSeason, targetUnits: o.targetUnits }))
+      : null,
+    merchantStock: own ? viewGoods(d.merchantStock) : null,
     traditions: [...d.traditions],
     members: d.members.map(viewMember),
     hero: viewPawn(d.hero, own),
@@ -203,7 +220,7 @@ function viewWorkshop(w: Workshop): Workshop {
     kind: w.kind,
     ownerDynastyId: w.ownerDynastyId,
     name: { uk: w.name.uk, en: w.name.en },
-    slots: [w.slots[0], w.slots[1], w.slots[2]],
+    slots: [w.slots[0], w.slots[1], w.slots[2], w.slots[3]],
     policy: w.policy,
     priceGold: w.priceGold,
     rawStock: w.rawStock,
@@ -274,6 +291,7 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
     townTreasuryGold: world.townTreasuryGold,
     dynasties: world.dynasties.map((d) => viewDynasty(d, viewerDynastyId)),
     workshops: world.workshops.map(viewWorkshop),
+    market: { stocks: viewGoods(world.market.stocks) as TownMarketState["stocks"] },
     customers: world.customers.map(viewCustomer),
     pacts: world.pacts.map(viewPact),
     recentSales: world.recentSales.map((s) => ({

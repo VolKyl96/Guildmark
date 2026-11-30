@@ -3,6 +3,12 @@ import path from "node:path";
 import { z } from "zod";
 import {
   CONDITION_IDS,
+  GOOD_IDS,
+  GoodIdSchema,
+  MAX_ORDER_UNITS,
+  MAX_SEASONAL_ORDERS,
+  SeasonSchema,
+  type GoodId,
   GUILDMARK_VERSION,
   GuildIdSchema,
   HeroTaskKindSchema,
@@ -88,6 +94,24 @@ const SavedHomestead = z.object({
   winterCellarStocked: z.boolean(),
 });
 
+const GoodUnits = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const goodShape = <T extends z.ZodTypeAny>(value: T) =>
+  Object.fromEntries(GOOD_IDS.map((g) => [g, value])) as Record<GoodId, T>;
+/** The tick loop prices and trades these, so unknown goods or seasons must not load. */
+const SavedMarket = z.object({ stocks: z.object(goodShape(GoodUnits)).strict() });
+const SavedSeasonalOrders = z
+  .array(
+    z.object({
+      goodId: GoodIdSchema,
+      buySeason: SeasonSchema,
+      sellSeason: SeasonSchema,
+      targetUnits: z.number().finite().int().min(1).max(MAX_ORDER_UNITS),
+    })
+  )
+  .max(MAX_SEASONAL_ORDERS);
+/** Older yards have 3 slots (`ensureHouseSeats` adds the 4th). */
+const SavedWorkshop = IdObject.extend({ slots: z.array(SafeIdSchema.nullable()).min(3).max(4) });
+
 /** Bounded structural validation of a persisted `WorldState`. */
 export const SavedWorldSchema = z
   .object({
@@ -110,6 +134,9 @@ export const SavedWorldSchema = z
           // Optional so older saves still load (`ensureHouseSeats` backfills them).
           servicePoints: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
           civicRank: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
+          guildmarkHonor: z.number().finite().int().min(0).max(100).optional(),
+          seasonalOrders: SavedSeasonalOrders.optional(),
+          merchantStock: z.object(goodShape(GoodUnits.optional())).strict().optional(),
           // Optional so older saves still load (`ensureHouseSeats` backfills it).
           homestead: SavedHomestead.optional(),
           pawns: z.array(SavedPawn).max(MAX_ENTITIES).optional(),
@@ -120,7 +147,8 @@ export const SavedWorldSchema = z
       )
       .min(1)
       .max(16),
-    workshops: z.array(IdObject).max(MAX_ENTITIES),
+    workshops: z.array(SavedWorkshop).max(MAX_ENTITIES),
+    market: SavedMarket.optional(),
     customers: z.array(IdObject).max(MAX_ENTITIES),
     pacts: z.array(IdObject).max(MAX_ENTITIES),
     recentSales: z.array(IdObject).max(MAX_ENTITIES),

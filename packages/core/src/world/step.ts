@@ -1,6 +1,7 @@
 import { stepDawnHealth } from "../dynasty/health";
 import { homeComfortFactor, stepCellarDawn, stepHomeDawn, stepHomeSeason } from "../dynasty/homestead";
 import { withPawns } from "../dynasty/houseSeats";
+import { executeSeasonalOrders, spoilMerchantStock } from "../economy/market";
 import { MAX_WEAR } from "../economy/workshops";
 import { advanceTravel } from "../nav/pathfinder";
 import { DAY_START_MINUTE, MINUTES_PER_DAY, minuteOfDay } from "../time/clock";
@@ -71,14 +72,14 @@ function stepDisaster(world: WorldState): WorldState {
 }
 
 function stepDawn(world: WorldState): WorldState {
-  const stocked = stepCellarDawn(payDawnStipends(world));
+  const stocked = executeSeasonalOrders(stepCellarDawn(payDawnStipends(world)));
   const comfort = new Map(stocked.dynasties.map((d) => [d.id, homeComfortFactor(d.homestead)]));
   return stepHomeDawn(stepDawnHealth(stocked, (id) => comfort.get(id) ?? 1));
 }
 
 function stepOneMinute(world0: WorldState): WorldState {
   let world: WorldState = { ...world0, minute: world0.minute + 1 };
-  if (seasonIndexOf(world.minute) > seasonIndexOf(world0.minute)) world = stepHomeSeason(world);
+  if (seasonIndexOf(world.minute) > seasonIndexOf(world0.minute)) world = spoilMerchantStock(stepHomeSeason(world));
   if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = stepDawn(world);
   world = expireHouseVotes(world);
   world = completeDueHeroTasks(world);

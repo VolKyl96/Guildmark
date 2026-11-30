@@ -144,14 +144,14 @@
 - `src/economy/customers.ts`, `src/world/stepEconomy.ts`
 - `test/market-guildmark.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Розширити `slotCatalog.ts` для всіх **10 підприємств** до **4 слотів (`SlotIndex = 0 | 1 | 2 | 3`)**:
+- [x] **Крок 1:** Розширити `slotCatalog.ts` для всіх **10 підприємств** до **4 слотів (`SlotIndex = 0 | 1 | 2 | 3`)**:
   - По 2 взаємовиключні шляхи в Слотах `0..2` + престижний **Майстерський Модуль** у Слоті `3` (вимагає `guildmarkRank >= 3` та чину Майстра відповідної гільдії), а також просторова умова `requiresWaterwheel` для водяних механізмів Млинової долини й візуальний тег `propStyle` для `PixiJS`.
-- [ ] **Крок 2:** Реалізувати **Сировинну Біржу (`TownMarketState`)** та **Сезонні Накази Купців (`SeasonalOrder`)** у `src/economy/market.ts`:
+- [x] **Крок 2:** Реалізувати **Сировинну Біржу (`TownMarketState`)** та **Сезонні Накази Купців (`SeasonalOrder`)** у `src/economy/market.ts`:
   - Автопостачання цехів купує потрібну сировину (`inputGood`) із міського ринку (з націнкою постачальника, яка знижується при наявності купця або цехового покращення, а між будівлями *тієї самої дозволеної гільдії* власного Дому передається без націнки!).
   - Торгові доми (`"trading_house"` Купецької гільдії) тримають автоматичні сезонні накази Колеса Сезонів (`buySeason` → `sellSeason`, завжди `buyPrice >= sellPrice` у ту саму хвилину).
-- [ ] **Крок 3:** Додати шкалу **Честі Родового Клейма (`guildmarkHonor`, Ранги `I → V`)** у `guildmark.ts` та прозорий пояснювач конкуренції `explainShopAttraction` у `customers.ts` (`Zero Black Box`).
-- [ ] **Крок 4:** Покрити тестами `test/market-guildmark.test.ts` (відсутність миттєвого арбітражу, чесний потік сировини від Іоменів через Ринок до Ремісників і Аптекарів, ріст рангу Клейма).
-- [ ] **Крок 5:** Коміт `feat(core): add 4-slot yard specializations, seasonal commodity market, and Guildmark I-V progression`.
+- [x] **Крок 3:** Додати шкалу **Честі Родового Клейма (`guildmarkHonor`, Ранги `I → V`)** у `guildmark.ts` та прозорий пояснювач конкуренції `explainShopAttraction` у `customers.ts` (`Zero Black Box`).
+- [x] **Крок 4:** Покрити тестами `test/market-guildmark.test.ts` (відсутність миттєвого арбітражу, чесний потік сировини від Іоменів через Ринок до Ремісників і Аптекарів, ріст рангу Клейма).
+- [x] **Крок 5:** Коміт `feat(core): add 4-slot yard specializations, seasonal commodity market, and Guildmark I-V progression`.
 
 ---
 

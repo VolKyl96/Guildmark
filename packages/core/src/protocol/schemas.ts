@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { ROOM_IDS } from "../dynasty/homestead";
+import { GOOD_IDS, type GoodId } from "../economy/goods";
+import { MAX_ORDER_UNITS } from "../economy/market";
+import { SEASONS } from "../time/clock";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { HERO_TASK_KINDS } from "../world/types";
 
@@ -45,6 +48,8 @@ export const WorkshopKindSchema = z.enum([
   "bakery", "smithy", "brewery", "weavery", "trading_house", "farmstead", "pasture", "mine", "tavern", "apothecary",
 ]);
 export const OriginIdSchema = z.enum(["yeomen", "craftsmen", "merchants", "noble", "freeman"]);
+export const GoodIdSchema = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
+export const SeasonSchema = z.enum(SEASONS);
 export const RoomIdSchema = z.enum(ROOM_IDS);
 export const FamilyRoleSchema = z.enum(["master", "factor", "envoy", "warden", "heir"]);
 
@@ -66,7 +71,7 @@ export const EquipSlotCommandSchema = z
   .object({
     type: z.literal("equipSlot"),
     workshopId: SafeIdSchema,
-    slotIndex: z.number().finite().int().min(0).max(2),
+    slotIndex: z.number().finite().int().min(0).max(3),
     optionId: SafeIdSchema,
   })
   .strict();
@@ -123,6 +128,19 @@ export const BuildHomeRoomCommandSchema = z
 export const RepairHomeCommandSchema = z.object({ type: z.literal("repairHome") }).strict();
 export const StockWinterCellarCommandSchema = z.object({ type: z.literal("stockWinterCellar") }).strict();
 
+export const SetSeasonalOrderCommandSchema = z
+  .object({
+    type: z.literal("setSeasonalOrder"),
+    goodId: GoodIdSchema,
+    buySeason: SeasonSchema,
+    sellSeason: SeasonSchema,
+    targetUnits: z.number().finite().int().min(1).max(MAX_ORDER_UNITS),
+  })
+  .strict();
+export const ClearSeasonalOrderCommandSchema = z
+  .object({ type: z.literal("clearSeasonalOrder"), goodId: GoodIdSchema })
+  .strict();
+
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
   SetPriceCommandSchema,
@@ -141,6 +159,8 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   BuildHomeRoomCommandSchema,
   RepairHomeCommandSchema,
   StockWinterCellarCommandSchema,
+  SetSeasonalOrderCommandSchema,
+  ClearSeasonalOrderCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

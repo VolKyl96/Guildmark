@@ -11,6 +11,7 @@ import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/tra
 import { deriveCivicRank } from "../economy/freeman";
 import { CUSTOMER_STRATA, STRATUM_PROFILES, type CustomerStratum, type TownCustomer } from "../economy/customers";
 import { GUILD_RANK_DEFS, ORIGIN_DEFS, type GuildId, type GuildRank, type OriginId } from "../economy/guilds";
+import { initialMarket } from "../economy/market";
 import { computeWorkshopMetrics, deriveYardVisualState, type Workshop } from "../economy/workshops";
 import { m, type Msg } from "../i18n/types";
 import type { Vec2, WorkshopKind } from "../nav/types";
@@ -192,7 +193,7 @@ export function makeWorkshop(
     kind,
     ownerDynastyId: owner.id,
     name,
-    slots: [null, null, null],
+    slots: [null, null, null, null],
     policy,
     priceGold: 1,
     rawStock,
@@ -266,6 +267,9 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
     hero: pawns[0],
     pawns,
     houseVotes: [],
+    guildmarkHonor: 0,
+    seasonalOrders: [],
+    merchantStock: {},
     homestead: DEFAULT_HOMESTEAD,
     secretBag: {
       smuggledGoods: 0,
@@ -329,6 +333,7 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     dynasties,
     tableSeats: makeTableSeats(dynasties, PLAYER_DYNASTY_ID, seatCount),
     workshops,
+    market: initialMarket(),
     customers: makeCustomers(secret),
     pacts,
     recentSales: [],

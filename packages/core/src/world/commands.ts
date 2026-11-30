@@ -1,6 +1,7 @@
 import type { HomeLevel } from "../dynasty/homestead";
 import { resolveActor, withPawn, type HouseVoteAction } from "../dynasty/houseSeats";
-import type { Workshop } from "../economy/workshops";
+import { canTradeSeasonally, withSeasonalOrder, withoutSeasonalOrder } from "../economy/market";
+import type { SlotIndex, Workshop } from "../economy/workshops";
 import { findWalkRoute, startTravel } from "../nav/pathfinder";
 import { AnyCommandSchema, HOST_COMMAND_TYPES, type AnyCommand } from "../protocol/schemas";
 import { KRONBURG_TOWN } from "../towns/kronburg";
@@ -74,7 +75,7 @@ export function applyPlayerCommand(
       return ws ? replaceWorkshop(world, { ...ws, policy: cmd.policy }) : world;
     }
     case "equipSlot":
-      return house({ kind: "equipSlot", workshopId: cmd.workshopId, slotIndex: cmd.slotIndex as 0 | 1 | 2, optionId: cmd.optionId });
+      return house({ kind: "equipSlot", workshopId: cmd.workshopId, slotIndex: cmd.slotIndex as SlotIndex, optionId: cmd.optionId });
     case "foundWorkshop":
       return house({ kind: "foundWorkshop", plotId: cmd.plotId, workshopKind: cmd.kind });
     case "breakPact":
@@ -105,6 +106,17 @@ export function applyPlayerCommand(
     case "homeRest": {
       const id = cmd.memberId ?? seatMemberId;
       return heldByPartner(id) ? world : homeRest(world, actor, id);
+    }
+    case "setSeasonalOrder":
+    case "clearSeasonalOrder": {
+      if (!canTradeSeasonally(actor, world.workshops)) return world;
+      let next: Dynasty;
+      if (cmd.type === "clearSeasonalOrder") next = withoutSeasonalOrder(actor, cmd.goodId);
+      else {
+        const { type: _type, ...order } = cmd;
+        next = withSeasonalOrder(actor, order);
+      }
+      return next === actor ? world : replaceDynasty(world, next);
     }
     case "assignMember": {
       const member = actor.members.find((mem) => mem.id === cmd.memberId);

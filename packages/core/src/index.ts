@@ -15,6 +15,8 @@ export * from "./economy/customers";
 export * from "./economy/guilds";
 export * from "./economy/goods";
 export * from "./economy/freeman";
+export * from "./economy/market";
+export * from "./economy/guildmark";
 export * from "./world/types";
 export * from "./world/disaster";
 export * from "./world/create";

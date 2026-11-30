@@ -5,7 +5,7 @@ import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, stepWorld } from "@guildmark/core";
+import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, stepWorld } from "@guildmark/core";
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
 import { SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
@@ -278,6 +278,33 @@ describe("Test 4: atomic SaveStore with .prev recovery", () => {
     for (const [i, patch] of bad.entries()) {
       const dynasties = w.dynasties.map((d) => ({ ...d, homestead: { ...d.homestead, ...patch } }));
       await store.save(`bad${i}`, { ...w, dynasties } as unknown as typeof w);
+      await expect(store.loadSave(`bad${i}`)).rejects.toThrow(/corrupt/);
+    }
+  });
+
+  it("round-trips market and 3-slot saves, rejecting malformed trade state", async () => {
+    const store = new SaveStore(path.join(tmp, "trade"));
+    const w = createInitialWorld({ secret: 7 });
+    const order = { goodId: "ore", buySeason: "summer", sellSeason: "winter", targetUnits: 3 };
+    const withDynasties = (patch: object) => ({ ...w, dynasties: w.dynasties.map((d) => ({ ...d, ...patch })) });
+    const trading = withDynasties({ seasonalOrders: [order], merchantStock: { ore: 3 } });
+    await store.save("trade", trading as unknown as typeof w);
+    expect((await store.loadSave("trade")).world).toEqual(trading);
+
+    const { market: _m, ...noMarket } = w;
+    const legacy = { ...noMarket, workshops: w.workshops.map((x) => ({ ...x, slots: x.slots.slice(0, 3) })) };
+    await store.save("legacy", legacy as unknown as typeof w);
+    expect(ensureHouseSeats((await store.loadSave("legacy")).world)).toEqual(w);
+
+    const bad = [
+      withDynasties({ seasonalOrders: [{ ...order, goodId: "__proto__" }] }),
+      withDynasties({ seasonalOrders: [{ ...order, targetUnits: 21 }] }),
+      withDynasties({ merchantStock: { gold: 1 } }),
+      { ...w, market: { stocks: { ...w.market.stocks, ore: -1 } } },
+      { ...w, workshops: w.workshops.map((x) => ({ ...x, slots: [null] })) },
+    ];
+    for (const [i, state] of bad.entries()) {
+      await store.save(`bad${i}`, state as unknown as typeof w);
       await expect(store.loadSave(`bad${i}`)).rejects.toThrow(/corrupt/);
     }
   });

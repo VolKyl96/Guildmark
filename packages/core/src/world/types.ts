@@ -4,6 +4,7 @@ import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/tra
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { GuildId, OriginId } from "../economy/guilds";
+import type { MerchantStock, SeasonalOrder, TownMarketState } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
 import type { Msg } from "../i18n/types";
 import type { DistrictId, TravelState, Vec2 } from "../nav/types";
@@ -69,6 +70,11 @@ export interface Dynasty {
   readonly civicRank: CivicRank;
   /** 1..5 */
   readonly guildmarkRank: number;
+  /** 0..100 progress toward the next rank; see `economy/guildmark.ts`. */
+  readonly guildmarkHonor: number;
+  /** Merchant Wheel-of-Seasons orders and the goods they hold; secret to the house. */
+  readonly seasonalOrders: readonly SeasonalOrder[];
+  readonly merchantStock: MerchantStock;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
   /** Mirror of the head's pawn in `pawns` (kept for Sprint 01 callers; never summed separately). */
@@ -128,6 +134,7 @@ export interface WorldState {
   readonly dynasties: readonly Dynasty[];
   readonly tableSeats: readonly TableSeat[];
   readonly workshops: readonly Workshop[];
+  readonly market: TownMarketState;
   readonly customers: readonly TownCustomer[];
   readonly pacts: readonly Pact[];
   readonly recentSales: readonly WorldSaleEvent[];

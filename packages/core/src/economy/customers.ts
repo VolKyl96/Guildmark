@@ -87,41 +87,72 @@ export const STRATUM_PROFILES: Readonly<Record<CustomerStratum, StratumProfile>>
   },
 };
 
-/**
- * Transparent shop attraction score for a customer of `stratum` standing
- * `distancePx` away. Higher is better; `-Infinity` means "never visit".
- *
- * score = priceFairness * sensitivity
- *       + guildmarkWeight * (rank + qualityHint)
- *       + policyAffinity + kindAffinity
- *       + renown * 0.02
- *       - distancePx / distanceTolerance
- *       + winter apothecary bonus
- */
-export function scoreShop(
+export interface AttractionBreakdown {
+  readonly price: number;
+  readonly guildmark: number;
+  readonly policy: number;
+  readonly kind: number;
+  readonly renown: number;
+  readonly season: number;
+  /** Penalties are zero or negative, so the terms sum to the total. */
+  readonly wearPenalty: number;
+  readonly distancePenalty: number;
+}
+
+export interface ShopAttraction {
+  /** `-Infinity` means "never visit". */
+  readonly totalScore: number;
+  readonly visits: boolean;
+  readonly breakdown: AttractionBreakdown;
+  /** The blocker when never visited, else the largest of price, guildmark and distance. */
+  readonly dominantReason: "price" | "guildmark" | "distance" | "stock" | "over_budget";
+}
+
+const NO_TERMS: AttractionBreakdown = {
+  price: 0, guildmark: 0, policy: 0, kind: 0, renown: 0, season: 0, wearPenalty: 0, distancePenalty: 0,
+};
+
+/** Why a customer of `stratum` standing `distancePx` away would (or would not) pick `shop`. */
+export function explainShopAttraction(
   shop: Workshop,
   owner: Pick<Dynasty, "guildmarkRank" | "renown">,
   stratum: CustomerStratum,
   distancePx: number,
   season?: Season
-): number {
+): ShopAttraction {
   const p = STRATUM_PROFILES[stratum];
-  if (shop.finishedStock <= 0) return -Infinity;
-  if (!(shop.priceGold > 0) || shop.priceGold > p.maxPriceGold) return -Infinity;
-  if (!Number.isFinite(distancePx) || distancePx < 0) return -Infinity;
+  const never = (dominantReason: ShopAttraction["dominantReason"]): ShopAttraction => ({
+    totalScore: -Infinity, visits: false, breakdown: NO_TERMS, dominantReason,
+  });
+  if (shop.finishedStock <= 0) return never("stock");
+  if (!(shop.priceGold > 0) || shop.priceGold > p.maxPriceGold) return never("over_budget");
+  if (!Number.isFinite(distancePx) || distancePx < 0) return never("distance");
 
-  const priceFairness = (p.budgetGold - shop.priceGold) / p.budgetGold;
   const qualityHint = shop.policy === "guildmark" ? 1 : shop.policy === "volume" ? -0.5 : 0;
-  const rankScore = p.guildmarkWeight * (owner.guildmarkRank + qualityHint);
-  const wornPenalty = shop.visualState === "worn" ? 1 : 0;
-  return (
-    priceFairness * p.priceSensitivity +
-    rankScore +
-    p.policyAffinity[shop.policy] +
-    (p.kindAffinity[shop.kind] ?? 0) +
-    owner.renown * 0.02 -
-    wornPenalty -
-    distancePx / p.distanceTolerancePx +
-    (season === "winter" && shop.kind === "apothecary" ? WINTER_APOTHECARY_BONUS : 0)
-  );
+  const breakdown: AttractionBreakdown = {
+    price: ((p.budgetGold - shop.priceGold) / p.budgetGold) * p.priceSensitivity,
+    guildmark: p.guildmarkWeight * (owner.guildmarkRank + qualityHint),
+    policy: p.policyAffinity[shop.policy],
+    kind: p.kindAffinity[shop.kind] ?? 0,
+    renown: owner.renown * 0.02,
+    season: season === "winter" && shop.kind === "apothecary" ? WINTER_APOTHECARY_BONUS : 0,
+    wearPenalty: shop.visualState === "worn" ? -1 : 0,
+    distancePenalty: -distancePx / p.distanceTolerancePx,
+  };
+  const ranked = [
+    ["price", breakdown.price],
+    ["guildmark", breakdown.guildmark],
+    ["distance", breakdown.distancePenalty],
+  ] as const;
+  return {
+    totalScore: Object.values(breakdown).reduce((sum, v) => sum + v, 0),
+    visits: true,
+    breakdown,
+    dominantReason: ranked.reduce((a, b) => (Math.abs(b[1]) > Math.abs(a[1]) ? b : a))[0],
+  };
+}
+
+/** Higher is better; `-Infinity` means "never visit". The terms are in `explainShopAttraction`. */
+export function scoreShop(...args: Parameters<typeof explainShopAttraction>): number {
+  return explainShopAttraction(...args).totalScore;
 }

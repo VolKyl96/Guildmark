@@ -28,7 +28,7 @@ export interface GalleryStores {
 export function createGalleryStores(base: WorldState = createInitialWorld()): GalleryStores {
   const make = (world: WorldState) => createAppStore({ world, bridge: null });
 
-  const working = make(patchYard(base, { slots: ["slot:bakery:stone_oven", null, null], visualState: "working" }));
+  const working = make(patchYard(base, { slots: ["slot:bakery:stone_oven", null, null, null], visualState: "working" }));
   working.openWorkshop(FIXTURE_YARD_ID);
 
   const starved = make(patchYard(base, { rawStock: 0, finishedStock: 0, visualState: "starved_input" }));

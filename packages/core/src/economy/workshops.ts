@@ -30,7 +30,7 @@ export interface Workshop {
   readonly kind: WorkshopKind;
   readonly ownerDynastyId: string;
   readonly name: Msg;
-  readonly slots: readonly [string | null, string | null, string | null];
+  readonly slots: readonly [string | null, string | null, string | null, string | null];
   readonly policy: WorkshopPolicy;
   /** Positive integer counter price. */
   readonly priceGold: number;
@@ -50,21 +50,19 @@ export interface WorkshopKindProfile {
   readonly batchMinutes: number;
   readonly outputUnits: number;
   readonly basePriceGold: number;
-  /** Integer gold per raw unit bought from the town market. */
-  readonly rawUnitCostGold: number;
 }
 
 export const WORKSHOP_KIND_PROFILES: Readonly<Record<WorkshopKind, WorkshopKindProfile>> = {
-  bakery: { batchMinutes: 45, outputUnits: 3, basePriceGold: 4, rawUnitCostGold: 1 },
-  smithy: { batchMinutes: 90, outputUnits: 1, basePriceGold: 14, rawUnitCostGold: 4 },
-  brewery: { batchMinutes: 120, outputUnits: 3, basePriceGold: 6, rawUnitCostGold: 3 },
-  weavery: { batchMinutes: 80, outputUnits: 1, basePriceGold: 12, rawUnitCostGold: 3 },
-  trading_house: { batchMinutes: 60, outputUnits: 2, basePriceGold: 16, rawUnitCostGold: 6 },
-  farmstead: { batchMinutes: 100, outputUnits: 4, basePriceGold: 5, rawUnitCostGold: 1 },
-  pasture: { batchMinutes: 110, outputUnits: 3, basePriceGold: 5, rawUnitCostGold: 1 },
-  mine: { batchMinutes: 120, outputUnits: 2, basePriceGold: 7, rawUnitCostGold: 2 },
-  tavern: { batchMinutes: 50, outputUnits: 3, basePriceGold: 7, rawUnitCostGold: 3 },
-  apothecary: { batchMinutes: 90, outputUnits: 1, basePriceGold: 13, rawUnitCostGold: 3 },
+  bakery: { batchMinutes: 45, outputUnits: 3, basePriceGold: 4 },
+  smithy: { batchMinutes: 90, outputUnits: 1, basePriceGold: 14 },
+  brewery: { batchMinutes: 120, outputUnits: 3, basePriceGold: 6 },
+  weavery: { batchMinutes: 80, outputUnits: 1, basePriceGold: 12 },
+  trading_house: { batchMinutes: 60, outputUnits: 2, basePriceGold: 16 },
+  farmstead: { batchMinutes: 100, outputUnits: 4, basePriceGold: 5 },
+  pasture: { batchMinutes: 110, outputUnits: 3, basePriceGold: 5 },
+  mine: { batchMinutes: 120, outputUnits: 2, basePriceGold: 7 },
+  tavern: { batchMinutes: 50, outputUnits: 3, basePriceGold: 7 },
+  apothecary: { batchMinutes: 90, outputUnits: 1, basePriceGold: 13 },
 };
 
 const POLICY_BATCH_FACTOR: Readonly<Record<WorkshopPolicy, number>> = {

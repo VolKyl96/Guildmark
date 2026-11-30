@@ -8,7 +8,8 @@ import {
   type HouseVoteAction,
   type HouseVoteProposal,
 } from "../dynasty/houseSeats";
-import { canDynastyOperateKind } from "../economy/guilds";
+import { HONOR_BROKEN_PACT_PENALTY, loseGuildmarkHonor } from "../economy/guildmark";
+import { canDynastyOperateKind, maxGuildRankForKind } from "../economy/guilds";
 import { getSlotOptionById } from "../economy/workshops";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { makeWorkshop } from "./create";
@@ -34,6 +35,9 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       const opt = getSlotOptionById(action.optionId);
       if (!ws || ws.ownerDynastyId !== dyn.id || !opt) return null;
       if (opt.workshopKind !== ws.kind || opt.slotIndex !== action.slotIndex || ws.slots[action.slotIndex] === opt.id) return null;
+      if (opt.requiresWaterwheel && !KRONBURG_TOWN.plots.find((p) => p.id === ws.plotId)?.hasWaterwheel) return null;
+      if (dyn.guildmarkRank < (opt.requiresGuildmarkRank ?? 0)) return null;
+      if (opt.requiresGuildRank !== undefined && (maxGuildRankForKind(dyn, ws.kind) ?? -1) < opt.requiresGuildRank) return null;
       return opt.installCostGold;
     }
     case "breakPact": {
@@ -65,7 +69,7 @@ function applyEffects(world: WorldState, dyn: Dynasty, action: HouseVoteAction):
         ...world,
         workshops: world.workshops.map((w) => {
           if (w.id !== action.workshopId) return w;
-          const slots = [...w.slots] as [string | null, string | null, string | null];
+          const slots: [string | null, string | null, string | null, string | null] = [...w.slots];
           slots[action.slotIndex] = action.optionId;
           return { ...w, slots };
         }),
@@ -76,7 +80,8 @@ function applyEffects(world: WorldState, dyn: Dynasty, action: HouseVoteAction):
           ? { ...p, status: "broken" as const, brokenByDynastyId: dyn.id, brokenAtMinute: world.minute }
           : p
       );
-      return replaceDynasty({ ...world, pacts }, { ...dyn, renown: Math.max(0, dyn.renown - 5) });
+      const shamed = loseGuildmarkHonor(dyn, HONOR_BROKEN_PACT_PENALTY);
+      return replaceDynasty({ ...world, pacts }, { ...shamed, renown: Math.max(0, dyn.renown - 5) });
     }
     case "upgradeHome": {
       const homestead = { ...dyn.homestead, level: action.targetLevel as HomeLevel };
