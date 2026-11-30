@@ -50,7 +50,11 @@ export type WorkshopKind =
   | "brewery"
   | "weavery"
   | "trading_house"
-  | "farmstead";
+  | "farmstead"
+  | "pasture"
+  | "mine"
+  | "tavern"
+  | "apothecary";
 
 export type PlotKind = "civic" | "manor" | "workshop" | "tavern" | "resource";
 
@@ -62,7 +66,7 @@ export interface PlotSpot {
   readonly center: Vec2;
   readonly size: { readonly w: number; readonly h: number };
   readonly doorway: Vec2;
-  readonly yardSlots: readonly [Vec2, Vec2, Vec2];
+  readonly yardSlots: readonly [Vec2, Vec2, Vec2, Vec2];
   readonly defaultWorkshopType?: WorkshopKind;
   readonly hasWaterwheel?: boolean;
 }

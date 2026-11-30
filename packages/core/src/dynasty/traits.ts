@@ -1,3 +1,4 @@
+import type { GuildId, GuildRank } from "../economy/guilds";
 import { m, type Msg, type Sex } from "../i18n/types";
 
 export type TraitId = "golden_hands" | "keen_merchant" | "iron_will" | "sharp_tongue" | "night_fox";
@@ -34,6 +35,9 @@ export interface DynastyMember {
   readonly role: FamilyRole;
   readonly traits: readonly TraitId[];
   readonly isHead: boolean;
+  readonly guild: GuildId | null;
+  readonly guildRank: GuildRank;
+  readonly tradeXp: number;
   readonly assignedWorkshopId?: string;
 }
 

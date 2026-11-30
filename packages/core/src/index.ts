@@ -9,6 +9,8 @@ export * from "./towns/validate";
 export * from "./dynasty/traits";
 export * from "./economy/workshops";
 export * from "./economy/customers";
+export * from "./economy/guilds";
+export * from "./economy/goods";
 export * from "./world/types";
 export * from "./world/disaster";
 export * from "./world/create";

@@ -49,7 +49,7 @@ export const STRATUM_PROFILES: Readonly<Record<CustomerStratum, StratumProfile>>
     policyAffinity: { volume: 1.5, standard: 0.5, guildmark: -0.5 },
     distanceTolerancePx: 500,
     dawnStipendGold: 8,
-    kindAffinity: { bakery: 1, farmstead: 1, brewery: 0.5 },
+    kindAffinity: { bakery: 1, farmstead: 1, brewery: 0.5, tavern: 1, pasture: 0.5, mine: 0.3 },
   },
   burghers: {
     budgetGold: 13,
@@ -59,7 +59,7 @@ export const STRATUM_PROFILES: Readonly<Record<CustomerStratum, StratumProfile>>
     policyAffinity: { volume: 0.3, standard: 0.6, guildmark: 1 },
     distanceTolerancePx: 650,
     dawnStipendGold: 16,
-    kindAffinity: { smithy: 0.8, weavery: 0.8, brewery: 0.5 },
+    kindAffinity: { smithy: 0.8, weavery: 0.8, brewery: 0.5, apothecary: 0.8, tavern: 0.5 },
   },
   patricians: {
     budgetGold: 26,
@@ -69,7 +69,7 @@ export const STRATUM_PROFILES: Readonly<Record<CustomerStratum, StratumProfile>>
     policyAffinity: { volume: -1.5, standard: 0.3, guildmark: 2.5 },
     distanceTolerancePx: 800,
     dawnStipendGold: 34,
-    kindAffinity: { weavery: 1, trading_house: 1, smithy: 0.5 },
+    kindAffinity: { weavery: 1, trading_house: 1, smithy: 0.5, apothecary: 1 },
   },
   caravans: {
     budgetGold: 18,
@@ -79,7 +79,7 @@ export const STRATUM_PROFILES: Readonly<Record<CustomerStratum, StratumProfile>>
     policyAffinity: { volume: 1, standard: 0.6, guildmark: 0.4 },
     distanceTolerancePx: 1400,
     dawnStipendGold: 24,
-    kindAffinity: { trading_house: 1.5, brewery: 0.8, farmstead: 0.5 },
+    kindAffinity: { trading_house: 1.5, brewery: 0.8, farmstead: 0.5, tavern: 1.2, mine: 0.6, pasture: 0.4 },
   },
 };
 

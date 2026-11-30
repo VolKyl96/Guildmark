@@ -1,5 +1,6 @@
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
+import type { OriginId } from "../economy/guilds";
 import type { Workshop } from "../economy/workshops";
 import type { Msg } from "../i18n/types";
 import type { DistrictId, TravelState, Vec2 } from "../nav/types";
@@ -38,6 +39,7 @@ export interface Dynasty {
   readonly id: string;
   readonly houseName: string;
   readonly heraldry: DynastyHeraldry;
+  readonly origin: OriginId;
   readonly manorPlotId: string;
   /** Non-negative integer. */
   readonly gold: number;

@@ -1,5 +1,6 @@
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import { CUSTOMER_STRATA, STRATUM_PROFILES, type CustomerStratum, type TownCustomer } from "../economy/customers";
+import { GUILD_RANK_DEFS, ORIGIN_DEFS, type GuildId, type GuildRank, type OriginId } from "../economy/guilds";
 import { computeWorkshopMetrics, deriveYardVisualState, type Workshop } from "../economy/workshops";
 import { m, type Msg } from "../i18n/types";
 import type { Vec2, WorkshopKind } from "../nav/types";
@@ -15,6 +16,8 @@ export interface CreateWorldOptions {
   readonly secret?: number;
   readonly playerHouseName?: string;
   readonly townTreasuryGold?: number;
+  /** Starting origin of the player's house (default `"yeomen"`). */
+  readonly playerOrigin?: OriginId;
 }
 
 export const PLAYER_DYNASTY_ID = "dyn_player";
@@ -30,6 +33,7 @@ interface HouseSeed {
   readonly id: string;
   readonly houseName: string;
   readonly heraldry: DynastyHeraldry;
+  readonly origin: OriginId;
   readonly manorPlotId: string;
   readonly gold: number;
   readonly renown: number;
@@ -39,28 +43,52 @@ interface HouseSeed {
   readonly isBot: boolean;
 }
 
-function houseSeeds(playerHouseName: string): readonly HouseSeed[] {
+/** Guild standing of a member: trade XP starts at the rank's threshold. */
+function standing(guild: GuildId | null, guildRank: GuildRank) {
+  return { guild, guildRank, tradeXp: GUILD_RANK_DEFS[guildRank].requiredTradeXp };
+}
+
+/** Plots the player's house starts with, per origin; never crosses its guild. */
+const PLAYER_WORKSHOP_PLOTS: Readonly<Record<OriginId, readonly string[]>> = {
+  yeomen: ["ws_mill_bakery", "ws_south_farmstead"],
+  craftsmen: ["ws_mill_brewery"],
+  merchants: ["plot_crossroads_inn"],
+  noble: [],
+  freeman: [],
+};
+
+export function workshopIdForPlot(plotId: string): string {
+  return `wk_${plotId.replace(/^[a-z]+_/, "")}`;
+}
+
+function houseSeeds(playerHouseName: string, playerOrigin: OriginId): readonly HouseSeed[] {
+  const o = ORIGIN_DEFS[playerOrigin];
+  const owned = PLAYER_WORKSHOP_PLOTS[playerOrigin].map(workshopIdForPlot);
+  const assign = (i: number) => (owned[i] !== undefined ? { assignedWorkshopId: owned[i] } : {});
+  const adult = standing(o.guild, o.startingRank);
   return [
     {
       id: PLAYER_DYNASTY_ID,
       houseName: playerHouseName,
       heraldry: { primaryHex: "#7a1f1a", accentHex: "#c9a24a", sigil: "wheatsheaf" },
+      origin: playerOrigin,
       manorPlotId: "manor_mill_house",
-      gold: 160,
-      renown: 10,
+      gold: o.startingGold,
+      renown: o.startingRenown,
       guildmarkRank: 1,
       traditions: ["brook_guild"],
       isBot: false,
       members: [
-        { id: "mem_player_head", name: "Andriy", sex: "m", ageYears: 38, role: "master", traits: ["golden_hands"], isHead: true, assignedWorkshopId: "wk_mill_bakery" },
-        { id: "mem_player_wife", name: "Olena", sex: "f", ageYears: 34, role: "factor", traits: ["keen_merchant"], isHead: false, assignedWorkshopId: "wk_south_farmstead" },
-        { id: "mem_player_heir", name: "Taras", sex: "m", ageYears: 14, role: "heir", traits: ["iron_will"], isHead: false },
+        { id: "mem_player_head", name: "Andriy", sex: "m", ageYears: 38, role: "master", traits: ["golden_hands"], isHead: true, ...adult, ...assign(0) },
+        { id: "mem_player_wife", name: "Olena", sex: "f", ageYears: 34, role: "factor", traits: ["keen_merchant"], isHead: false, ...adult, ...assign(1) },
+        { id: "mem_player_heir", name: "Taras", sex: "m", ageYears: 14, role: "heir", traits: ["iron_will"], isHead: false, ...standing(o.guild, 0) },
       ],
     },
     {
       id: "dyn_goldscale",
       houseName: "Goldscale",
       heraldry: { primaryHex: "#1d3a5f", accentHex: "#d8b45a", sigil: "scales" },
+      origin: "merchants",
       manorPlotId: "manor_market_house",
       gold: 220,
       renown: 24,
@@ -68,14 +96,15 @@ function houseSeeds(playerHouseName: string): readonly HouseSeed[] {
       traditions: ["fair_measure"],
       isBot: true,
       members: [
-        { id: "mem_goldscale_head", name: "Martin Goldscale", sex: "m", ageYears: 52, role: "factor", traits: ["keen_merchant", "sharp_tongue"], isHead: true, assignedWorkshopId: "wk_market_trading" },
-        { id: "mem_goldscale_son", name: "Lukas Goldscale", sex: "m", ageYears: 24, role: "envoy", traits: ["sharp_tongue"], isHead: false, assignedWorkshopId: "wk_mill_brewery" },
+        { id: "mem_goldscale_head", name: "Martin Goldscale", sex: "m", ageYears: 52, role: "factor", traits: ["keen_merchant", "sharp_tongue"], isHead: true, ...standing("merchants", 2), assignedWorkshopId: "wk_market_trading" },
+        { id: "mem_goldscale_son", name: "Lukas Goldscale", sex: "m", ageYears: 24, role: "envoy", traits: ["sharp_tongue"], isHead: false, ...standing("merchants", 1) },
       ],
     },
     {
       id: "dyn_bruno",
       houseName: "Bruno",
       heraldry: { primaryHex: "#2b2b2b", accentHex: "#b8562e", sigil: "anvil" },
+      origin: "craftsmen",
       manorPlotId: "manor_upper_east",
       gold: 180,
       renown: 18,
@@ -83,14 +112,15 @@ function houseSeeds(playerHouseName: string): readonly HouseSeed[] {
       traditions: ["steel_stamp"],
       isBot: true,
       members: [
-        { id: "mem_bruno_head", name: "Master Bruno", sex: "m", ageYears: 47, role: "master", traits: ["golden_hands", "iron_will"], isHead: true, assignedWorkshopId: "wk_mill_smithy" },
-        { id: "mem_bruno_daughter", name: "Greta", sex: "f", ageYears: 19, role: "warden", traits: ["iron_will"], isHead: false },
+        { id: "mem_bruno_head", name: "Master Bruno", sex: "m", ageYears: 47, role: "master", traits: ["golden_hands", "iron_will"], isHead: true, ...standing("craftsmen", 2), assignedWorkshopId: "wk_mill_smithy" },
+        { id: "mem_bruno_daughter", name: "Greta", sex: "f", ageYears: 19, role: "warden", traits: ["iron_will"], isHead: false, ...standing("craftsmen", 1), assignedWorkshopId: "wk_upper_weavery" },
       ],
     },
     {
       id: "dyn_raven",
       houseName: "Raven",
       heraldry: { primaryHex: "#241a2e", accentHex: "#9aa4b8", sigil: "raven" },
+      origin: "merchants",
       manorPlotId: "manor_upper_west",
       gold: 200,
       renown: 20,
@@ -98,8 +128,8 @@ function houseSeeds(playerHouseName: string): readonly HouseSeed[] {
       traditions: ["sealed_word"],
       isBot: true,
       members: [
-        { id: "mem_raven_head", name: "Widow Raven", sex: "f", ageYears: 56, role: "master", traits: ["night_fox", "golden_hands"], isHead: true, assignedWorkshopId: "wk_upper_weavery" },
-        { id: "mem_raven_nephew", name: "Edric", sex: "m", ageYears: 28, role: "envoy", traits: ["night_fox"], isHead: false },
+        { id: "mem_raven_head", name: "Widow Raven", sex: "f", ageYears: 56, role: "master", traits: ["night_fox", "golden_hands"], isHead: true, ...standing("merchants", 2), assignedWorkshopId: "wk_upper_apothecary" },
+        { id: "mem_raven_nephew", name: "Edric", sex: "m", ageYears: 28, role: "envoy", traits: ["night_fox"], isHead: false, ...standing("merchants", 1) },
       ],
     },
   ];
@@ -113,14 +143,29 @@ interface WorkshopSeed {
   readonly policy: Workshop["policy"];
 }
 
+/**
+ * Default owners. Player-owned seeds exist only for the yeomen origin; other
+ * origins take over the seeds listed in `PLAYER_WORKSHOP_PLOTS` instead.
+ * shortcut: pasture & mine plots stay unseeded (no yeomen bot house yet), seed them with the Task 5 bots.
+ */
 const WORKSHOP_SEEDS: readonly WorkshopSeed[] = [
   { plotId: "ws_mill_bakery", kind: "bakery", owner: PLAYER_DYNASTY_ID, name: m("Пекарня біля Млина", "Mill Bakery"), policy: "standard" },
   { plotId: "ws_south_farmstead", kind: "farmstead", owner: PLAYER_DYNASTY_ID, name: m("Південний Фільварок", "South Farmstead"), policy: "volume" },
   { plotId: "ws_market_trading", kind: "trading_house", owner: "dyn_goldscale", name: m("Торговий Дім Голдскейлів", "Goldscale Trading House"), policy: "standard" },
-  { plotId: "ws_mill_brewery", kind: "brewery", owner: "dyn_goldscale", name: m("Броварня Струмка", "Brookside Brewery"), policy: "volume" },
+  { plotId: "plot_crossroads_inn", kind: "tavern", owner: "dyn_goldscale", name: m("Заїзд «Золотий Віз»", "The Golden Wain Inn"), policy: "standard" },
+  { plotId: "ws_mill_brewery", kind: "brewery", owner: "dyn_bruno", name: m("Броварня Струмка", "Brookside Brewery"), policy: "volume" },
   { plotId: "ws_mill_smithy", kind: "smithy", owner: "dyn_bruno", name: m("Кузня Майстра Бруно", "Master Bruno's Smithy"), policy: "guildmark" },
-  { plotId: "ws_upper_weavery", kind: "weavery", owner: "dyn_raven", name: m("Ткальня Вдови Рейвен", "Widow Raven's Weavery"), policy: "guildmark" },
+  { plotId: "ws_upper_weavery", kind: "weavery", owner: "dyn_bruno", name: m("Ткальня Бруно", "Bruno's Weavery"), policy: "guildmark" },
+  { plotId: "ws_upper_apothecary", kind: "apothecary", owner: "dyn_raven", name: m("Аптека Вдови Рейвен", "Widow Raven's Apothecary"), policy: "guildmark" },
 ];
+
+function seedsForOrigin(origin: OriginId): readonly WorkshopSeed[] {
+  const mine = PLAYER_WORKSHOP_PLOTS[origin];
+  return WORKSHOP_SEEDS.flatMap((ws) => {
+    if (mine.includes(ws.plotId)) return [{ ...ws, owner: PLAYER_DYNASTY_ID }];
+    return ws.owner === PLAYER_DYNASTY_ID ? [] : [ws];
+  });
+}
 
 const CUSTOMER_HOMES: Readonly<Record<CustomerStratum, readonly string[]>> = {
   folk: ["plot_crossroads_inn", "plot_wharf_store", "plot_east_pasture", "plot_ne_mine"],
@@ -175,12 +220,15 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
 
 export function createInitialWorld(options: CreateWorldOptions = {}): WorldState {
   const secret = (options.secret ?? hashSeed32("guildmark:kronburg:default")) >>> 0;
-  const dynasties = houseSeeds(options.playerHouseName ?? "Velmar").map((s) => makeDynasty(s, secret));
+  const origin = options.playerOrigin ?? "yeomen";
+  const dynasties = houseSeeds(options.playerHouseName ?? "Velmar", origin).map((s) => makeDynasty(s, secret));
+  // Richer origins draw their extra coin from the treasury so world gold is identical for every origin.
+  const originGoldDelta = ORIGIN_DEFS[origin].startingGold - ORIGIN_DEFS.yeomen.startingGold;
 
-  const workshops: Workshop[] = WORKSHOP_SEEDS.map((ws) => {
+  const workshops: Workshop[] = seedsForOrigin(origin).map((ws) => {
     const owner = dynasties.find((d) => d.id === ws.owner)!;
     const draft: Workshop = {
-      id: `wk_${ws.plotId.slice(3)}`,
+      id: workshopIdForPlot(ws.plotId),
       plotId: ws.plotId,
       kind: ws.kind,
       ownerDynastyId: ws.owner,
@@ -219,10 +267,10 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
       id: "pact_cloth_caravan",
       title: m("Суконна Караванна Грамота", "Cloth Caravan Compact"),
       partyADynastyId: "dyn_goldscale",
-      partyBDynastyId: "dyn_raven",
+      partyBDynastyId: "dyn_bruno",
       terms: m(
-        "Каравани Голдскейлів везуть сукно Рейвен до Імперської брами.",
-        "Goldscale caravans carry Raven cloth to the Imperial Gate."
+        "Каравани Голдскейлів везуть сукно Бруно до Імперської брами.",
+        "Goldscale caravans carry Bruno cloth to the Imperial Gate."
       ),
       status: "sealed",
       sealedAtMinute: 0,
@@ -235,7 +283,7 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     minute: DAY_START_MINUTE,
     pace: 1,
     secret,
-    townTreasuryGold: Math.max(0, Math.floor(options.townTreasuryGold ?? INITIAL_TREASURY_GOLD)),
+    townTreasuryGold: Math.max(0, Math.floor(options.townTreasuryGold ?? INITIAL_TREASURY_GOLD) - originGoldDelta),
     dynasties,
     workshops,
     customers: makeCustomers(secret),

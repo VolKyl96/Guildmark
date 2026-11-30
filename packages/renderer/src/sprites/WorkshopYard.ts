@@ -105,7 +105,8 @@ export class WorkshopYard {
       this.slots.clear();
       this.wares.clear();
       if (workshop) {
-        this.plot.yardSlots.forEach((at, i) => drawYardSlot(this.slots, at, workshop.kind, workshop.slots[i]));
+        // Workshops still have 3 slots; the 4th anchor is reserved for the master module.
+        for (let i = 0; i < 3; i++) drawYardSlot(this.slots, this.plot.yardSlots[i], workshop.kind, workshop.slots[i]);
         drawCounterWares(this.wares, this.counterAt(), workshop.kind, workshop.finishedStock, workshop.maxFinishedStock);
       }
       drawStatusEmblem(this.emblem, workshop?.visualState ?? "working");

@@ -20,7 +20,7 @@
 - `src/dynasty/traits.ts`, `src/world/create.ts`
 - `test/guilds-kronburg.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Створити `src/economy/guilds.ts`:
+- [x] **Крок 1:** Створити `src/economy/guilds.ts`:
   - Визначити `GuildId = "yeomen" | "craftsmen" | "merchants"` та цехові чини персонажа `GuildRank = 0 | 1 | 2 | 3` (*Учень, Підмайстер, Майстер, Старшина* з вимогами `tradeXp`, вартості іспиту та лімітом доступного рівня розбудови майстерні `maxSlotCount: 1..4`).
   - Закріпити всі **10 комерційних типів `WorkshopKind`** за конкретною Гільдією (`guildOfWorkshop(kind)`):
     - `yeomen`: `"farmstead"` (Фільварок), `"pasture"` (Вівчарня і Борті), `"mine"` (Рудна Штольня і Ліс), `"bakery"` (Млинова Пекарня).
@@ -28,14 +28,14 @@
     - `merchants`: `"trading_house"` (Торговий Дім), `"tavern"` (Корчма і Заїзд), `"apothecary"` (Аптека і Лікарня).
   - Визначити 5 рівноцінних стартових походжень `OriginId = "yeomen" | "craftsmen" | "merchants" | "noble" | "freeman"` із функцією перевірки еквівалентної вартості стартового пакета `originWorth(origin)`.
   - Функція `canDynastyOperateKind(dynasty, kind)` — повертає `true`, лише якщо в родині є живий дорослий із `guild === guildOfWorkshop(kind)`! (Одночасно члени *однієї* гільдії можуть без націнки постачати сировину між своїми цехами в межах дозволеної гільдії, але не можуть будувати чужі гільдії без навчання родича!).
-- [ ] **Крок 2:** Створити `src/economy/goods.ts`:
+- [x] **Крок 2:** Створити `src/economy/goods.ts`:
   - Описати 10 базових товарів `GoodId`: `"grain" | "wool" | "ore" | "herbs" | "timber" | "bread" | "ale" | "tools" | "cloth" | "remedies"` із двомовними назвами `Msg`, базовою ціною та сезонною кривою цін (`spring | summer | autumn | winter`).
   - Зв'язати рецепти 10 підприємств так, щоб Гільдії були **взаємозалежні**: `craftsmen` потребують `ore`/`wool`/`grain` від `yeomen`; `apothecary` варить `remedies` із `herbs`; `tavern` подає гостину з `bread` + `ale`; `trading_house` експортує `tools`/`cloth`/`grain`/`ale`.
-- [ ] **Крок 3:** Оновити `kronburg.ts` та стартовий `world/create.ts`:
+- [x] **Крок 3:** Оновити `kronburg.ts` та стартовий `world/create.ts`:
   - Розширити `PlotSpot.yardSlots` до 4 якорів, додати ділянку Аптеки та 3 вільні ремісничі ділянки по районах міста (`validateTown` зелений).
   - Виправити стартовий розподіл `create.ts`: **прибрати порушення гільдій** (жоден Дім на старті не володіє одночасно полем іншої гільдії та несумісним цехом; кожен стартовий Дім починає суворо у своїй Гільдії або як `freeman` за вибором гравця!).
-- [ ] **Крок 4:** Покрити тестами `test/guilds-kronburg.test.ts` (перевірка цехової заборони на чужі будівлі, рівноцінність `originWorth`, валідність мапи Кронбурга).
-- [ ] **Крок 5:** Коміт `feat(core): introduce 3 exclusive Guild Charters, Freeman origin, 10 interdependent enterprises, and goods catalog`.
+- [x] **Крок 4:** Покрити тестами `test/guilds-kronburg.test.ts` (перевірка цехової заборони на чужі будівлі, рівноцінність `originWorth`, валідність мапи Кронбурга).
+- [x] **Крок 5:** Коміт `feat(core): introduce 3 exclusive Guild Charters, Freeman origin, 10 interdependent enterprises, and goods catalog`.
 
 ---
 

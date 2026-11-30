@@ -16,6 +16,10 @@ export const WORKSHOP_KINDS: readonly WorkshopKind[] = [
   "weavery",
   "trading_house",
   "farmstead",
+  "pasture",
+  "mine",
+  "tavern",
+  "apothecary",
 ];
 export const WORKSHOP_POLICIES: readonly WorkshopPolicy[] = ["volume", "standard", "guildmark"];
 
@@ -56,6 +60,10 @@ export const WORKSHOP_KIND_PROFILES: Readonly<Record<WorkshopKind, WorkshopKindP
   weavery: { batchMinutes: 80, outputUnits: 1, basePriceGold: 12, rawUnitCostGold: 3 },
   trading_house: { batchMinutes: 60, outputUnits: 2, basePriceGold: 16, rawUnitCostGold: 6 },
   farmstead: { batchMinutes: 100, outputUnits: 4, basePriceGold: 5, rawUnitCostGold: 1 },
+  pasture: { batchMinutes: 110, outputUnits: 3, basePriceGold: 5, rawUnitCostGold: 1 },
+  mine: { batchMinutes: 120, outputUnits: 2, basePriceGold: 7, rawUnitCostGold: 2 },
+  tavern: { batchMinutes: 50, outputUnits: 3, basePriceGold: 7, rawUnitCostGold: 3 },
+  apothecary: { batchMinutes: 90, outputUnits: 1, basePriceGold: 13, rawUnitCostGold: 3 },
 };
 
 const POLICY_BATCH_FACTOR: Readonly<Record<WorkshopPolicy, number>> = {

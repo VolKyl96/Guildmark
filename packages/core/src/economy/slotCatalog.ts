@@ -81,6 +81,38 @@ const ROWS: Readonly<Record<WorkshopKind, readonly Row[]>> = {
     ["hay_barn", 2, "Сінник", "Hay Barn", "Худоба сита — робота спора.", "Fed beasts make swift work.", 0.2, 0, 0, 22],
     ["dairy_shed", 2, "Молочарня", "Dairy Shed", "Сир і масло з клеймом.", "Cheese and butter under stamp.", 0.05, 1, 0, 30],
   ],
+  pasture: [
+    ["shearing_pen", 0, "Стригальня", "Shearing Pen", "Отару стрижуть за один ранок.", "The flock is shorn in a single morning.", 0.25, 0, 0, 28],
+    ["merino_ram", 0, "Мериносовий Баран", "Merino Ram", "Тонке руно для знатного сукна.", "Fine fleece for noble cloth.", 0, 1.5, 0, 34],
+    ["bee_skeps", 1, "Борті", "Bee Skeps", "Мед і віск з лісових бортей.", "Honey and wax from forest hives.", 0.05, 1, 0, 26],
+    ["herb_garden", 1, "Трав'яний Город", "Herb Garden", "Цілющі трави не пропадають.", "Healing herbs go to no waste.", 0, 0, 0.15, 24],
+    ["sheepfold", 2, "Кошара", "Sheepfold", "Отара зимує в теплі.", "The flock winters in warmth.", 0.2, 0, 0, 22],
+    ["shepherd_hut", 2, "Пастуша Хижа", "Shepherd's Hut", "Пильне око над отарою.", "A watchful eye over the flock.", 0.1, 0.5, 0.05, 24],
+  ],
+  mine: [
+    ["pit_props", 0, "Кріплення Штольні", "Pit Props", "Глибші забої без обвалів.", "Deeper faces without cave-ins.", 0.25, 0, 0, 36],
+    ["ore_sorting", 0, "Рудосортувальня", "Ore Sorting Floor", "Добірна руда для майстрів.", "Choice ore for masters.", 0, 1.5, 0, 34],
+    ["windlass", 1, "Ворот", "Windlass", "Кошики з рудою йдуть угору швидше.", "Ore baskets rise faster.", 0.2, 0, 0, 30],
+    ["slag_heap", 1, "Відвал", "Slag Heap", "Залишки перебирають удруге.", "Tailings are picked over twice.", 0, 0, 0.2, 24],
+    ["sawpit", 2, "Пильна Яма", "Sawpit", "Ліс розпилюють на місці.", "Timber is sawn on site.", 0.2, 0, 0, 26],
+    ["charcoal_clamp", 2, "Вуглярня", "Charcoal Clamp", "Деревне вугілля для горен.", "Charcoal for the forges.", 0.05, 1, 0.05, 30],
+  ],
+  tavern: [
+    ["long_tables", 0, "Довгі Столи", "Long Tables", "Більше гостей за вечір.", "More guests each evening.", 0.25, 0, 0, 30],
+    ["hearth_spit", 0, "Рожен над Вогнищем", "Hearth Spit", "Печеня, про яку говорять.", "A roast the town talks about.", 0, 1.5, 0, 34],
+    ["cellar_casks", 1, "Льохові Бочки", "Cellar Casks", "Пиво не скисає.", "Ale does not sour.", 0, 0, 0.15, 26],
+    ["guest_rooms", 1, "Світлиці для Гостей", "Guest Rooms", "Купці ночують і лишаються.", "Merchants lodge and linger.", 0.05, 1, 0, 36],
+    ["stable_yard", 2, "Стайня", "Stable Yard", "Возам є де стати.", "Carts have room to stand.", 0.2, 0, 0, 28],
+    ["minstrel_corner", 2, "Куток Менестреля", "Minstrel's Corner", "Пісня тримає гостей довше.", "A song keeps guests longer.", 0.05, 1, 0, 24],
+  ],
+  apothecary: [
+    ["still_room", 0, "Перегінна Світлиця", "Still Room", "Настоянки готуються швидше.", "Tinctures are made faster.", 0.25, 0, 0, 34],
+    ["physic_garden", 0, "Лікарський Сад", "Physic Garden", "Рідкісні трави власного саду.", "Rare herbs from one's own garden.", 0, 1.5, 0, 36],
+    ["drying_loft", 1, "Сушильне Горище", "Drying Loft", "Трави сохнуть без гнилі.", "Herbs dry without rot.", 0, 0, 0.2, 24],
+    ["mortar_bench", 1, "Лава зі Ступами", "Mortar Bench", "Порошки товчуть у чотири руки.", "Powders are ground by four hands.", 0.2, 0, 0, 26],
+    ["sick_ward", 2, "Лікарняна Палата", "Sick Ward", "Хворі одужують під наглядом.", "The sick recover under watch.", 0.05, 1, 0, 40],
+    ["remedy_shelf", 2, "Полиця Ліків", "Remedy Shelf", "Готові ліки завжди під рукою.", "Ready remedies always at hand.", 0.2, 0, 0, 22],
+  ],
 };
 
 function buildCatalog(): readonly YardSlotOption[] {

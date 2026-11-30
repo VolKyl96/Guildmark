@@ -1,5 +1,6 @@
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { TownCustomer } from "../economy/customers";
+import type { OriginId } from "../economy/guilds";
 import type { Workshop } from "../economy/workshops";
 import type { TravelState, Vec2 } from "../nav/types";
 import type {
@@ -28,6 +29,7 @@ export interface DynastyView {
   readonly id: string;
   readonly houseName: string;
   readonly heraldry: DynastyHeraldry;
+  readonly origin: OriginId;
   readonly manorPlotId: string;
   readonly gold: number;
   readonly renown: number;
@@ -69,6 +71,9 @@ function viewMember(mem: DynastyMember): DynastyMember {
     role: mem.role,
     traits: [...mem.traits],
     isHead: mem.isHead,
+    guild: mem.guild,
+    guildRank: mem.guildRank,
+    tradeXp: mem.tradeXp,
     ...(mem.assignedWorkshopId !== undefined ? { assignedWorkshopId: mem.assignedWorkshopId } : {}),
   };
 }
@@ -93,6 +98,7 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
     id: d.id,
     houseName: d.houseName,
     heraldry: { primaryHex: d.heraldry.primaryHex, accentHex: d.heraldry.accentHex, sigil: d.heraldry.sigil },
+    origin: d.origin,
     manorPlotId: d.manorPlotId,
     gold: d.gold,
     renown: d.renown,

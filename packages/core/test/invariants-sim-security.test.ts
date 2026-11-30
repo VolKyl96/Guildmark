@@ -48,7 +48,7 @@ describe("Kronburg world simulation & strict gold conservation", () => {
     const w = world0();
     expect(w.minute).toBe(360);
     expect(w.dynasties).toHaveLength(4);
-    expect(w.workshops).toHaveLength(6);
+    expect(w.workshops).toHaveLength(8);
     expect(w.customers).toHaveLength(16);
     expect(new Set(w.customers.map((c) => c.stratum))).toEqual(new Set(CUSTOMER_STRATA));
     expect(w.pacts.filter((p) => p.status === "sealed")).toHaveLength(2);
