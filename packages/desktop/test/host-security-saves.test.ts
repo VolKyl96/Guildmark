@@ -5,7 +5,7 @@ import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, createInitialWorld, stepWorld } from "@guildmark/core";
+import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, stepWorld } from "@guildmark/core";
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
 import { SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
@@ -262,6 +262,26 @@ describe("Test 3: host privileges live only on the local MessagePort", () => {
 });
 
 describe("Test 4: atomic SaveStore with .prev recovery", () => {
+  it("loads pre-homestead saves and in-progress home deeds, rejecting a malformed homestead", async () => {
+    const store = new SaveStore(path.join(tmp, "homes"));
+    const w = createInitialWorld({ secret: 7 });
+    const busy = applyPlayerCommand(w, PLAYER_DYNASTY_ID, { type: "startHeroTask", kind: "family_supper" });
+    expect(busy).not.toBe(w);
+    await store.save("deed", busy);
+    expect((await store.loadSave("deed")).world).toEqual(busy);
+
+    const legacy = { ...w, dynasties: w.dynasties.map(({ homestead: _h, ...d }) => d) };
+    await store.save("legacy", legacy as unknown as typeof w);
+    expect((await store.loadSave("legacy")).world.dynasties[0].homestead).toBeUndefined();
+
+    const bad = [{ level: 7 }, { rooms: [{ id: "__proto__", tier: 1 }] }, { rooms: [{ id: "study", tier: 4 }] }, { homeCondition: 101 }];
+    for (const [i, patch] of bad.entries()) {
+      const dynasties = w.dynasties.map((d) => ({ ...d, homestead: { ...d.homestead, ...patch } }));
+      await store.save(`bad${i}`, { ...w, dynasties } as unknown as typeof w);
+      await expect(store.loadSave(`bad${i}`)).rejects.toThrow(/corrupt/);
+    }
+  });
+
   it("writes meta+world atomically, recovers from .prev, and lists only .meta.json", async () => {
     const dir = path.join(tmp, "store");
     const store = new SaveStore(dir);

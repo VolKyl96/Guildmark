@@ -147,7 +147,12 @@ describe("activity escrow and eligibility", () => {
   });
 
   it("requires the right place and target", () => {
-    const away = place(fresh(), "manor_mill_house");
+    // The map corner is far from every activity spot (the player manor is one now: home deeds).
+    const start0 = fresh();
+    const away: WorldState = {
+      ...start0,
+      dynasties: start0.dynasties.map((d) => ({ ...d, pawns: d.pawns.map((p) => ({ ...p, position: { x: 0, y: 0 } })) })),
+    };
     for (const kind of ACTIVITY_KINDS) expect(start(away, kind), kind).toBe(away);
     const there = place(fresh(), "plot_magistrat");
     expect(start(there, "town_errand", { targetGuild: "yeomen" })).toBe(there);

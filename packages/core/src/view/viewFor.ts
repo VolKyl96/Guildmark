@@ -1,3 +1,4 @@
+import type { HomesteadState } from "../dynasty/homestead";
 import { resolveActor, type HouseVoteAction, type HouseVoteProposal } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { TownCustomer } from "../economy/customers";
@@ -34,6 +35,7 @@ export interface DynastyView {
   readonly heraldry: DynastyHeraldry;
   readonly origin: OriginId;
   readonly manorPlotId: string;
+  readonly homestead: HomesteadState;
   readonly gold: number;
   readonly renown: number;
   readonly servicePoints: number;
@@ -136,6 +138,10 @@ function viewAction(a: HouseVoteAction): HouseVoteAction {
       return { kind: a.kind, workshopId: a.workshopId, slotIndex: a.slotIndex, optionId: a.optionId };
     case "breakPact":
       return { kind: a.kind, pactId: a.pactId };
+    case "upgradeHome":
+      return { kind: a.kind, targetLevel: a.targetLevel };
+    case "buildHomeRoom":
+      return { kind: a.kind, roomId: a.roomId };
     case "treasurySpend":
       return { kind: a.kind, amountGold: a.amountGold, reason: a.reason };
   }
@@ -162,6 +168,12 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
     heraldry: { primaryHex: d.heraldry.primaryHex, accentHex: d.heraldry.accentHex, sigil: d.heraldry.sigil },
     origin: d.origin,
     manorPlotId: d.manorPlotId,
+    homestead: {
+      level: d.homestead.level,
+      rooms: d.homestead.rooms.map((r) => ({ id: r.id, tier: r.tier })),
+      homeCondition: d.homestead.homeCondition,
+      winterCellarStocked: d.homestead.winterCellarStocked,
+    },
     gold: d.gold,
     renown: d.renown,
     servicePoints: d.servicePoints,

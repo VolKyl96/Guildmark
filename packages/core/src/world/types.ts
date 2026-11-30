@@ -1,3 +1,4 @@
+import type { HomesteadState } from "../dynasty/homestead";
 import type { HouseVoteProposal, TableSeat } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
@@ -13,7 +14,7 @@ export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth
 /** Place-bound world activities (`world/activities.ts`). */
 export const ACTIVITY_KINDS = [
   "hired_shift", "town_errand", "watch_patrol", "forage_herbs", "woodcut_fuel", "river_fish",
-  "guild_schooling", "guild_exam", "visit_physician", "cathedral_prayer", "tavern_toast", "square_speech",
+  "guild_schooling", "guild_exam", "visit_physician", "cathedral_prayer", "tavern_toast", "square_speech", "home_rest", "family_supper",
 ] as const;
 export type YardDeedKind = (typeof YARD_DEED_KINDS)[number];
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
@@ -59,6 +60,7 @@ export interface Dynasty {
   readonly heraldry: DynastyHeraldry;
   readonly origin: OriginId;
   readonly manorPlotId: string;
+  readonly homestead: HomesteadState;
   /** Non-negative integer. */
   readonly gold: number;
   readonly renown: number;

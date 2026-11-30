@@ -1,3 +1,4 @@
+import { HOME_LEVEL_DEFS, nextRoomBuild, withRoom, type HomeLevel } from "../dynasty/homestead";
 import {
   HOUSE_VOTE_TTL_MINUTES,
   MAX_OPEN_HOUSE_VOTES,
@@ -40,6 +41,12 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       const party = pact && (pact.partyADynastyId === dyn.id || pact.partyBDynastyId === dyn.id);
       return party && pact.status === "sealed" ? 0 : null;
     }
+    case "upgradeHome": {
+      const next = dyn.homestead.level + 1;
+      return next <= 4 && action.targetLevel === next ? HOME_LEVEL_DEFS[action.targetLevel].upgradeCostGold : null;
+    }
+    case "buildHomeRoom":
+      return nextRoomBuild(dyn.homestead, action.roomId)?.costGold ?? null;
     case "treasurySpend":
       return action.amountGold;
   }
@@ -70,6 +77,15 @@ function applyEffects(world: WorldState, dyn: Dynasty, action: HouseVoteAction):
           : p
       );
       return replaceDynasty({ ...world, pacts }, { ...dyn, renown: Math.max(0, dyn.renown - 5) });
+    }
+    case "upgradeHome": {
+      const homestead = { ...dyn.homestead, level: action.targetLevel as HomeLevel };
+      const renown = dyn.renown + HOME_LEVEL_DEFS[action.targetLevel].upgradeRenown;
+      return replaceDynasty(world, { ...dyn, homestead, renown });
+    }
+    case "buildHomeRoom": {
+      const { tier } = nextRoomBuild(dyn.homestead, action.roomId)!;
+      return replaceDynasty(world, { ...dyn, homestead: withRoom(dyn.homestead, action.roomId, tier) });
     }
     case "treasurySpend":
       return world;
@@ -129,7 +145,11 @@ function settleVote(world: WorldState, dynastyId: string, voteId: string, passed
     gold: dyn.gold + vote.escrowGold,
     houseVotes: dyn.houseVotes.filter((v) => v.id !== voteId),
   });
-  return passed ? performHouseAction(refunded, dynastyId, vote.action) : refunded;
+  // The family approved one price: if the action now costs something else, only refund.
+  const house = refunded.dynasties.find((d) => d.id === dynastyId)!;
+  return passed && actionCost(refunded, house, vote.action) === vote.escrowGold
+    ? performHouseAction(refunded, dynastyId, vote.action)
+    : refunded;
 }
 
 /** Records one member's vote (no double votes) and settles the proposal once the outcome is certain. */

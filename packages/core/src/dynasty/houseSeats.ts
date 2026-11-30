@@ -3,6 +3,7 @@ import { GUILD_ADULT_AGE, ORIGIN_DEFS } from "../economy/guilds";
 import type { Vec2, WorkshopKind } from "../nav/types";
 import type { Dynasty, MemberPawn, WorldState } from "../world/types";
 import { ensureWorldHealth } from "./health";
+import { DEFAULT_HOMESTEAD, type HomeLevel, type HomesteadState, type RoomId } from "./homestead";
 import type { DynastyMember } from "./traits";
 
 export const MAX_HOUSE_SEATS = 4;
@@ -31,6 +32,8 @@ export type HouseVoteAction =
   | { readonly kind: "foundWorkshop"; readonly plotId: string; readonly workshopKind: WorkshopKind }
   | { readonly kind: "equipSlot"; readonly workshopId: string; readonly slotIndex: 0 | 1 | 2; readonly optionId: string }
   | { readonly kind: "breakPact"; readonly pactId: string }
+  | { readonly kind: "upgradeHome"; readonly targetLevel: HomeLevel }
+  | { readonly kind: "buildHomeRoom"; readonly roomId: RoomId }
   | { readonly kind: "treasurySpend"; readonly amountGold: number; readonly reason: string };
 
 export interface HouseVoteProposal {
@@ -139,10 +142,14 @@ function withCivicStanding(d: Dynasty): Dynasty {
   return { ...d, servicePoints, civicRank: deriveCivicRank(servicePoints) };
 }
 
-/** Fills older saves with pawns, empty votes, primary seats, civic standing, and member health fields. */
+function withHomestead(d: Dynasty): Dynasty {
+  return (d as { homestead?: HomesteadState }).homestead ? d : { ...d, homestead: DEFAULT_HOMESTEAD };
+}
+
+/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, and member health fields. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
-  const dynasties = world.dynasties.map(withCivicStanding).map((d0) => {
+  const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map((d0) => {
     const d = d0 as Dynasty & { pawns?: readonly MemberPawn[]; houseVotes?: readonly HouseVoteProposal[] };
     if (d.pawns && d.houseVotes) return d0;
     const rest = makePawns(d.members, d.hero.position).filter((p) => p.memberId !== d.hero.memberId);

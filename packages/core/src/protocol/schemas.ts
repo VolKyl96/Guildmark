@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROOM_IDS } from "../dynasty/homestead";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { HERO_TASK_KINDS } from "../world/types";
 
@@ -44,6 +45,7 @@ export const WorkshopKindSchema = z.enum([
   "bakery", "smithy", "brewery", "weavery", "trading_house", "farmstead", "pasture", "mine", "tavern", "apothecary",
 ]);
 export const OriginIdSchema = z.enum(["yeomen", "craftsmen", "merchants", "noble", "freeman"]);
+export const RoomIdSchema = z.enum(ROOM_IDS);
 export const FamilyRoleSchema = z.enum(["master", "factor", "envoy", "warden", "heir"]);
 
 /** `memberId` picks one of the actor's own adult pawns (default: the seat's bound member). */
@@ -114,6 +116,13 @@ export const HomeRestCommandSchema = z
   .object({ type: z.literal("homeRest"), memberId: SafeIdSchema.optional() })
   .strict();
 
+export const UpgradeHomeCommandSchema = z.object({ type: z.literal("upgradeHome") }).strict();
+export const BuildHomeRoomCommandSchema = z
+  .object({ type: z.literal("buildHomeRoom"), roomId: RoomIdSchema })
+  .strict();
+export const RepairHomeCommandSchema = z.object({ type: z.literal("repairHome") }).strict();
+export const StockWinterCellarCommandSchema = z.object({ type: z.literal("stockWinterCellar") }).strict();
+
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
   SetPriceCommandSchema,
@@ -128,6 +137,10 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   CastHouseVoteCommandSchema,
   HealMemberCommandSchema,
   HomeRestCommandSchema,
+  UpgradeHomeCommandSchema,
+  BuildHomeRoomCommandSchema,
+  RepairHomeCommandSchema,
+  StockWinterCellarCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

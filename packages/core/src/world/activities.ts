@@ -1,4 +1,5 @@
 import { addCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
+import { restAtHome, roomTier, studyTradeXp, supAtHome } from "../dynasty/homestead";
 import type { DynastyMember } from "../dynasty/traits";
 import { grantServicePoints, isFreeHouse } from "../economy/freeman";
 import { GUILD_ADULT_AGE, GUILD_RANK_DEFS, type GuildId, type GuildRank } from "../economy/guilds";
@@ -15,6 +16,7 @@ import { RECENT_SALES_CAP, type ActiveTask, type ActivityKind, type Dynasty, typ
 export const ACTIVITY_REACH_PX = 160;
 /** Wider reach for the open-air trades on the outskirts. */
 export const OUTSKIRTS_REACH_PX = 180;
+export const PARLOUR_SUPPER_GOLD = 6;
 
 export interface ActivityDefinition {
   readonly kind: ActivityKind;
@@ -41,6 +43,9 @@ export const ACTIVITY_DEFS: Readonly<Record<ActivityKind, ActivityDefinition>> =
   cathedral_prayer: activity("cathedral_prayer", 60, 1, 4),
   tavern_toast: activity("tavern_toast", 75, 1, 10),
   square_speech: activity("square_speech", 75, 1, 5),
+  home_rest: activity("home_rest", 90, 0, 0),
+  /** A parlour lowers the real price to `PARLOUR_SUPPER_GOLD`. */
+  family_supper: activity("family_supper", 75, 0, 10),
 };
 
 export function isActivityKind(kind: string): kind is ActivityKind {
@@ -101,6 +106,12 @@ export function planActivity(
     if (!near(position, clinic?.plotId ?? "ws_upper_apothecary")) return null;
     return { escrowGold, ...(clinic ? { targetWorkshopId: clinic.id } : {}) };
   }
+  if (kind === "home_rest" || kind === "family_supper") {
+    const dyn = world.dynasties.find((d) => d.id === dynastyId);
+    if (!dyn || !near(position, dyn.manorPlotId)) return null;
+    const hosted = kind === "family_supper" && roomTier(dyn.homestead, "parlour") > 0;
+    return { escrowGold: hosted ? PARLOUR_SUPPER_GOLD : escrowGold };
+  }
   if (!PLACES[kind]?.(position)) return null;
 
   if (kind === "guild_schooling") {
@@ -157,7 +168,8 @@ function completeShift(world: WorldState, dynastyId: string, memberId: string, t
       : payFromTreasury(world, dynastyId, wage);
   const batch = computeWorkshopMetrics(yard, owner).batchMinutes;
   out = patchWorkshop(out, yard.id, (w) => ({ ...w, progressMinutes: w.progressMinutes + batch * 0.5 }));
-  return patchMember(out, dynastyId, memberId, (x) => ({ ...x, tradeXp: x.tradeXp + 35 }));
+  const xp = studyTradeXp(worker.homestead, 35);
+  return patchMember(out, dynastyId, memberId, (x) => ({ ...x, tradeXp: x.tradeXp + xp }));
 }
 
 /** The apothecary owner takes the fee (spending a remedy when stocked); with no clinic it goes to the town. */
@@ -224,7 +236,7 @@ export function completeActivity(
         ...x,
         guild: task.targetGuild ?? x.guild,
         guildRank: 1,
-        tradeXp: Math.max(x.tradeXp, GUILD_RANK_DEFS[1].requiredTradeXp),
+        tradeXp: x.tradeXp + studyTradeXp(dyn.homestead, Math.max(0, GUILD_RANK_DEFS[1].requiredTradeXp - x.tradeXp)),
       }));
     case "guild_exam": {
       const guildRank = Math.min(3, member.guildRank + 1) as GuildRank;
@@ -243,6 +255,13 @@ export function completeActivity(
           : toTreasury(world, fee);
       return serve(addRenown(boon(paid, "cherished"), dynastyId, 3), 8);
     }
+    case "home_rest":
+      return patchMember(world, dynastyId, memberId, (x) => restAtHome(x, dyn.homestead, world.minute));
+    case "family_supper":
+      return patchDynasty(toTreasury(world, fee), dynastyId, (d) => ({
+        ...d,
+        members: d.members.map((x) => supAtHome(x, d.homestead, world.minute)),
+      }));
     case "square_speech": {
       const renown = member.traits.includes("sharp_tongue") ? 6 : 4;
       return serve(addRenown(toTreasury(world, fee), dynastyId, renown), 12);

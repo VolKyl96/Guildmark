@@ -1,3 +1,4 @@
+import { DEFAULT_HOMESTEAD } from "../dynasty/homestead";
 import {
   makePawns,
   makeTableSeats,
@@ -265,6 +266,7 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
     hero: pawns[0],
     pawns,
     houseVotes: [],
+    homestead: DEFAULT_HOMESTEAD,
     secretBag: {
       smuggledGoods: 0,
       secretPlotTargetId: null,

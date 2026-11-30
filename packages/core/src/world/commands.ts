@@ -1,9 +1,11 @@
+import type { HomeLevel } from "../dynasty/homestead";
 import { resolveActor, withPawn, type HouseVoteAction } from "../dynasty/houseSeats";
 import type { Workshop } from "../economy/workshops";
 import { findWalkRoute, startTravel } from "../nav/pathfinder";
 import { AnyCommandSchema, HOST_COMMAND_TYPES, type AnyCommand } from "../protocol/schemas";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { healMember, homeRest } from "./healing";
+import { repairHome, stockWinterCellar } from "./homeCommands";
 import { castHouseVote, runHouseAction } from "./houseVotes";
 import { stepWorld } from "./step";
 import { cancelHeroTask, startHeroTask } from "./tasks";
@@ -77,6 +79,16 @@ export function applyPlayerCommand(
       return house({ kind: "foundWorkshop", plotId: cmd.plotId, workshopKind: cmd.kind });
     case "breakPact":
       return house({ kind: "breakPact", pactId: cmd.pactId });
+    case "upgradeHome":
+      return actor.homestead.level < 4
+        ? house({ kind: "upgradeHome", targetLevel: (actor.homestead.level + 1) as HomeLevel })
+        : world;
+    case "buildHomeRoom":
+      return house({ kind: "buildHomeRoom", roomId: cmd.roomId });
+    case "repairHome":
+      return repairHome(world, actor, seatMemberId);
+    case "stockWinterCellar":
+      return stockWinterCellar(world, actor, seatMemberId);
     case "castHouseVote":
       return seat?.isHuman ? castHouseVote(world, actor.id, seatMemberId, cmd.voteId, cmd.vote) : world;
     case "startHeroTask": {

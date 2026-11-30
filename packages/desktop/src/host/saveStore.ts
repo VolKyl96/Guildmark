@@ -8,6 +8,7 @@ import {
   HeroTaskKindSchema,
   MAX_HEALTH,
   MIN_HEALTH,
+  RoomIdSchema,
   SafeIdSchema,
   SEASONS,
   chronicleYearOf,
@@ -77,6 +78,16 @@ const SavedPawn = z
   })
   .passthrough();
 
+/** The tick loop indexes room and level tables, so a malformed homestead must not load. */
+const SavedHomestead = z.object({
+  level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  rooms: z
+    .array(z.object({ id: RoomIdSchema, tier: z.union([z.literal(1), z.literal(2), z.literal(3)]) }))
+    .max(4),
+  homeCondition: z.number().finite().int().min(0).max(100),
+  winterCellarStocked: z.boolean(),
+});
+
 /** Bounded structural validation of a persisted `WorldState`. */
 export const SavedWorldSchema = z
   .object({
@@ -99,6 +110,8 @@ export const SavedWorldSchema = z
           // Optional so older saves still load (`ensureHouseSeats` backfills them).
           servicePoints: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
           civicRank: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
+          // Optional so older saves still load (`ensureHouseSeats` backfills it).
+          homestead: SavedHomestead.optional(),
           pawns: z.array(SavedPawn).max(MAX_ENTITIES).optional(),
           members: z.array(SavedMember).max(MAX_ENTITIES),
           hero: z.object({ memberId: SafeIdSchema }).passthrough(),
