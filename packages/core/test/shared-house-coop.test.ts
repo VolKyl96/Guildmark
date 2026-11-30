@@ -106,8 +106,15 @@ describe("Shared House seats", () => {
     expect(rejected.workshops).toEqual(w0.workshops);
     expect(totalWorldGold(rejected)).toBe(total0);
 
-    const expired = stepWorld(proposed, HOUSE_VOTE_TTL_MINUTES);
+    let expired = proposed;
+    for (let i = 0; i < HOUSE_VOTE_TTL_MINUTES; i++) {
+      expect(house(expired).houseVotes).toHaveLength(1);
+      expired = stepWorld(expired, 1);
+      expect(totalWorldGold(expired)).toBe(total0);
+    }
     expect(house(expired).houseVotes).toHaveLength(0);
+    // Refund proof: the house ends exactly where a no-proposal control run ends.
+    expect(house(expired).gold).toBe(house(stepWorld(w0, HOUSE_VOTE_TTL_MINUTES)).gold);
     expect(expired.workshops.some((ws) => ws.plotId === "ws_vacant_upper")).toBe(false);
     expect(totalWorldGold(expired)).toBe(total0);
   });
