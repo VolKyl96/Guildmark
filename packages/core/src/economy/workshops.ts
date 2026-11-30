@@ -111,7 +111,10 @@ function clamp(x: number, lo: number, hi: number): number {
   return x < lo ? lo : x > hi ? hi : x;
 }
 
-export function computeWorkshopMetrics(workshop: Workshop, ownerDynasty: Dynasty): WorkshopMetrics {
+export function computeWorkshopMetrics(
+  workshop: Workshop,
+  ownerDynasty: Pick<Dynasty, "members" | "traditions" | "guildmarkRank">
+): WorkshopMetrics {
   const profile = WORKSHOP_KIND_PROFILES[workshop.kind];
   const opts = installedSlotOptions(workshop);
   let throughput = 0;

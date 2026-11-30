@@ -1,0 +1,321 @@
+/* Windows, manuscript surfaces, lobby and gallery. */
+.gm-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-y: auto;
+}
+
+.gm-window > * {
+  flex-shrink: 0;
+}
+
+.gm-game .gm-window {
+  position: absolute;
+  z-index: 2;
+}
+
+.gm-window-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.gm-inspector {
+  width: 400px;
+}
+
+.gm-game .gm-inspector {
+  top: 90px;
+  right: var(--space-3);
+  max-height: calc(100% - 110px);
+}
+
+.gm-book {
+  width: min(900px, 100%);
+}
+
+.gm-game .gm-book,
+.gm-game .gm-panel-error {
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-height: calc(100% - 110px);
+}
+
+.gm-game .gm-book {
+  width: min(900px, calc(100% - 24px));
+}
+
+.gm-status-working {
+  color: var(--verdigris);
+}
+
+.gm-status-starved_input,
+.gm-status-worn {
+  color: var(--vermilion-bright);
+}
+
+.gm-status-full_output {
+  color: var(--gold-bright);
+}
+
+/* Courtyard: three fitting plots around the yard */
+.gm-courtyard,
+.gm-slot-options,
+.gm-strata,
+.gm-masters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gm-slot-diagram {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: radial-gradient(ellipse at 50% 60%, #3a2f22, var(--smoke-sunk));
+  border: 1px solid var(--hairline-faint);
+}
+
+.gm-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 76px;
+  padding: var(--space-1);
+  cursor: pointer;
+  background: rgba(16, 13, 11, 0.7);
+  border: 1px dashed var(--hairline);
+  border-radius: 38px 38px var(--radius) var(--radius);
+}
+
+.gm-slot-filled {
+  border-style: solid;
+  background: rgba(201, 162, 74, 0.14);
+}
+
+.gm-slot[aria-pressed="true"] {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(240, 213, 138, 0.35);
+}
+
+.gm-slot-options li,
+.gm-masters li,
+.gm-saves li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.gm-policy > * {
+  flex: 1;
+}
+
+.gm-price {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gm-price-value {
+  min-width: 4ch;
+  text-align: center;
+  font-size: var(--fs-title);
+}
+
+.gm-strata li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--space-2);
+}
+
+.gm-stratum-absent {
+  color: var(--parchment-dim);
+}
+
+/* Book of the House */
+.gm-tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.gm-lineage {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.gm-member {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline-faint);
+}
+
+.gm-member label,
+.gm-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+input,
+select {
+  background: var(--smoke-sunk);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+}
+
+.gm-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.gm-traits li {
+  border: 1px solid var(--hairline);
+  padding: 0 6px;
+  color: var(--gold-bright);
+}
+
+.gm-traditions li {
+  margin-top: var(--space-2);
+}
+
+.gm-seasons {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: var(--space-4);
+}
+
+.gm-pacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Aged Vellum: reserved for true documents */
+.vellum-doc {
+  background-color: #efe4cc;
+  background-image:
+    radial-gradient(ellipse at 20% 10%, rgba(255, 250, 232, 0.7), transparent 60%),
+    radial-gradient(ellipse at 90% 100%, rgba(140, 106, 58, 0.3), transparent 55%);
+  color: #261d15;
+  border: 1px solid var(--vellum-shade);
+  box-shadow: inset 0 0 28px rgba(110, 80, 40, 0.28);
+  padding: var(--space-4);
+  font-family: var(--font-text);
+  font-size: var(--fs-lead);
+}
+
+.vellum-doc .gm-aux {
+  color: var(--ink-soft);
+}
+
+.vellum-doc .gm-btn-secondary {
+  background: transparent;
+  border-color: var(--ink-soft);
+}
+
+.gm-pact {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.gm-pact-parties {
+  font-style: italic;
+}
+
+.gm-pact-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Title page */
+.gm-lobby {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: radial-gradient(ellipse at 50% 20%, #33271b, var(--smoke) 70%);
+}
+
+.gm-lobby-card,
+.gm-lobby-head,
+.gm-form,
+.gm-saves {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gm-lobby-card {
+  width: min(460px, 100%);
+}
+
+.gm-lobby-head {
+  align-items: center;
+  text-align: center;
+}
+
+.gm-subtitle {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  font-size: var(--fs-title);
+}
+
+/* #gallery */
+.gm-gallery {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.gm-gallery > *,
+.gm-stand > * {
+  flex-shrink: 0;
+}
+
+.gm-stand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gm-gallery-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.gm-gallery-hud .gm-topbar {
+  flex-basis: 100%;
+}
+
+.gm-gallery-hud .gm-dock {
+  width: min(640px, 100%);
+}
+
+.gm-gallery-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+}

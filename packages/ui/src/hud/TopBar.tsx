@@ -1,0 +1,79 @@
+import { chronicleYearOf, dayOf, houseTitle, t, timeOfDayLabel, type WorldPace } from "@guildmark/core";
+import { playFoley } from "../audio/foley";
+import { CodexButton, LocaleToggle } from "../kit/Buttons";
+import { SeasonWheel } from "../kit/SeasonWheel";
+import { useSelector, useStore } from "../store/store";
+import { viewerOf } from "../selectors";
+import { HouseShield } from "../kit/HouseShield";
+
+const PACES: readonly { pace: WorldPace; key: "hud.pace.pause" | "hud.pace.1x" | "hud.pace.2x" | "hud.pace.4x" }[] = [
+  { pace: 0, key: "hud.pace.pause" },
+  { pace: 1, key: "hud.pace.1x" },
+  { pace: 2, key: "hud.pace.2x" },
+  { pace: 4, key: "hud.pace.4x" },
+];
+
+export function TopBar() {
+  const store = useStore();
+  const locale = useSelector((s) => s.locale);
+  const minute = useSelector((s) => s.worldView.minute);
+  const pace = useSelector((s) => s.worldView.pace);
+  const gold = useSelector((s) => viewerOf(s.worldView)?.gold ?? 0);
+  const renown = useSelector((s) => viewerOf(s.worldView)?.renown ?? 0);
+  const rank = useSelector((s) => viewerOf(s.worldView)?.guildmarkRank ?? 0);
+  const houseName = useSelector((s) => viewerOf(s.worldView)?.houseName ?? "");
+  const primary = useSelector((s) => viewerOf(s.worldView)?.heraldry.primaryHex ?? "#7a1f1a");
+  const accent = useSelector((s) => viewerOf(s.worldView)?.heraldry.accentHex ?? "#c9a24a");
+
+  return (
+    <header class="gm-card gm-topbar">
+      <div class="gm-house">
+        <HouseShield primary={primary} accent={accent} />
+        <strong class="gm-title">{houseTitle(houseName, locale)}</strong>
+      </div>
+      <dl class="gm-stats">
+        <div>
+          <dt>{t("hud.gold", locale)}</dt>
+          <dd class="gm-num">{gold}</dd>
+        </div>
+        <div>
+          <dt>{t("hud.renown", locale)}</dt>
+          <dd class="gm-num">{renown}</dd>
+        </div>
+        <div>
+          <dt>{t("hud.guildmark", locale)}</dt>
+          <dd class="gm-rank" aria-label={`${rank} / 5`}>
+            {"★".repeat(rank)}
+            <span class="gm-rank-empty">{"★".repeat(Math.max(0, 5 - rank))}</span>
+          </dd>
+        </div>
+      </dl>
+      <div class="gm-calendar">
+        <SeasonWheel minute={minute} locale={locale} />
+        <div>
+          <div class="gm-num">
+            {t("hud.year", locale, { year: chronicleYearOf(minute) })} · {t("hud.day", locale, { day: dayOf(minute) })}
+          </div>
+          <div class="gm-aux gm-num">{timeOfDayLabel(minute, locale)}</div>
+        </div>
+      </div>
+      <div class="gm-segment" role="group" aria-label={t("hud.speed", locale)}>
+        {PACES.map((option) => (
+          <CodexButton
+            key={option.pace}
+            variant="ghost"
+            aria-pressed={pace === option.pace}
+            aria-label={t(option.key, locale)}
+            onClick={() => {
+              playFoley("parchment");
+              store.dispatchCommand({ type: "setPace", pace: option.pace });
+            }}
+          >
+            {option.pace === 0 ? "❚❚" : t(option.key, locale)}
+          </CodexButton>
+        ))}
+      </div>
+      <LocaleToggle locale={locale} onChange={store.setLocale} />
+    </header>
+  );
+}

@@ -95,7 +95,7 @@ export const STRATUM_PROFILES: Readonly<Record<CustomerStratum, StratumProfile>>
  */
 export function scoreShop(
   shop: Workshop,
-  owner: Dynasty,
+  owner: Pick<Dynasty, "guildmarkRank" | "renown">,
   stratum: CustomerStratum,
   distancePx: number
 ): number {

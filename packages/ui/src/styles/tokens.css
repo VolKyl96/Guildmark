@@ -1,0 +1,47 @@
+/* Nocturne Codex: design tokens. No text anywhere may go below --fs-aux. */
+:root {
+  --fs-aux: 12px;
+  --fs-body: 13px;
+  --fs-lead: 15px;
+  --fs-title: 21px;
+  --fs-display: 52px;
+
+  /* Smoked Vellum (operational surfaces) */
+  --smoke: #171310;
+  --smoke-raised: #211b16;
+  --smoke-sunk: #100d0b;
+  --parchment: #efe4cc;
+  --parchment-dim: #bfb29a;
+  --gold: #c9a24a;
+  --gold-bright: #f0d58a;
+  --hairline: rgba(201, 162, 74, 0.42);
+  --hairline-faint: rgba(201, 162, 74, 0.18);
+  --vermilion: #b83a2a;
+  --vermilion-bright: #e0705c;
+  --verdigris: #7f9c62;
+
+  /* Aged Vellum (true documents only) */
+  --vellum: #efe4cc;
+  --vellum-shade: #ddcca6;
+  --ink: #261d15;
+  --ink-soft: #55432f;
+
+  --font-display: "Cormorant Garamond", "EB Garamond", Georgia, serif;
+  --font-text: "EB Garamond", Georgia, serif;
+  --font-ui: "Inter", system-ui, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 18px;
+  --radius: 3px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+/* Browser defaults would shrink these below the 12px floor. */
+small,
+sub,
+sup {
+  font-size: var(--fs-aux);
+}

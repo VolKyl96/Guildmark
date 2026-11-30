@@ -1,0 +1,315 @@
+/* Base, primitives and HUD. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--smoke);
+  color: var(--parchment);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: 1.45;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 1px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+}
+
+.gm-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.gm-display {
+  font-family: var(--font-display);
+  font-size: var(--fs-display);
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1;
+}
+
+.gm-aux {
+  font-size: var(--fs-aux);
+  color: var(--parchment-dim);
+}
+
+.gm-note {
+  font-family: var(--font-text);
+  font-size: var(--fs-lead);
+  color: var(--parchment-dim);
+}
+
+.gm-num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.gm-card {
+  background: linear-gradient(var(--smoke-raised), var(--smoke));
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow), inset 0 0 0 3px var(--smoke), inset 0 0 0 4px var(--hairline-faint);
+  padding: var(--space-3) var(--space-4);
+}
+
+.gm-rubric {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--hairline-faint);
+  padding-bottom: 2px;
+}
+
+.gm-pilcrow {
+  color: var(--vermilion);
+}
+
+/* Three button tiers */
+.gm-btn {
+  cursor: pointer;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  background: transparent;
+  text-align: center;
+}
+
+.gm-btn:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+}
+
+.gm-btn:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.gm-btn-primary {
+  background: var(--vermilion);
+  border-color: var(--gold);
+  color: #fdf6e3;
+  font-weight: 600;
+}
+
+.gm-btn-secondary {
+  background: var(--smoke-sunk);
+}
+
+.gm-btn-ghost {
+  border-color: transparent;
+}
+
+.gm-btn[aria-pressed="true"],
+.gm-btn[aria-selected="true"] {
+  background: rgba(201, 162, 74, 0.22);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.gm-segment {
+  display: flex;
+  gap: 2px;
+  border: 1px solid var(--hairline-faint);
+  border-radius: var(--radius);
+  padding: 2px;
+}
+
+.gm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.gm-meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--space-2);
+}
+
+.gm-meter-track {
+  grid-column: 1 / -1;
+  height: 7px;
+  background: var(--smoke-sunk);
+  border: 1px solid var(--hairline-faint);
+}
+
+.gm-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8a6a28, var(--gold-bright));
+}
+
+.gm-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.gm-stats dt {
+  font-size: var(--fs-aux);
+  color: var(--parchment-dim);
+}
+
+.gm-stats dd {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+}
+
+.gm-wheel-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.gm-wheel-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+}
+
+.gm-wheel-legend [aria-current] {
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+/* Stage and HUD: the town stays visible, the HUD hugs the edges. */
+.gm-game {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.gm-stage,
+.gm-stage-host {
+  position: absolute;
+  inset: 0;
+}
+
+.gm-stage-error {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.gm-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.gm-game .gm-topbar {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  right: var(--space-3);
+}
+
+.gm-house,
+.gm-calendar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Fixed widths: ticking numbers and phase names must not shift the bar. */
+.gm-calendar {
+  min-width: 220px;
+}
+
+.gm-rank {
+  color: var(--gold-bright);
+}
+
+.gm-rank-empty {
+  color: var(--hairline);
+}
+
+.gm-hero,
+.gm-deeds,
+.gm-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gm-hero {
+  width: 270px;
+}
+
+.gm-deed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.gm-game .gm-hero {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+}
+
+.gm-dock {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: min(640px, calc(100% - 320px));
+}
+
+.gm-game .gm-dock {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+}
+
+.gm-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

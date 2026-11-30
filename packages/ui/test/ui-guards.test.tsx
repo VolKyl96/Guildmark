@@ -1,0 +1,244 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { options } from "preact";
+import { render } from "preact-render-to-string";
+import { describe, expect, it } from "vitest";
+import { createInitialWorld, PLAYER_DYNASTY_ID, type Locale } from "@guildmark/core";
+import { Gallery } from "../src/gallery/Gallery";
+import { PanelErrorBoundary } from "../src/kit/ErrorBoundary";
+import { WaxSeal } from "../src/kit/WaxSeal";
+import { createAppStore, StoreContext } from "../src/store/store";
+import { TitleLobby } from "../src/windows/TitleLobby";
+import { DynastyBook } from "../src/windows/DynastyBook";
+import { WorkshopInspector } from "../src/windows/WorkshopInspector";
+
+const uiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const srcDir = path.join(uiDir, "src");
+const LOCALES: readonly Locale[] = ["uk", "en"];
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sources(full);
+    return /\.(css|tsx?)$/.test(entry.name) ? [full] : [];
+  });
+}
+
+/** Every font-size must be a `--fs-*` token or a literal of at least 12px. */
+function fontViolations(text: string): string[] {
+  const bad: string[] = [];
+  const declaration = /(?:font-size|fontSize)\s*(?:=\s*\{?|:)\s*["'`]?([^;"'`,}\n]+)/g;
+  for (const match of text.matchAll(declaration)) {
+    const value = match[1].trim();
+    if (/^var\(--fs-[a-z]+\)$/.test(value)) continue;
+    const px = /^(\d+(?:\.\d+)?)(?:px)?$/.exec(value);
+    if (!px || Number(px[1]) < 12) bad.push(match[0]);
+  }
+  // The `font:` shorthand can smuggle a size in; only `inherit` is allowed.
+  for (const match of text.matchAll(/(?<![-\w])font\s*:\s*["'`]?([^;"'`}\n]+)/g)) {
+    if (match[1].trim() !== "inherit") bad.push(match[0]);
+  }
+  for (const match of text.matchAll(/--fs-[a-z]+\s*:\s*([^;]+);/g)) {
+    const px = /^(\d+(?:\.\d+)?)px$/.exec(match[1].trim());
+    if (!px || Number(px[1]) < 12) bad.push(match[0]);
+  }
+  return bad;
+}
+
+describe("Guard 1: offline Cyrillic manuscript fonts", () => {
+  it("index.html references no remote URL", () => {
+    const html = readFileSync(path.join(uiDir, "index.html"), "utf8");
+    expect(html).not.toMatch(/fonts\.googleapis|fonts\.gstatic|https?:\/\/|(?:href|src)=["']\/\//);
+  });
+
+  it.each(["cormorant-garamond", "eb-garamond", "inter"])("%s ships cyrillic woff2 files", (family) => {
+    const files = path.join(uiDir, "node_modules", "@fontsource", family, "files");
+    expect(existsSync(files)).toBe(true);
+    expect(readdirSync(files).some((f) => /cyrillic.*\.woff2$/.test(f))).toBe(true);
+  });
+
+  it("imports every required weight locally", () => {
+    const fonts = readFileSync(path.join(srcDir, "fonts.ts"), "utf8");
+    const wanted = {
+      "cormorant-garamond": ["600", "700", "600-italic"],
+      "eb-garamond": ["400", "500", "600", "400-italic"],
+      inter: ["400", "500", "600"],
+    };
+    for (const [family, weights] of Object.entries(wanted)) {
+      for (const weight of weights) expect(fonts).toContain(`@fontsource/${family}/${weight}.css`);
+    }
+  });
+});
+
+describe("Guard 2: nothing under 12px", () => {
+  it("the scanner catches the known ways of shrinking text", () => {
+    for (const bad of [
+      "font-size: 11px;",
+      "font-size: 0.7rem;",
+      "fontSize: 10",
+      'fontSize="10"',
+      "fontSize={11}",
+      'font-size="9"',
+      "font: 600 10px Inter;",
+      "--fs-tiny: 10px;",
+    ]) {
+      expect(fontViolations(bad), bad).not.toEqual([]);
+    }
+    expect(fontViolations("font-size: var(--fs-aux); font: inherit; --fs-body: 13px;")).toEqual([]);
+  });
+
+  it("tokens declare the base scale and no source file goes below it", () => {
+    const tokens = readFileSync(path.join(srcDir, "styles", "tokens.css"), "utf8");
+    expect(tokens).toContain("--fs-body: 13px;");
+    expect(tokens).toContain("--fs-aux: 12px;");
+    const bad = sources(srcDir).flatMap((file) =>
+      fontViolations(readFileSync(file, "utf8")).map((hit) => `${path.basename(file)}: ${hit}`)
+    );
+    expect(bad).toEqual([]);
+  });
+});
+
+describe("Guard 3: rendered surfaces", () => {
+  /** A house name typed with its prefix must never be prefixed twice. */
+  const fixtureStore = (locale: Locale) =>
+    createAppStore({
+      locale,
+      world: createInitialWorld({ playerHouseName: locale === "uk" ? "Дім Коваль" : "House Koval" }),
+    });
+
+  const sealWrapper = (html: string) => /^<div[^>]*>/.exec(html)![0];
+
+  it.each(LOCALES)("WaxSeal keeps an identical 96px box (%s)", (locale) => {
+    const sealed = render(<WaxSeal status="sealed" locale={locale} />);
+    const broken = render(<WaxSeal status="broken" locale={locale} />);
+    expect(sealWrapper(sealed)).toBe(sealWrapper(broken));
+    for (const rule of ["width:96px", "height:96px", "min-width:96px", "flex:0 0 96px"]) {
+      expect(sealWrapper(sealed)).toContain(rule);
+    }
+    expect(sealed).not.toBe(broken);
+    expect(sealed + broken).not.toContain("<text");
+  });
+
+  it.each(LOCALES)("WorkshopInspector shows 3 slots and 4 strata (%s)", (locale) => {
+    const store = fixtureStore(locale);
+    store.openWorkshop("wk_mill_bakery");
+    const html = render(
+      <StoreContext.Provider value={store}>
+        <WorkshopInspector />
+      </StoreContext.Provider>
+    );
+    expect(html.match(/data-slot=/g)).toHaveLength(3);
+    expect(html.match(/data-stratum=/g)).toHaveLength(4);
+    expect(html).not.toMatch(/NaN|Infinity/);
+  });
+
+  it.each(LOCALES)("DynastyBook pacts are Aged Vellum documents (%s)", (locale) => {
+    const store = fixtureStore(locale);
+    store.openBook("pacts");
+    const html = render(
+      <StoreContext.Provider value={store}>
+        <DynastyBook />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain("vellum-doc");
+    expect(html).toContain("gm-wax-seal");
+    expect(html).toContain(locale === "uk" ? "Дім Коваль" : "House Koval");
+    expect(html).not.toMatch(/Дім Дім|House House/);
+  });
+
+  it.each(LOCALES)("Gallery renders every fixture (%s)", (locale) => {
+    const html = render(
+      <StoreContext.Provider value={fixtureStore(locale)}>
+        <Gallery />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain("vellum-doc");
+    expect(html).toContain('data-visual-state="working"');
+    expect(html).toContain('data-visual-state="starved_input"');
+    expect(html).toContain('data-seal="sealed"');
+    expect(html).toContain('data-seal="broken"');
+    expect(html).not.toContain("gm-panel-error");
+    expect(html).not.toMatch(/Дім Дім|House House|NaN|Infinity/);
+  });
+
+  it("PanelErrorBoundary isolates a throwing child", () => {
+    const opts = options as unknown as { errorBoundaries?: boolean };
+    const before = opts.errorBoundaries;
+    opts.errorBoundaries = true;
+    const Boom = (): never => {
+      throw new Error("illumination");
+    };
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      const html = render(
+        <div>
+          <PanelErrorBoundary locale="en">
+            <Boom />
+          </PanelErrorBoundary>
+          <span>neighbour survives</span>
+        </div>
+      );
+      expect(html).toContain("gm-panel-error");
+      expect(html).toContain("safely closed");
+      expect(html).toContain("neighbour survives");
+    } finally {
+      console.error = quiet;
+      opts.errorBoundaries = before;
+    }
+  });
+});
+
+describe("standalone store", () => {
+  it("is immutable, keeps the secret out of state and stays quiet on rejected commands", () => {
+    const store = createAppStore();
+    let calls = 0;
+    store.subscribe(() => calls++);
+    const first = store.getState();
+    expect(JSON.stringify(first)).not.toContain('"secret"');
+    expect(first.worldView.viewerDynastyId).toBe(PLAYER_DYNASTY_ID);
+
+    expect(store.dispatchCommand({ type: "setPrice", workshopId: "wk_mill_smithy", priceGold: 5 })).toBe(false);
+    expect(calls).toBe(0);
+
+    expect(store.dispatchCommand({ type: "setPrice", workshopId: "wk_mill_bakery", priceGold: 7 })).toBe(true);
+    expect(store.getState()).not.toBe(first);
+    expect(first.worldView.workshops.find((w) => w.id === "wk_mill_bakery")!.priceGold).not.toBe(7);
+    expect(calls).toBe(1);
+    store.destroy();
+  });
+
+  it("binds to a complete desktop bridge and ignores the version-only preload", () => {
+    const sent: unknown[] = [];
+    const bridged = createAppStore({
+      bridge: { version: "0.1.0", sendCommand: (c) => sent.push(c), onSnapshot: () => () => {} },
+    });
+    bridged.dispatchCommand({ type: "setPace", pace: 2 });
+    expect(bridged.getState().connectionInfo.mode).toBe("desktop");
+    expect(sent).toEqual([{ type: "setPace", pace: 2 }]);
+    bridged.destroy();
+    expect(createAppStore({ bridge: { version: "0.1.0" } }).getState().connectionInfo.mode).toBe("standalone");
+  });
+
+  it("keeps a running chronicle resumable from the title page", () => {
+    const store = createAppStore({ bridge: null });
+    expect(store.getState().hasActiveGame).toBe(false);
+    store.startNewGame("Koval");
+    store.setScreen("lobby");
+    expect(store.getState().hasActiveGame).toBe(true);
+    const html = render(
+      <StoreContext.Provider value={store}>
+        <TitleLobby />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain("data-resume");
+    store.destroy();
+  });
+
+  it("accepts only well-formed invite links", () => {
+    const store = createAppStore();
+    expect(store.joinInvite("https://evil.example/join")).toBe("invalid");
+    expect(store.joinInvite(`guildmark://join/127.0.0.1:4100?t=${"a".repeat(32)}`)).toBe("desktop_only");
+  });
+});
