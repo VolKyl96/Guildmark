@@ -3,12 +3,26 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { findWalkRoute, KRONBURG_TOWN, startTravel } from "@guildmark/core";
+import {
+  createInitialWorld,
+  findWalkRoute,
+  KRONBURG_TOWN,
+  startTravel,
+  viewFor,
+  YARD_SLOT_OPTIONS,
+  type HomeLevel,
+  type WorkshopKind,
+} from "@guildmark/core";
+import type { Graphics } from "pixi.js";
 // Deep imports only: the barrel pulls pixi.js, which needs a DOM.
 import { Camera2D, CameraTransform } from "../src/Camera2D";
 import { SaleTracker } from "../src/SaleTracker";
 import { TickClock } from "../src/TickClock";
 import { pawnTarget } from "../src/sprites/pawnMotion";
+import { roadCaravans, wheelTurn } from "../src/sprites/caravanMotion";
+import { drawBuilding } from "../src/sprites/silhouettes";
+import { conditionBadge, isHearthSmoking, pawnMark, slotPropStyle, viewerPawnOf } from "../src/sprites/visualState";
+import { drawCounterWares, drawCourtyard, drawYardSlot } from "../src/sprites/yardProps";
 
 const makeTransform = () => {
   const t = new CameraTransform(2400, 1600);
@@ -190,6 +204,132 @@ describe("frame interpolation", () => {
   });
 });
 
+/** Records draw calls, so silhouettes can be compared without pixi.js. */
+function sketch(draw: (g: Graphics) => void): string {
+  const calls: string[] = [];
+  const g: object = new Proxy(
+    {},
+    {
+      get: (_t, name) => (...args: unknown[]) => {
+        calls.push(`${String(name)}${JSON.stringify(args)}`);
+        return g;
+      },
+    }
+  );
+  draw(g as Graphics);
+  return calls.join(";");
+}
+
+const plotOfKind = (kind: string) => KRONBURG_TOWN.plots.find((p) => p.kind === kind)!;
+const WORKSHOP_KINDS = [...new Set(YARD_SLOT_OPTIONS.map((o) => o.workshopKind))] as WorkshopKind[];
+
+describe("homestead and enterprise silhouettes", () => {
+  const manor = plotOfKind("manor");
+  const home = (level: HomeLevel, condition = 100) => {
+    let windows = 0;
+    const art = sketch((g) => (windows = drawBuilding(g, manor, 0, level, condition).windows.length));
+    return { art, windows };
+  };
+
+  it("draws four distinct home tiers with growing facades", () => {
+    const tiers = ([1, 2, 3, 4] as const).map((l) => home(l));
+    expect(new Set(tiers.map((t) => t.art)).size).toBe(4);
+    expect(tiers.slice(0, 3).map((t) => t.windows)).toEqual([1, 2, 4]);
+    expect(tiers[3].windows).toBeGreaterThan(4);
+  });
+
+  it("marks wear only below the sound-home threshold", () => {
+    for (const level of [1, 2, 3, 4] as const) {
+      expect(home(level, 70).art).toBe(home(level, 100).art);
+      expect(home(level, 69).art).not.toBe(home(level, 70).art);
+    }
+  });
+
+  it("draws ten distinct enterprises and counter wares", () => {
+    const plot = plotOfKind("workshop");
+    expect(WORKSHOP_KINDS).toHaveLength(10);
+    const houses = WORKSHOP_KINDS.map((k) => sketch((g) => drawBuilding(g, plot, 0, 1, 100, k)));
+    expect(new Set(houses).size).toBe(10);
+    const wares = WORKSHOP_KINDS.map((k) => sketch((g) => drawCounterWares(g, { x: 0, y: 0 }, k, 5, 10)));
+    expect(new Set(wares).size).toBe(10);
+  });
+
+  it("leaves a vacant workshop plot unbuilt and staked out", () => {
+    const plot = plotOfKind("workshop");
+    const anchors = drawBuilding({} as Graphics, plot, 0, 1, 100, null);
+    expect(anchors.windows).toEqual([]);
+    expect(anchors.chimney).toBeNull();
+    expect(sketch((g) => drawCourtyard(g, plot, 0, true))).not.toBe(sketch((g) => drawCourtyard(g, plot, 0, false)));
+  });
+
+  it("maps every catalog option to its prop style and draws each style differently", () => {
+    for (const o of YARD_SLOT_OPTIONS) expect(slotPropStyle(o.id, o.slotIndex)).toBe(o.propStyle);
+    expect(slotPropStyle("slot:nope", 0)).toBeNull();
+    expect(slotPropStyle("slot:nope", 3)).toBe("master_crest");
+    const styles = [...new Map(YARD_SLOT_OPTIONS.map((o) => [o.propStyle, o])).values()];
+    // Same kind, anchor and slot: only the prop style may change the picture.
+    const art = styles.map((o) => sketch((g) => drawYardSlot(g, { x: 0, y: 0 }, "bakery", o.id, 0)));
+    expect(styles).toHaveLength(14);
+    expect(new Set(art).size).toBe(14);
+    const wheel = YARD_SLOT_OPTIONS.find((o) => o.propStyle === "wheel" && o.slotIndex === 3)!;
+    const at = (slot: 1 | 3) => sketch((g) => drawYardSlot(g, { x: 0, y: 0 }, wheel.workshopKind, wheel.id, slot));
+    expect(at(3)).not.toBe(at(1));
+  });
+});
+
+describe("family pawns and caravans", () => {
+  const world = createInitialWorld({ secret: 1 });
+  const view = viewFor(world, world.dynasties[0].id);
+
+  it("marks the viewer's seat pawn, its housemates, and no rivals", () => {
+    const mine = view.dynasties.find((d) => d.isViewer)!;
+    const rival = view.dynasties.find((d) => !d.isViewer)!;
+    const partner = { ...mine.hero, memberId: "mem_partner" };
+    const seated = { ...view, viewerMemberId: "mem_partner", dynasties: [{ ...mine, pawns: [mine.hero, partner] }, rival] };
+    expect(pawnMark(seated, seated.dynasties[0], partner)).toBe("self");
+    expect(pawnMark(seated, seated.dynasties[0], mine.hero)).toBe("partner");
+    expect(pawnMark(seated, rival, rival.hero)).toBe("none");
+    expect(viewerPawnOf(seated)?.pawn).toBe(partner);
+    const unseated = { ...seated, viewerMemberId: null };
+    expect(pawnMark(unseated, unseated.dynasties[0], mine.hero)).toBe("self");
+    expect(viewerPawnOf({ ...view, dynasties: [rival] })).toBeNull();
+  });
+
+  it("badges affliction over fatigue over boon", () => {
+    const c = (...ids: ("fever" | "wounded" | "tired" | "blessed")[]) =>
+      conditionBadge(ids.map((id) => ({ id, appliedAtMinute: 0, expiresAtMinute: null })));
+    expect(c()).toBeNull();
+    expect(c("blessed", "tired", "fever")).toBe("affliction");
+    expect(c("wounded")).toBe("affliction");
+    expect(c("blessed", "tired")).toBe("fatigue");
+    expect(c("blessed")).toBe("boon");
+  });
+
+  it("smokes the home hearth in the evening, at supper, or with a stocked cellar", () => {
+    const house = view.dynasties[0];
+    const noon = 12 * 60;
+    expect(isHearthSmoking(house, noon)).toBe(false);
+    expect(isHearthSmoking(house, 19 * 60)).toBe(true);
+    expect(isHearthSmoking({ ...house, pawns: [{ ...house.hero, busyWith: "family_supper" }] }, noon)).toBe(true);
+    expect(isHearthSmoking({ ...house, homestead: { ...house.homestead, winterCellarStocked: true } }, noon)).toBe(true);
+  });
+
+  it("shows only caravans on the road and interpolates them down the Imperial Gate road in Y order", () => {
+    const road = KRONBURG_TOWN.splines.find((s) => s.id === "sp_imperial_gate_road")!;
+    const [from, to] = [road.controlPoints[0], road.controlPoints[road.controlPoints.length - 1]];
+    const travel = startTravel(findWalkRoute(KRONBURG_TOWN, from, to));
+    const ys = [0, 0.5, 1, 2].map((lead) => pawnTarget(travel.position, travel, lead).y);
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
+    expect(ys[3]).toBeGreaterThan(ys[0]);
+
+    const phases = ["departing_to_gate", "abroad", "returning_from_gate"] as const;
+    const caravans = phases.map((phase) => ({ id: phase, phase }));
+    expect(roadCaravans(caravans).map((c) => c.id)).toEqual(["departing_to_gate", "returning_from_gate"]);
+    expect(wheelTurn({ x: 0, y: 0 }, { x: 9, y: 0 }, 9)).toBeCloseTo(1, 9);
+    expect(wheelTurn({ x: 0, y: 0 }, { x: 900, y: 0 }, 9)).toBe(0);
+  });
+});
+
 describe("package boundaries", () => {
   const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
   const files = (readdirSync(srcDir, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
@@ -199,6 +339,7 @@ describe("package boundaries", () => {
 
   it("renderer sources import no Preact or UI code", () => {
     expect(files.length).toBeGreaterThanOrEqual(10);
+    expect(files.some((f) => f.endsWith("CaravanCart.ts"))).toBe(true);
     expect(imports.filter((s) => /^(preact|@preact\/|@guildmark\/ui)/.test(s) || s.includes("/ui/"))).toEqual([]);
   });
 

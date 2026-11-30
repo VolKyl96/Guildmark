@@ -11,6 +11,7 @@ import "pixi.js/unsafe-eval";
 import { Application, type Ticker } from "pixi.js";
 import { Camera2D } from "./Camera2D";
 import { SaleTracker } from "./SaleTracker";
+import { viewerPawnOf } from "./sprites/visualState";
 import { StageScene } from "./StageScene";
 import { TickClock } from "./TickClock";
 
@@ -143,9 +144,9 @@ export class StageEngine {
 
   /** Returns false when the view holds no hero for this viewer. */
   centerOnViewerHero(): boolean {
-    const mine = this.view?.dynasties.find((d) => d.isViewer);
+    const mine = this.view && viewerPawnOf(this.view);
     if (!mine) return false;
-    this.moveCamera(this.scene?.sorted.heroPawn(mine.id)?.foot ?? mine.hero.position);
+    this.moveCamera(this.scene?.sorted.heroPawn(mine.dynasty.id, mine.pawn.memberId)?.foot ?? mine.pawn.position);
     return true;
   }
 
@@ -204,9 +205,9 @@ export class StageEngine {
 
   /** At most one path search per frame, and only after the pointer or world moved. */
   private updateRoutes(scene: StageScene): void {
-    const mine = this.view?.dynasties.find((d) => d.isViewer);
-    const hero = mine ? scene.sorted.heroPawn(mine.id) : null;
-    if (mine && hero) scene.roads.setTravelPath(mine.hero.travel, hero.foot);
+    const mine = this.view && viewerPawnOf(this.view);
+    const hero = mine ? scene.sorted.heroPawn(mine.dynasty.id, mine.pawn.memberId) : null;
+    if (mine && hero) scene.roads.setTravelPath(mine.pawn.travel, hero.foot);
     if (!this.hoverDirty) return;
     this.hoverDirty = false;
     const target = this.hoverPoint;

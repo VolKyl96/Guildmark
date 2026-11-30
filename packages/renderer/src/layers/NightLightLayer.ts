@@ -9,6 +9,7 @@ import {
 } from "@guildmark/core";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { jitter } from "../paint";
+import type { BuildingAnchors } from "../sprites/silhouettes";
 import type { WorkshopYard } from "../sprites/WorkshopYard";
 import { glowSprite } from "./glowTexture";
 
@@ -26,6 +27,9 @@ const WATCH_PX_PER_GAME_MINUTE = 9;
 interface PlotLights {
   readonly yard: WorkshopYard;
   readonly root: Container;
+  readonly windows: Container;
+  /** The building the window lights were laid out for. */
+  anchors: BuildingAnchors | null;
   readonly forge: Sprite | null;
   readonly phase: number;
 }
@@ -70,6 +74,7 @@ export class NightLightLayer extends Container {
       const working = entry.yard.isWorking;
       entry.root.visible = alwaysLit(entry.yard.plot) || working;
       if (!entry.root.visible) continue;
+      if (entry.anchors !== entry.yard.anchors) this.lightWindows(entry);
       const flicker =
         0.9 + 0.1 * Math.sin(this.clock * 7 + entry.phase) * Math.sin(this.clock * 13 + entry.phase * 2);
       entry.root.alpha = ambient.windowGlow * flicker;
@@ -107,9 +112,11 @@ export class NightLightLayer extends Container {
     });
   }
 
-  private addPlotLights(yard: WorkshopYard): void {
-    const root = new Container();
-    for (const w of yard.anchors.windows) {
+  /** Rebuilds the window glow after a yard's building changed shape. */
+  private lightWindows(entry: PlotLights): void {
+    entry.anchors = entry.yard.anchors;
+    for (const old of entry.windows.removeChildren()) old.destroy();
+    for (const w of entry.anchors.windows) {
       const halo = glowSprite(this.glow, WINDOW_AMBER, 58, 62);
       halo.position.set(w.x, w.y);
       halo.blendMode = "add";
@@ -120,8 +127,14 @@ export class NightLightLayer extends Container {
         .fill(0xffd27a);
       panes.position.set(w.x, w.y);
       panes.blendMode = "add";
-      root.addChild(halo, panes);
+      entry.windows.addChild(halo, panes);
     }
+  }
+
+  private addPlotLights(yard: WorkshopYard): void {
+    const root = new Container();
+    const windows = new Container();
+    root.addChild(windows);
     let forge: Sprite | null = null;
     if (yard.plot.kind === "workshop" || yard.plot.kind === "tavern") {
       const hearth = yard.plot.yardSlots[1];
@@ -132,6 +145,6 @@ export class NightLightLayer extends Container {
       root.addChild(forge);
     }
     this.lights.addChild(root);
-    this.plotLights.push({ yard, root, forge, phase: jitter(yard.plot.id, 0) * Math.PI * 2 });
+    this.plotLights.push({ yard, root, windows, anchors: null, forge, phase: jitter(yard.plot.id, 0) * Math.PI * 2 });
   }
 }

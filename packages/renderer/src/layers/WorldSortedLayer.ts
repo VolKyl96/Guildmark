@@ -1,15 +1,22 @@
 import { KRONBURG_TOWN, type Locale, type PlayerWorldView, type Season, type Vec2 } from "@guildmark/core";
 import { Container } from "pixi.js";
+import { CaravanCart } from "../sprites/CaravanCart";
+import { roadCaravans } from "../sprites/caravanMotion";
 import { CitizenPawn, type PawnKind, type PawnSnapshot } from "../sprites/CitizenPawn";
 import { paintTrees, plantTrees } from "../sprites/trees";
+import { conditionBadge, isHearthSmoking, pawnMark } from "../sprites/visualState";
 import { WorkshopYard } from "../sprites/WorkshopYard";
 
-/** Depth-sorted scene (`zIndex = footY`): yards, landmark trees and pawns. */
+/** Lanterns closer than this merge, so a gathered household does not blaze. */
+const LANTERN_MERGE_PX = 14;
+
+/** Depth-sorted scene (`zIndex = footY`): yards, landmark trees, pawns and caravans. */
 export class WorldSortedLayer extends Container {
   /** Unsorted yard overlays; the engine places this above the night veil. */
   readonly overlay = new Container();
   readonly yards = new Map<string, WorkshopYard>();
   private readonly pawns = new Map<string, CitizenPawn>();
+  private readonly carts = new Map<string, CaravanCart>();
   private readonly trees = plantTrees();
   private season: Season | null = null;
 
@@ -37,27 +44,38 @@ export class WorldSortedLayer extends Container {
   sync(view: PlayerWorldView): void {
     const heraldry = new Map(view.dynasties.map((d) => [d.id, d.heraldry]));
     const byPlot = new Map(view.workshops.map((w) => [w.plotId, w]));
+    const households = new Map(view.dynasties.map((d) => [d.manorPlotId, d]));
     for (const [plotId, yard] of this.yards) {
+      if (yard.plot.kind === "manor") {
+        const house = households.get(plotId) ?? null;
+        yard.setManor(house, house !== null && isHearthSmoking(house, view.minute));
+        continue;
+      }
       const workshop = byPlot.get(plotId) ?? null;
       yard.setWorkshop(workshop, workshop ? (heraldry.get(workshop.ownerDynastyId) ?? null) : null);
     }
 
     const alive = new Set<string>();
     for (const d of view.dynasties) {
-      const key = `hero:${d.id}`;
-      alive.add(key);
-      this.upsertPawn(
-        key,
-        { type: "hero", heraldry: d.heraldry, isViewer: d.isViewer },
-        {
-          position: d.hero.position,
-          travel: d.hero.travel,
-          carrying: false,
-          busy: d.hero.busyWith !== null,
-          task: d.hero.activeTask,
-        },
-        true
-      );
+      for (const p of d.pawns) {
+        const key = `pawn:${d.id}:${p.memberId}`;
+        alive.add(key);
+        const member = d.members.find((mem) => mem.id === p.memberId);
+        this.upsertPawn(
+          key,
+          { type: "hero", heraldry: d.heraldry },
+          {
+            position: p.position,
+            travel: p.travel,
+            carrying: false,
+            busy: p.busyWith !== null,
+            task: p.activeTask,
+            mark: pawnMark(view, d, p),
+            badge: member ? conditionBadge(member.conditions) : null,
+          },
+          true
+        );
+      }
     }
     for (const c of view.customers) {
       const key = `cust:${c.id}`;
@@ -74,10 +92,13 @@ export class WorldSortedLayer extends Container {
       pawn.destroy({ children: true });
       this.pawns.delete(key);
     }
+    this.syncCarts(view);
   }
 
-  /** Drops every pawn, e.g. when a different world or viewer is loaded. */
+  /** Drops every pawn and cart, e.g. when a different world or viewer is loaded. */
   clearPawns(): void {
+    for (const cart of this.carts.values()) cart.destroy({ children: true });
+    this.carts.clear();
     for (const pawn of this.pawns.values()) pawn.destroy({ children: true });
     this.pawns.clear();
   }
@@ -90,14 +111,18 @@ export class WorldSortedLayer extends Container {
     for (const yard of this.yards.values()) yard.setLocale(locale);
   }
 
-  heroPawn(dynastyId: string): CitizenPawn | null {
-    return this.pawns.get(`hero:${dynastyId}`) ?? null;
+  heroPawn(dynastyId: string, memberId: string): CitizenPawn | null {
+    return this.pawns.get(`pawn:${dynastyId}:${memberId}`) ?? null;
   }
 
   /** Foot positions of everyone who should carry a lantern after dark. */
   lanternPositions(): Vec2[] {
     const out: Vec2[] = [];
-    for (const pawn of this.pawns.values()) if (pawn.visible) out.push(pawn.foot);
+    const add = (at: Vec2) => {
+      if (!out.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < LANTERN_MERGE_PX)) out.push(at);
+    };
+    for (const pawn of this.pawns.values()) if (pawn.visible) add(pawn.foot);
+    for (const cart of this.carts.values()) add(cart.foot);
     return out;
   }
 
@@ -105,6 +130,27 @@ export class WorldSortedLayer extends Container {
     for (const yard of this.yards.values()) yard.update(dtSeconds);
     for (const pawn of this.pawns.values()) {
       if (pawn.visible) pawn.update(dtSeconds, leadMinutes, worldMinute);
+    }
+    for (const cart of this.carts.values()) cart.update(dtSeconds, leadMinutes);
+  }
+
+  private syncCarts(view: PlayerWorldView): void {
+    const onRoad = new Map(roadCaravans(view.caravans).map((c) => [c.id, c]));
+    for (const [id, cart] of this.carts) {
+      if (onRoad.has(id)) continue;
+      cart.destroy({ children: true });
+      this.carts.delete(id);
+    }
+    for (const [id, caravan] of onRoad) {
+      const cart = this.carts.get(id);
+      if (cart) {
+        cart.setSnapshot(caravan);
+        continue;
+      }
+      const owner = view.dynasties.find((d) => d.id === caravan.ownerDynastyId);
+      const added = new CaravanCart(caravan, owner?.heraldry ?? null);
+      this.carts.set(id, added);
+      this.addChild(added);
     }
   }
 

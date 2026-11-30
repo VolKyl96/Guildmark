@@ -1,6 +1,9 @@
 import {
   resolveMsg,
+  SOUND_HOME_CONDITION,
   type DynastyHeraldry,
+  type DynastyView,
+  type HomesteadState,
   type Locale,
   type PlotSpot,
   type Season,
@@ -44,6 +47,9 @@ export class WorkshopYard {
   private popups: CoinPopup[] = [];
   private heraldryKey = "";
   private propsKey = "";
+  private buildKey = "";
+  private homestead: HomesteadState | null = null;
+  private homeSmoking = false;
   private season: Season | null = null;
   private clock = 0;
 
@@ -86,17 +92,13 @@ export class WorkshopYard {
   }
 
   setSeason(season: Season): void {
-    if (season === this.season) return;
     this.season = season;
-    const snow = SEASON_PALETTES[season].roofSnow;
-    this.ground.clear();
-    drawCourtyard(this.ground, this.plot, snow);
-    if (this.plot.kind === "tavern") drawTavernTables(this.ground, this.plot);
-    this.anchors = drawBuilding(this.building.clear(), this.plot, snow);
+    this.redraw();
   }
 
   setWorkshop(workshop: Workshop | null, owner: DynastyHeraldry | null): void {
     this.workshop = workshop;
+    this.redraw();
     const propsKey = workshop
       ? `${workshop.kind}|${workshop.slots.join(",")}|${workshop.finishedStock}/${workshop.maxFinishedStock}|${workshop.visualState}`
       : "";
@@ -105,19 +107,23 @@ export class WorkshopYard {
       this.slots.clear();
       this.wares.clear();
       if (workshop) {
-        for (let i = 0; i < 4; i++) drawYardSlot(this.slots, this.plot.yardSlots[i], workshop.kind, workshop.slots[i]);
+        workshop.slots.forEach((optionId, i) => drawYardSlot(this.slots, this.plot.yardSlots[i], workshop.kind, optionId, i));
         drawCounterWares(this.wares, this.counterAt(), workshop.kind, workshop.finishedStock, workshop.maxFinishedStock);
       }
       drawStatusEmblem(this.emblem, workshop?.visualState ?? "working");
-      this.setWorking(workshop?.visualState === "working");
+      this.setWheel();
+      this.setSmoke();
     }
-    const heraldryKey = owner ? `${owner.primaryHex}|${owner.accentHex}|${owner.sigil}` : "";
-    if (heraldryKey !== this.heraldryKey) {
-      this.heraldryKey = heraldryKey;
-      this.shield.clear();
-      if (owner) this.drawGate(owner);
-    }
-    this.shield.visible = owner !== null;
+    this.setOwner(owner);
+  }
+
+  /** Manor plots: the household's gate shield, home tier, upkeep and hearth smoke. */
+  setManor(house: DynastyView | null, hearthSmoking: boolean): void {
+    this.homestead = house?.homestead ?? null;
+    this.homeSmoking = house !== null && hearthSmoking;
+    this.redraw();
+    this.setSmoke();
+    this.setOwner(house?.heraldry ?? null);
   }
 
   get isWorking(): boolean {
@@ -162,20 +168,55 @@ export class WorkshopYard {
     return { x: this.plot.center.x + this.plot.size.w * 0.34, y: this.plot.center.y + 16 };
   }
 
-  /** Wheel and smoke are created lazily, only for yards that actually work. */
-  private setWorking(working: boolean): void {
+  /** Repaints ground and building only when their visible inputs change. */
+  private redraw(): void {
+    if (!this.season) return;
+    const kind = this.workshop?.kind ?? (this.plot.kind === "workshop" ? null : (this.plot.defaultWorkshopType ?? null));
+    const level = this.homestead?.level ?? 1;
+    const condition = this.homestead?.homeCondition ?? 100;
+    const buildKey = `${this.season}|${kind}|${level}|${condition < SOUND_HOME_CONDITION}`;
+    if (buildKey === this.buildKey) return;
+    this.buildKey = buildKey;
+    const snow = SEASON_PALETTES[this.season].roofSnow;
+    this.ground.clear();
+    drawCourtyard(this.ground, this.plot, snow, this.plot.kind === "workshop" && kind === null);
+    if (this.plot.kind === "tavern") drawTavernTables(this.ground, this.plot);
+    this.anchors = drawBuilding(this.building.clear(), this.plot, snow, level, condition, kind);
+    this.setSmoke();
+  }
+
+  private setOwner(owner: DynastyHeraldry | null): void {
+    const heraldryKey = owner ? `${owner.primaryHex}|${owner.accentHex}|${owner.sigil}` : "";
+    if (heraldryKey !== this.heraldryKey) {
+      this.heraldryKey = heraldryKey;
+      this.shield.clear();
+      if (owner) this.drawGate(owner);
+    }
+    this.shield.visible = owner !== null;
+  }
+
+  /** The wheel is created lazily, only for brook yards that get a workshop. */
+  private setWheel(): void {
     if (this.plot.hasWaterwheel && this.workshop && !this.wheel) {
       this.wheel = createWaterwheel();
       this.wheel.position.set(this.plot.center.x - this.plot.size.w * 0.38, this.anchors.baseY - 14);
       this.structure.addChild(this.wheel);
     }
     if (this.wheel) this.wheel.visible = this.workshop !== null;
-    if (working && !this.smoke && this.anchors.chimney) {
-      this.smoke = new SmokePlume(this.anchors.chimney);
+  }
+
+  /** Workshops smoke while working; manors while the hearth is lit. */
+  private setSmoke(): void {
+    const { chimney } = this.anchors;
+    const lit = chimney !== null && (this.plot.kind === "manor" ? this.homeSmoking : this.isWorking);
+    if (lit && !this.smoke) {
+      this.smoke = new SmokePlume(chimney);
       this.smoke.eventMode = "none";
       this.structure.addChild(this.smoke);
     }
-    if (this.smoke) this.smoke.visible = working;
+    if (!this.smoke) return;
+    if (chimney) this.smoke.position.set(chimney.x, chimney.y);
+    this.smoke.visible = lit;
   }
 
   /** Gate posts at the street doorway carrying the owner's shield. */
