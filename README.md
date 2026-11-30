@@ -67,3 +67,12 @@ pnpm build            # Повна збірка core -> renderer -> ui -> deskto
 - `packages/renderer` (`@guildmark/renderer`) — чистий **PixiJS v8** рушій сцени міста (Y-сортування, живі майстерні, нічне освітлення, плавна камера).
 - `packages/ui` (`@guildmark/ui`) — оверлей **Nocturne Codex** на Preact, імутабельний стор із вузькими селекторами, аудіо-фолі та `#gallery`.
 - `packages/desktop` (`@guildmark/desktop`) — захищена оболонка Electron, окремий utility-процес симуляції `GuildmarkHost`, WebSocket-стіл за запрошеннями та атомарний `SaveStore`.
+
+## Архітектура та Дорожня Карта
+
+- [`CLAUDE.md`](./CLAUDE.md) — інженерна конституція та обов'язкові інваріанти безпеки й симуляції.
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — технічна архітектура всіх чотирьох пакетів і мережі.
+- [`GAME_DESIGN_CORE.md`](./GAME_DESIGN_CORE.md) — геймдизайн-ядро бізнес-моделей, династій і живого міста.
+- [`ROADMAP.md`](./ROADMAP.md) — наскрізна дорожня карта проєкту (Спринти 01–05).
+- [`SPRINT_01_PLAN.md`](./SPRINT_01_PLAN.md) — виконаний план Спринта 01 (`[x]` завершено).
+- [`SPRINT_02_DESIGN.md`](./SPRINT_02_DESIGN.md) та [`SPRINT_02_PLAN.md`](./SPRINT_02_PLAN.md) — дизайн-специфікація та покроковий інженерний план Спринта 02.
