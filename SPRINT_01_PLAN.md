@@ -157,21 +157,21 @@
 - `src/host/hostProcess.ts`, `src/host/wsServer.ts`, `src/host/saveStore.ts`, `src/host/tunnel.ts`
 - `test/host-security-saves.test.ts`
 
-- [ ] **Крок 1:** Реалізувати `saveStore.ts` (єдиний власник у `hostProcess`):
+- [x] **Крок 1:** Реалізувати `saveStore.ts` (єдиний власник у `hostProcess`):
   - Запис `saves/<code>.meta.json` + `saves/<code>.world.json` через `.tmp` із `{ flush: true }`, резервною копією `.prev` та retry на Windows `EPERM`. Zod-валідація при читанні.
-- [ ] **Крок 2:** Реалізувати `wsServer.ts` (суто ігровий WebSocket без роздачі статики!):
+- [x] **Крок 2:** Реалізувати `wsServer.ts` (суто ігровий WebSocket без роздачі статики!):
   - Генерація 128-бітного `inviteSecret` для посилання `guildmark://join/<host>?t=<secret>`; відхилення `/ws` апгрейду без валідного токена (`403`).
   - Видача окремого 256-бітного `reconnectToken` у `welcome`; повернення на зайняте чи відключене місце можливе **лише** з цим токеном.
   - Жорстке закріплення прав Хоста за локальним `MessagePort` (`isLocalHost: true`).
   - Обмеження `maxPayload: 16_384`, rate-limit команд та `try / catch / finally` навколо кроку симуляції (годинник столу ніколи не замерзає навіть при непередбаченій помилці).
-- [ ] **Крок 3:** Реалізувати `main.ts` та `preload.ts`:
+- [x] **Крок 3:** Реалізувати `main.ts` та `preload.ts`:
   - `contextIsolation: true`, `sandbox: true`, суворий заголовок `Content-Security-Policy` на протоколі `app://`, заборона зайвих дозволів Chromium, реєстрація схеми `guildmark://` (`app.setAsDefaultProtocolClient("guildmark")`).
-- [ ] **Крок 4:** Написати тести безпеки й збережень `test/host-security-saves.test.ts`:
+- [x] **Крок 4:** Написати тести безпеки й збережень `test/host-security-saves.test.ts`:
   1. Підключення без `inviteSecret` відхиляється.
   2. Спроба підмінити чужий публічний `seatId` (зокрема Хоста!) без його приватного `reconnectToken` відхиляється, живий Хост лишається на місці.
   3. Гостьовий сокет не може викликати `setPace` або `startGame`.
   4. Пошкоджений основний файл сейву автоматично відновлюється з `.prev`, а список збережень читає лише легкі `.meta.json`.
-- [ ] **Крок 5:** Коміт `feat(desktop): add hardened Electron shell, token-authenticated game socket, guildmark:// URI, and atomic SaveStore`.
+- [x] **Крок 5:** Коміт `feat(desktop): add hardened Electron shell, token-authenticated game socket, guildmark:// URI, and atomic SaveStore`.
 
 ---
 

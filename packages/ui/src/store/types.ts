@@ -29,6 +29,8 @@ export interface GuildmarkDesktopBridge {
   startGame?(options: { houseName: string }): void;
   listSaves?(): Promise<readonly SavedGameSummary[]>;
   loadGame?(slot: string): void;
+  saveGame?(slot: string): Promise<void>;
+  getInviteUri?(): Promise<string>;
   joinInvite?(uri: string): void;
   /** Fired when the OS hands the app a `guildmark://` link. Returns unsubscribe. */
   onInvite?(listener: (uri: string) => void): () => void;

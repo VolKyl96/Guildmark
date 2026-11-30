@@ -1,0 +1,328 @@
+import { promises as fsp } from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { MessageChannel, type MessagePort } from "node:worker_threads";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
+import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, createInitialWorld, stepWorld } from "@guildmark/core";
+import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
+import { SaveStore } from "../src/host/saveStore";
+import { lanTunnel } from "../src/host/tunnel";
+import { parseInviteUri } from "../src/main/remoteTable";
+
+const SECRET = 0xdeadbeef; // 3735928559 — must never appear on the wire
+
+let tmp: string;
+let host: GuildmarkHost;
+let local: MessagePort;
+let other: MessagePort;
+const sockets: WebSocket[] = [];
+
+interface Client {
+  readonly ws: WebSocket;
+  readonly received: Record<string, unknown>[];
+  next(pred?: (m: Record<string, unknown>) => boolean, timeoutMs?: number): Promise<Record<string, unknown>>;
+  send(value: unknown): void;
+}
+
+function openClient(url: string): Promise<Client> {
+  const ws = new WebSocket(url);
+  sockets.push(ws);
+  const received: Record<string, unknown>[] = [];
+  const waiters: { pred: (m: Record<string, unknown>) => boolean; resolve: (m: Record<string, unknown>) => void }[] = [];
+  let cursor = 0;
+  ws.on("message", (data) => {
+    const msg = JSON.parse(data.toString()) as Record<string, unknown>;
+    received.push(msg);
+    for (const w of [...waiters]) {
+      if (w.pred(msg)) {
+        waiters.splice(waiters.indexOf(w), 1);
+        cursor = received.length;
+        w.resolve(msg);
+      }
+    }
+  });
+  const client: Client = {
+    ws,
+    received,
+    next(pred = () => true, timeoutMs = 2000) {
+      const hit = received.slice(cursor).find(pred);
+      if (hit) {
+        cursor = received.indexOf(hit) + 1;
+        return Promise.resolve(hit);
+      }
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("timed out waiting for message")), timeoutMs);
+        waiters.push({ pred, resolve: (m) => (clearTimeout(timer), resolve(m)) });
+      });
+    },
+    send: (value) => ws.send(typeof value === "string" ? value : JSON.stringify(value)),
+  };
+  return new Promise((resolve, reject) => {
+    ws.once("open", () => resolve(client));
+    ws.once("error", reject);
+  });
+}
+
+/** Resolves the HTTP status a rejected upgrade returned. */
+function upgradeStatus(url: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    sockets.push(ws);
+    ws.once("unexpected-response", (_req, res) => resolve(res.statusCode ?? 0));
+    ws.once("open", () => reject(new Error("upgrade unexpectedly accepted")));
+    ws.once("error", () => undefined);
+  });
+}
+
+function nextLocal(pred: (m: Record<string, unknown>) => boolean): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    const handler = (m: Record<string, unknown>) => {
+      if (!pred(m)) return;
+      other.off("message", handler);
+      resolve(m);
+    };
+    other.on("message", handler);
+  });
+}
+
+async function startTable(): Promise<{ wsUrl: string; port: number; secret: string }> {
+  await host.handleLocal({ type: "startGame", houseName: "Velmar" });
+  const uri = await host.inviteUri();
+  const invite = parseInviteUri(uri);
+  if (!invite) throw new Error(`bad invite ${uri}`);
+  return { wsUrl: invite.wsUrl, port: Number(invite.host.split(":")[1]), secret: invite.secret };
+}
+
+function hello(extra: Record<string, unknown> = {}) {
+  return { type: "hello", version: GUILDMARK_VERSION, ...extra };
+}
+
+/** Every object key that occurs anywhere in `value`. */
+function allKeys(value: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const v of value) allKeys(v, out);
+  else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      out.add(k);
+      allKeys(v, out);
+    }
+  }
+  return out;
+}
+
+beforeEach(async () => {
+  tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "guildmark-host-"));
+  const channel = new MessageChannel();
+  local = channel.port1;
+  other = channel.port2;
+  host = new GuildmarkHost({
+    savesDir: path.join(tmp, "saves"),
+    transport: messagePortTransport(local),
+    tickMs: 0,
+    tunnel: async (port) => lanTunnel(port),
+    createSecret: () => SECRET,
+  });
+});
+
+afterEach(async () => {
+  for (const ws of sockets.splice(0)) ws.terminate();
+  await host.close();
+  local.close();
+  other.close();
+  vi.restoreAllMocks();
+  await fsp.rm(tmp, { recursive: true, force: true });
+});
+
+describe("Test 1: invite secret gates the WebSocket upgrade", () => {
+  it("rejects missing / wrong / malformed inviteSecret with 403 and serves no HTTP files", async () => {
+    const { port, secret } = await startTable();
+    const base = `ws://127.0.0.1:${port}`;
+    const wrong = secret.replace(/^./, (c) => (c === "0" ? "1" : "0"));
+    expect(await upgradeStatus(`${base}/ws`)).toBe(403);
+    expect(await upgradeStatus(`${base}/ws?t=${wrong}`)).toBe(403);
+    expect(await upgradeStatus(`${base}/ws?t=abc`)).toBe(403);
+    expect(await upgradeStatus(`${base}/ws?t=${secret}00`)).toBe(403);
+    expect(await upgradeStatus(`${base}/other?t=${secret}`)).toBe(404);
+
+    const status = await new Promise<number>((resolve) =>
+      http.get(`http://127.0.0.1:${port}/index.html`, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      })
+    );
+    expect(status).toBe(404);
+
+    const ok = await openClient(`${base}/ws?t=${secret}`);
+    expect(ok.ws.readyState).toBe(WebSocket.OPEN);
+  });
+});
+
+describe("Test 2: seats require the private reconnectToken", () => {
+  it("never lets a public seatId hijack the host or an occupied seat", async () => {
+    const { wsUrl } = await startTable();
+    const forged = "a".repeat(64);
+
+    const intruder = await openClient(wsUrl);
+    intruder.send(hello({ seatId: PLAYER_DYNASTY_ID }));
+    expect(await intruder.next()).toEqual({ type: "error", code: "seat_unauthorized" });
+    intruder.send(hello({ seatId: PLAYER_DYNASTY_ID, reconnectToken: forged }));
+    expect(await intruder.next()).toEqual({ type: "error", code: "seat_unauthorized" });
+    intruder.send(hello({ seatId: PLAYER_DYNASTY_ID, reconnectToken: "abc" }));
+    expect(await intruder.next()).toEqual({ type: "error", code: "bad_message" });
+
+    const guestA = await openClient(wsUrl);
+    guestA.send(hello());
+    const welcome = await guestA.next((m) => m.type === "welcome");
+    const seatId = welcome.seatId as string;
+    const token = welcome.reconnectToken as string;
+    expect(seatId).not.toBe(PLAYER_DYNASTY_ID);
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+
+    intruder.send(hello({ seatId }));
+    expect(await intruder.next()).toEqual({ type: "error", code: "seat_unauthorized" });
+    intruder.send(hello({ seatId, reconnectToken: forged }));
+    expect(await intruder.next()).toEqual({ type: "error", code: "seat_unauthorized" });
+    expect(intruder.received.some((m) => JSON.stringify(m).includes(token))).toBe(false);
+
+    // Legitimate owners are untouched: guest A still acts, the host still sees its own seat.
+    guestA.send({ v: 1, seq: 7, command: { type: "setPrice", workshopId: "nope", priceGold: 5 } });
+    expect(await guestA.next((m) => m.type === "ack")).toEqual({ type: "ack", seq: 7 });
+    expect(guestA.ws.readyState).toBe(WebSocket.OPEN);
+    expect(host.viewFor(PLAYER_DYNASTY_ID)?.dynasties.find((d) => d.isViewer)?.id).toBe(PLAYER_DYNASTY_ID);
+
+    // The real token resumes the seat (e.g. after a dropped connection).
+    const resumed = await openClient(wsUrl);
+    const closedA = new Promise<number>((resolve) => guestA.ws.once("close", (code) => resolve(code)));
+    resumed.send(hello({ seatId, reconnectToken: token }));
+    const again = await resumed.next((m) => m.type === "welcome");
+    expect(again.seatId).toBe(seatId);
+    expect(again.reconnectToken).toBe(token);
+    expect(await closedA).toBe(4409);
+  });
+});
+
+describe("Test 3: host privileges live only on the local MessagePort", () => {
+  it("rejects remote host commands and never leaks secrets", async () => {
+    const { wsUrl } = await startTable();
+
+    other.postMessage({ type: "command", command: { type: "setPace", pace: 2 } });
+    const snap = await nextLocal((m) => m.type === "snapshot" && (m.view as { pace: number }).pace === 2);
+    expect((snap.view as { pace: number }).pace).toBe(2);
+    const before = host.viewFor(PLAYER_DYNASTY_ID)!;
+
+    const guestA = await openClient(wsUrl);
+    guestA.send(hello());
+    const welcomeA = await guestA.next((m) => m.type === "welcome");
+    const guestB = await openClient(wsUrl);
+    guestB.send(hello());
+    const welcomeB = await guestB.next((m) => m.type === "welcome");
+
+    const attempts: unknown[] = [
+      { command: { type: "setPace", pace: 0 } },
+      { v: 1, seq: 1, command: { type: "setPace", pace: 4 } },
+      { v: 1, seq: 2, command: { type: "advanceTime", minutes: 600 } },
+      { type: "startGame", houseName: "Usurper" },
+      { type: "saveGame", requestId: 1, slot: "pwn" },
+      { type: "loadGame", requestId: 1, slot: "pwn" },
+    ];
+    for (const attempt of attempts) {
+      guestA.send(attempt);
+      expect(await guestA.next((m) => m.type === "error")).toEqual({ type: "error", code: "host_only" });
+    }
+    const after = host.viewFor(PLAYER_DYNASTY_ID)!;
+    expect(after.pace).toBe(2);
+    expect(after.minute).toBe(before.minute);
+    expect(after.id).toBe(before.id);
+    expect(after.dynasties.find((d) => d.id === PLAYER_DYNASTY_ID)?.houseName).toBe("Velmar");
+    expect(await host.saves.listSaves()).toEqual([]);
+
+    host.tickOnce();
+    await guestA.next((m) => m.type === "snapshot");
+    await guestB.next((m) => m.type === "snapshot");
+
+    for (const [guest, welcome, rivalToken] of [
+      [guestA, welcomeA, welcomeB.reconnectToken],
+      [guestB, welcomeB, welcomeA.reconnectToken],
+    ] as const) {
+      const wire = JSON.stringify(guest.received);
+      expect(wire).not.toContain(String(SECRET));
+      expect(wire).not.toContain(rivalToken as string);
+      const keys = allKeys(guest.received.map((m) => m.view ?? null));
+      for (const banned of ["secret", "secretBag", "unrevealedDisaster", "reconnectToken"]) expect(keys.has(banned)).toBe(false);
+      for (const msg of guest.received.filter((m) => m.view)) {
+        const view = msg.view as { viewerDynastyId: string; dynasties: { id: string; ownSecretBag: unknown }[] };
+        expect(view.viewerDynastyId).toBe(welcome.seatId);
+        for (const d of view.dynasties) {
+          if (d.id !== welcome.seatId) expect(d.ownSecretBag).toBeNull();
+        }
+      }
+    }
+  });
+});
+
+describe("Test 4: atomic SaveStore with .prev recovery", () => {
+  it("writes meta+world atomically, recovers from .prev, and lists only .meta.json", async () => {
+    const dir = path.join(tmp, "store");
+    const store = new SaveStore(dir);
+    const w1 = createInitialWorld({ secret: 7, playerHouseName: "Velmar" });
+    const w2 = stepWorld(w1, 90);
+
+    await store.save("chronicle1", w1);
+    await store.save("chronicle1", w2);
+    const files = (await fsp.readdir(dir)).sort();
+    expect(files).toEqual([
+      "chronicle1.meta.json",
+      "chronicle1.meta.json.prev",
+      "chronicle1.world.json",
+      "chronicle1.world.json.prev",
+    ]);
+    expect((await store.loadSave("chronicle1")).world.minute).toBe(w2.minute);
+
+    // Truncated primary world -> automatic fallback to the previous good save.
+    const worldFile = path.join(dir, "chronicle1.world.json");
+    const full = await fsp.readFile(worldFile, "utf8");
+    await fsp.writeFile(worldFile, full.slice(0, Math.floor(full.length / 2)));
+    const recovered = await store.loadSave("chronicle1");
+    expect(recovered.recoveredFromPrev).toBe(true);
+    expect(recovered.world.minute).toBe(w1.minute);
+    expect(recovered.world.secret).toBe(7);
+
+    // Schema-invalid (but parseable) primary also falls back.
+    await fsp.writeFile(worldFile, JSON.stringify({ ...w2, townId: "elsewhere" }));
+    expect((await store.loadSave("chronicle1")).recoveredFromPrev).toBe(true);
+
+    // listSaves never touches the heavy world payloads.
+    await store.save("second", w1);
+    await fsp.rm(path.join(dir, "second.world.json"));
+    await fsp.writeFile(path.join(dir, "junk.meta.json"), "{not json");
+    const readSpy = vi.spyOn(fsp, "readFile");
+    const list = await store.listSaves();
+    const readPaths = readSpy.mock.calls.map(([p]) => String(p));
+    expect(readPaths.length).toBeGreaterThan(0);
+    expect(readPaths.every((p) => /\.meta\.json(\.prev)?$/.test(p))).toBe(true);
+    expect(list.map((m) => m.slot).sort()).toEqual(["chronicle1", "second"]);
+    const meta = list.find((m) => m.slot === "chronicle1")!;
+    expect(meta).toMatchObject({ townId: "kronburg", houseName: "Velmar", version: GUILDMARK_VERSION, minute: w2.minute });
+  });
+
+  it("rejects path-traversal and device-name slot codes", async () => {
+    const store = new SaveStore(path.join(tmp, "store"));
+    const w = createInitialWorld({ secret: 1 });
+    for (const slot of ["../escape", "..", "a/b", "a\\b", "CON", "nul", "com1", "a:b", "__proto__", "", "x".repeat(65)]) {
+      await expect(store.save(slot, w)).rejects.toThrow();
+      await expect(store.loadSave(slot)).rejects.toThrow();
+    }
+    await expect(fsp.readdir(tmp)).resolves.not.toContain("escape.meta.json");
+  });
+
+  it("is reachable only through the local host channel", async () => {
+    await host.handleLocal({ type: "startGame", houseName: "Velmar" });
+    const saved = nextLocal((m) => m.type === "reply" && m.requestId === 1);
+    await host.handleLocal({ type: "saveGame", requestId: 1, slot: "slot_a" });
+    expect((await saved).ok).toBe(true);
+    const listed = nextLocal((m) => m.type === "reply" && m.requestId === 2);
+    await host.handleLocal({ type: "listSaves", requestId: 2 });
+    expect((await listed).value).toEqual([{ slot: "slot_a", houseName: "Velmar", year: 1412, season: "spring" }]);
+  });
+});
