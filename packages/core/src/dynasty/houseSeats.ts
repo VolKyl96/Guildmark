@@ -1,6 +1,7 @@
 import { GUILD_ADULT_AGE } from "../economy/guilds";
 import type { Vec2, WorkshopKind } from "../nav/types";
 import type { Dynasty, MemberPawn, WorldState } from "../world/types";
+import { ensureWorldHealth } from "./health";
 import type { DynastyMember } from "./traits";
 
 export const MAX_HOUSE_SEATS = 4;
@@ -128,7 +129,7 @@ export function makeTableSeats(
   });
 }
 
-/** Fills Sprint 01 saves (single `hero`, no seats) with pawns, empty votes, and primary seats. */
+/** Fills older saves with pawns, empty votes, primary seats, and member health fields. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
   const dynasties = world.dynasties.map((d0) => {
@@ -140,5 +141,5 @@ export function ensureHouseSeats(world: WorldState): WorldState {
   const tableSeats =
     legacy.tableSeats ??
     dynasties.map((d) => ({ seatId: d.id, dynastyId: d.id, memberId: d.hero.memberId, pocketGold: 0, isHuman: !d.isBot }));
-  return { ...world, dynasties, tableSeats };
+  return ensureWorldHealth({ ...world, dynasties, tableSeats });
 }

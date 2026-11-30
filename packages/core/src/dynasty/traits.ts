@@ -1,5 +1,6 @@
 import type { GuildId, GuildRank } from "../economy/guilds";
 import { m, type Msg, type Sex } from "../i18n/types";
+import type { ActiveCondition } from "./health";
 
 export type TraitId = "golden_hands" | "keen_merchant" | "iron_will" | "sharp_tongue" | "night_fox";
 export type FamilyRole = "master" | "factor" | "envoy" | "warden" | "heir";
@@ -39,6 +40,13 @@ export interface DynastyMember {
   readonly guildRank: GuildRank;
   readonly tradeXp: number;
   readonly assignedWorkshopId?: string;
+  /** 1..100 */
+  readonly health: number;
+  /** 0..10; personal deeds spend it, dawn refills it. */
+  readonly energy: number;
+  /** 1..10 */
+  readonly maxEnergy: number;
+  readonly conditions: readonly ActiveCondition[];
 }
 
 export interface TraitDefinition {

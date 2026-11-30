@@ -8,7 +8,7 @@ import {
 } from "../economy/workshops";
 import { advanceTravel, startTravel } from "../nav/pathfinder";
 import { byId, hiddenRoll } from "../rng/prng";
-import { isWorkshopShiftMinute } from "../time/clock";
+import { isWorkshopShiftMinute, seasonOf, type Season } from "../time/clock";
 import { plotToPlotRoute } from "./routes";
 import { RECENT_SALES_CAP, type Dynasty, type WorldSaleEvent, type WorldState } from "./types";
 
@@ -94,7 +94,8 @@ export function stepWorkshops(world: WorldState): WorldState {
 function chooseShop(
   shopMap: ReadonlyMap<string, Workshop>,
   c: TownCustomer,
-  owners: ReadonlyMap<string, Dynasty>
+  owners: ReadonlyMap<string, Dynasty>,
+  season: Season
 ): Workshop | null {
   let best: Workshop | null = null;
   let bestScore = -Infinity;
@@ -104,7 +105,7 @@ function chooseShop(
     const owner = owners.get(shop.ownerDynastyId);
     if (!owner) continue;
     const route = plotToPlotRoute(c.homePlotId, shop.plotId);
-    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx);
+    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season);
     if (s > bestScore) {
       bestScore = s;
       best = shop;
@@ -124,7 +125,7 @@ export function stepCustomers(world: WorldState): WorldState {
   const customers = world.customers.map((c): TownCustomer => {
     if (c.state === "at_home") {
       if (!shift || world.minute < c.cooldownUntilMinute || c.purseGold <= 0) return c;
-      const shop = chooseShop(shopMap, c, owners);
+      const shop = chooseShop(shopMap, c, owners, seasonOf(world.minute));
       if (!shop) return { ...c, cooldownUntilMinute: world.minute + 60 };
       const travel = startTravel(plotToPlotRoute(c.homePlotId, shop.plotId));
       return { ...c, state: "going_to_shop", targetWorkshopId: shop.id, travel, position: travel.position };

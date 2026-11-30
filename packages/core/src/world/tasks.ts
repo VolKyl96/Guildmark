@@ -1,5 +1,7 @@
 import { computeWorkshopMetrics } from "../economy/workshops";
 import { seatOfMember, setSeatPocket, withPawn } from "../dynasty/houseSeats";
+import { addCondition, hasCondition, nextDawnMinute, withConditions } from "../dynasty/health";
+import type { DynastyMember } from "../dynasty/traits";
 import type { ActiveTask, Dynasty, HeroTaskKind, WorldState } from "./types";
 
 export interface HeroTaskDefinition {
@@ -22,6 +24,27 @@ function replaceDynasty(world: WorldState, next: Dynasty): WorldState {
   return { ...world, dynasties: world.dynasties.map((d) => (d.id === next.id ? next : d)) };
 }
 
+function replaceMember(d: Dynasty, next: DynastyMember): Dynasty {
+  return { ...d, members: d.members.map((mem) => (mem.id === next.id ? next : mem)) };
+}
+
+/** A deed costs 1 energy; spending the last point leaves the member tired until dawn. */
+function spendEnergy(member: DynastyMember, minute: number): DynastyMember {
+  const spent = { ...member, energy: member.energy - 1 };
+  return spent.energy > 0 || hasCondition(spent, "tired")
+    ? spent
+    : addCondition(spent, "tired", minute, nextDawnMinute(minute) - minute);
+}
+
+/** Undoes `spendEnergy`, including the "tired" that this very deed caused. */
+function refundEnergy(member: DynastyMember, startMinute: number): DynastyMember {
+  const restored = withConditions(
+    member,
+    member.conditions.filter((c) => c.id !== "tired" || c.appliedAtMinute !== startMinute)
+  );
+  return { ...restored, energy: Math.min(restored.maxEnergy, restored.energy + 1) };
+}
+
 /**
  * Starts a task for one member's pawn, escrowing gold and raw (workshop -> task).
  * Gold comes from the member's seat pocket when it covers the whole cost, else
@@ -36,7 +59,8 @@ export function startHeroTask(
 ): WorldState {
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
   const pawn = dyn?.pawns.find((p) => p.memberId === memberId);
-  if (!dyn || !pawn || pawn.activeTask) return world;
+  const member = dyn?.members.find((mem) => mem.id === memberId);
+  if (!dyn || !pawn || !member || member.energy < 1 || pawn.activeTask) return world;
   const def = HERO_TASK_DEFINITIONS[kind];
   const seat = seatOfMember(world, dynastyId, memberId);
   const fromPocket = seat !== null && def.escrowGold > 0 && seat.pocketGold >= def.escrowGold;
@@ -65,7 +89,7 @@ export function startHeroTask(
     ...(fromPocket ? { paidFromSeatId: seat.seatId } : {}),
   };
   const next = withPawn(
-    { ...dyn, gold: fromPocket ? dyn.gold : dyn.gold - def.escrowGold },
+    replaceMember({ ...dyn, gold: fromPocket ? dyn.gold : dyn.gold - def.escrowGold }, spendEnergy(member, world.minute)),
     { ...pawn, travel: null, activeTask: task }
   );
   const paid = fromPocket ? setSeatPocket(world, seat.seatId, seat.pocketGold - def.escrowGold) : world;
@@ -80,14 +104,18 @@ export function cancelHeroTask(world: WorldState, dynastyId: string, memberId: s
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
   const pawn = dyn?.pawns.find((p) => p.memberId === memberId);
   const task = pawn?.activeTask;
-  if (!dyn || !pawn || !task || world.minute >= task.endMinute) return world;
+  const member = dyn?.members.find((mem) => mem.id === memberId);
+  if (!dyn || !pawn || !member || !task || world.minute >= task.endMinute) return world;
   const workshops =
     task.escrowRaw > 0 && task.targetWorkshopId !== undefined
       ? world.workshops.map((w) => (w.id === task.targetWorkshopId ? { ...w, rawStock: w.rawStock + task.escrowRaw } : w))
       : world.workshops;
   const seat = world.tableSeats.find((s) => s.seatId === task.paidFromSeatId);
   const refunded = seat ? setSeatPocket(world, seat.seatId, seat.pocketGold + task.escrowGold) : world;
-  const next = withPawn({ ...dyn, gold: seat ? dyn.gold : dyn.gold + task.escrowGold }, { ...pawn, activeTask: null });
+  const next = withPawn(
+    replaceMember({ ...dyn, gold: seat ? dyn.gold : dyn.gold + task.escrowGold }, refundEnergy(member, task.startMinute)),
+    { ...pawn, activeTask: null }
+  );
   return replaceDynasty({ ...refunded, workshops }, next);
 }
 

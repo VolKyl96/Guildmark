@@ -3,6 +3,7 @@ import type { Workshop } from "../economy/workshops";
 import { findWalkRoute, startTravel } from "../nav/pathfinder";
 import { AnyCommandSchema, HOST_COMMAND_TYPES, type AnyCommand } from "../protocol/schemas";
 import { KRONBURG_TOWN } from "../towns/kronburg";
+import { healMember, homeRest } from "./healing";
 import { castHouseVote, runHouseAction } from "./houseVotes";
 import { stepWorld } from "./step";
 import { cancelHeroTask, startHeroTask } from "./tasks";
@@ -41,13 +42,12 @@ export function applyPlayerCommand(
   const resolved = resolveActor(world, actorSeatOrDynastyId);
   if (!resolved) return world;
   const { dynasty: actor, memberId: seatMemberId, seat } = resolved;
+  const heldByPartner = (id: string) =>
+    world.tableSeats.some((s) => s.dynastyId === actor.id && s.isHuman && s.memberId === id && s.seatId !== seat?.seatId);
   /** Own adult pawn; a member bound to ANOTHER human seat of this house is off-limits. */
   const pawnFor = (requested: string | undefined): MemberPawn | null => {
     const id = requested ?? seatMemberId;
-    const taken = world.tableSeats.some(
-      (s) => s.dynastyId === actor.id && s.isHuman && s.memberId === id && s.seatId !== seat?.seatId
-    );
-    return taken ? null : (actor.pawns.find((p) => p.memberId === id) ?? null);
+    return heldByPartner(id) ? null : (actor.pawns.find((p) => p.memberId === id) ?? null);
   };
   const house = (action: HouseVoteAction) => runHouseAction(world, actor.id, seatMemberId, action);
   const ownWorkshop = (id: string): Workshop | null => {
@@ -86,6 +86,13 @@ export function applyPlayerCommand(
     case "cancelHeroTask": {
       const pawn = pawnFor(cmd.memberId);
       return pawn ? cancelHeroTask(world, actor.id, pawn.memberId) : world;
+    }
+    case "healMember":
+      // Paying for a partner's cure is allowed; resting drives their own pawn.
+      return healMember(world, actor, seatMemberId, cmd.memberId ?? seatMemberId, cmd.workshopId);
+    case "homeRest": {
+      const id = cmd.memberId ?? seatMemberId;
+      return heldByPartner(id) ? world : homeRest(world, actor, id);
     }
     case "assignMember": {
       const member = actor.members.find((mem) => mem.id === cmd.memberId);

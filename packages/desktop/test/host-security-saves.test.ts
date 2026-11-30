@@ -313,6 +313,22 @@ describe("Test 4: atomic SaveStore with .prev recovery", () => {
     expect(meta).toMatchObject({ townId: "kronburg", houseName: "Velmar", version: GUILDMARK_VERSION, minute: w3.minute });
   });
 
+  it("refuses saves whose health fields would break the tick loop", async () => {
+    const store = new SaveStore(path.join(tmp, "store"));
+    const w = createInitialWorld({ secret: 1 });
+    const bad = [
+      { conditions: [{ id: "__proto__", appliedAtMinute: 0, expiresAtMinute: null }] },
+      { conditions: "fever" },
+      { health: 1000 },
+      { energy: -1 },
+    ];
+    for (const [i, patch] of bad.entries()) {
+      const dynasties = w.dynasties.map((d) => ({ ...d, members: d.members.map((m) => ({ ...m, ...patch })) }));
+      await store.save(`bad${i}`, { ...w, dynasties } as unknown as typeof w);
+      await expect(store.loadSave(`bad${i}`)).rejects.toThrow();
+    }
+  });
+
   it("rejects path-traversal and device-name slot codes", async () => {
     const store = new SaveStore(path.join(tmp, "store"));
     const w = createInitialWorld({ secret: 1 });

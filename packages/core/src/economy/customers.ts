@@ -1,3 +1,4 @@
+import type { Season } from "../time/clock";
 import type { TravelState, Vec2, WorkshopKind } from "../nav/types";
 import type { Dynasty } from "../world/types";
 import type { Workshop, WorkshopPolicy } from "./workshops";
@@ -20,6 +21,9 @@ export interface TownCustomer {
   readonly state: CustomerState;
   readonly cooldownUntilMinute: number;
 }
+
+/** Winter fevers and chills draw townsfolk to the apothecary. */
+export const WINTER_APOTHECARY_BONUS = 1.5;
 
 export interface StratumProfile {
   /** Price the stratum considers "fair" for a typical purchase. */
@@ -92,12 +96,14 @@ export const STRATUM_PROFILES: Readonly<Record<CustomerStratum, StratumProfile>>
  *       + policyAffinity + kindAffinity
  *       + renown * 0.02
  *       - distancePx / distanceTolerance
+ *       + winter apothecary bonus
  */
 export function scoreShop(
   shop: Workshop,
   owner: Pick<Dynasty, "guildmarkRank" | "renown">,
   stratum: CustomerStratum,
-  distancePx: number
+  distancePx: number,
+  season?: Season
 ): number {
   const p = STRATUM_PROFILES[stratum];
   if (shop.finishedStock <= 0) return -Infinity;
@@ -115,6 +121,7 @@ export function scoreShop(
     (p.kindAffinity[shop.kind] ?? 0) +
     owner.renown * 0.02 -
     wornPenalty -
-    distancePx / p.distanceTolerancePx
+    distancePx / p.distanceTolerancePx +
+    (season === "winter" && shop.kind === "apothecary" ? WINTER_APOTHECARY_BONUS : 0)
   );
 }

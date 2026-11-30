@@ -2,7 +2,10 @@ import { promises as fsp } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
+  CONDITION_IDS,
   GUILDMARK_VERSION,
+  MAX_HEALTH,
+  MIN_HEALTH,
   SafeIdSchema,
   SEASONS,
   chronicleYearOf,
@@ -38,6 +41,25 @@ export type SaveMeta = z.infer<typeof SaveMetaSchema>;
 const IdObject = z.object({ id: SafeIdSchema }).passthrough();
 const MAX_ENTITIES = 4096;
 
+const EnergyValue = z.number().finite().int().min(0).max(10);
+const MinuteValue = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
+/** Health fields are optional so older saves still load (`ensureHouseSeats` backfills them). */
+const SavedMember = IdObject.extend({
+  health: z.number().finite().int().min(MIN_HEALTH).max(MAX_HEALTH).optional(),
+  energy: EnergyValue.optional(),
+  maxEnergy: EnergyValue.min(1).optional(),
+  conditions: z
+    .array(
+      z.object({
+        id: z.enum(CONDITION_IDS as [string, ...string[]]),
+        appliedAtMinute: MinuteValue,
+        expiresAtMinute: MinuteValue.nullable(),
+      })
+    )
+    .max(CONDITION_IDS.length)
+    .optional(),
+});
+
 /** Bounded structural validation of a persisted `WorldState`. */
 export const SavedWorldSchema = z
   .object({
@@ -57,7 +79,7 @@ export const SavedWorldSchema = z
         IdObject.extend({
           houseName: z.string().min(1).max(80),
           gold: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
-          members: z.array(IdObject).max(MAX_ENTITIES),
+          members: z.array(SavedMember).max(MAX_ENTITIES),
           hero: z.object({ memberId: SafeIdSchema }).passthrough(),
           secretBag: z.object({}).passthrough(),
         })

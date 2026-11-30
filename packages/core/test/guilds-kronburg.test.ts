@@ -19,6 +19,7 @@ import {
   WORKSHOP_KINDS,
   WORKSHOP_RECIPES,
   type DynastyMember,
+  DEFAULT_HEALTH_FIELDS,
 } from "../src/index";
 
 const member = (over: Partial<DynastyMember>): DynastyMember => ({
@@ -29,6 +30,7 @@ const member = (over: Partial<DynastyMember>): DynastyMember => ({
   role: "master",
   traits: [],
   isHead: true,
+  ...DEFAULT_HEALTH_FIELDS,
   guild: null,
   guildRank: 0,
   tradeXp: 0,

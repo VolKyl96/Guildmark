@@ -69,18 +69,18 @@
 - `src/i18n/uk.ts`, `src/i18n/en.ts`
 - `test/health-conditions.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Створити `src/dynasty/health.ts`:
+- [x] **Крок 1:** Створити `src/dynasty/health.ts`:
   - Додати кожному `DynastyMember` поля `health: number` (`0..100`, старт `100`), `energy: number`, `maxEnergy: number` (базово `6`, коригується рисами й станами) та `conditions: readonly ActiveCondition[]`.
   - Визначити таблицю станів `ConditionId`:
     - *Втома:* `"tired"`, `"exhausted"` (знижують `maxEnergy` та темп особистої праці; `"exhausted"` знімає здоров'я щоранку).
     - *Хвороби:* `"fever"` (лихоманка), `"flux"` (літня недуга), `"chill"` (зимова застуда в холодному домі) — щоранку знімають `health`, урізають працю й мають шанс природного одужання або миттєвого зцілення ліками/лікарем.
     - *Травми:* `"bruised"`, `"wounded"`.
     - *Настрій і Благословення (`boons`):* `"rested"`, `"cherished"`, `"blessed"` (`+1` до енергії та переговорів).
-- [ ] **Крок 2:** Інтегрувати світанковий цикл здоров'я в `world/step.ts` та клініку **Аптеки (`apothecary`)**:
+- [x] **Крок 2:** Інтегрувати світанковий цикл здоров'я в `world/step.ts` та клініку **Аптеки (`apothecary`)**:
   - На світанку (`06:00`) кожен персонаж відновлює `energy` пропорційно до справності й рівня Родинного Будинку, застосовує ефекти активних хвороб до `health` (детерміновано через `hiddenRoll(world.secret, ...)`, з пониженим ризиком захворіти для риси `"iron_will"` та теплого дому).
   - Будівля `"apothecary"` Купецької гільдії може працювати як виробник ліків (`remedies` із `herbs`) і приймати пацієнтів-містян та гравців (особливо вигідно взимку!), переказуючи плату за лікування чесно між гаманцями та скарбницею.
-- [ ] **Крок 3:** Інваріантні тести `test/health-conditions.test.ts` (коректне зняття й лікування `fever` / `wounded` в Аптеці та вдома, збереження `totalWorldGold` при оплаті лікаря, детермінізм світанкових кидків).
-- [ ] **Крок 4:** Коміт `feat(core): implement character Health, Energy, Conditions, and Apothecary clinic healing`.
+- [x] **Крок 3:** Інваріантні тести `test/health-conditions.test.ts` (коректне зняття й лікування `fever` / `wounded` в Аптеці та вдома, збереження `totalWorldGold` при оплаті лікаря, детермінізм світанкових кидків).
+- [x] **Крок 4:** Коміт `feat(core): implement character Health, Energy, Conditions, and Apothecary clinic healing`.
 
 ---
 

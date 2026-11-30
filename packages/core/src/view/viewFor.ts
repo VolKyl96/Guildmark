@@ -92,6 +92,10 @@ function viewMember(mem: DynastyMember): DynastyMember {
     guild: mem.guild,
     guildRank: mem.guildRank,
     tradeXp: mem.tradeXp,
+    health: mem.health,
+    energy: mem.energy,
+    maxEnergy: mem.maxEnergy,
+    conditions: mem.conditions.map((c) => ({ id: c.id, appliedAtMinute: c.appliedAtMinute, expiresAtMinute: c.expiresAtMinute })),
     ...(mem.assignedWorkshopId !== undefined ? { assignedWorkshopId: mem.assignedWorkshopId } : {}),
   };
 }

@@ -1,3 +1,4 @@
+import { memberWorkEfficiency } from "../dynasty/health";
 import type { Msg } from "../i18n/types";
 import type { WorkshopKind } from "../nav/types";
 import { isWorkshopShiftMinute } from "../time/clock";
@@ -140,10 +141,15 @@ export function computeWorkshopMetrics(
   const traitPrice = hasTrait("keen_merchant") ? 1.1 : 1;
   const traditionQuality = ownerDynasty.traditions.includes("steel_stamp") ? 0.5 : 0;
 
+  // Average health efficiency of the assigned masters; exactly 1 when healthy or unstaffed.
+  const efficiency = assigned.length
+    ? assigned.reduce((sum, mem) => sum + memberWorkEfficiency(mem), 0) / assigned.length
+    : 1;
+
   const wornFactor = workshop.wear >= WORN_THRESHOLD ? 1.5 : 1;
   const batchMinutes = Math.max(
     5,
-    (profile.batchMinutes * POLICY_BATCH_FACTOR[workshop.policy] * wornFactor) / (1 + throughput)
+    (profile.batchMinutes * POLICY_BATCH_FACTOR[workshop.policy] * wornFactor) / ((1 + throughput) * efficiency)
   );
   const outputUnits = Math.max(1, profile.outputUnits + POLICY_OUTPUT_DELTA[workshop.policy]);
   const qualityStamp = clamp(

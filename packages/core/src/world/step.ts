@@ -1,3 +1,4 @@
+import { stepDawnHealth } from "../dynasty/health";
 import { withPawns } from "../dynasty/houseSeats";
 import { MAX_WEAR } from "../economy/workshops";
 import { advanceTravel } from "../nav/pathfinder";
@@ -70,7 +71,7 @@ function stepDisaster(world: WorldState): WorldState {
 
 function stepOneMinute(world0: WorldState): WorldState {
   let world: WorldState = { ...world0, minute: world0.minute + 1 };
-  if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = payDawnStipends(world);
+  if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = stepDawnHealth(payDawnStipends(world));
   world = expireHouseVotes(world);
   world = completeDueHeroTasks(world);
   world = stepHeroes(world);

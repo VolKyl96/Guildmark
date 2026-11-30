@@ -5,6 +5,7 @@ import {
   DEFAULT_POCKET_GOLD,
   type HouseSeatCount,
 } from "../dynasty/houseSeats";
+import { DEFAULT_HEALTH_FIELDS } from "../dynasty/health";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import { CUSTOMER_STRATA, STRATUM_PROFILES, type CustomerStratum, type TownCustomer } from "../economy/customers";
 import { GUILD_RANK_DEFS, ORIGIN_DEFS, type GuildId, type GuildRank, type OriginId } from "../economy/guilds";
@@ -48,7 +49,7 @@ interface HouseSeed {
   readonly renown: number;
   readonly guildmarkRank: number;
   readonly traditions: readonly TraditionId[];
-  readonly members: readonly DynastyMember[];
+  readonly members: readonly Omit<DynastyMember, keyof typeof DEFAULT_HEALTH_FIELDS>[];
   readonly isBot: boolean;
 }
 
@@ -253,9 +254,11 @@ function makeCustomers(secret: number): TownCustomer[] {
 }
 
 function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
-  const pawns = makePawns(seed.members, plotDoorway(seed.manorPlotId));
+  const members: DynastyMember[] = seed.members.map((mem) => ({ ...mem, ...DEFAULT_HEALTH_FIELDS }));
+  const pawns = makePawns(members, plotDoorway(seed.manorPlotId));
   return {
     ...seed,
+    members,
     hero: pawns[0],
     pawns,
     houseVotes: [],

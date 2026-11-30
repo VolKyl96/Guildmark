@@ -104,6 +104,13 @@ export const CastHouseVoteCommandSchema = z
   .object({ type: z.literal("castHouseVote"), voteId: SafeIdSchema, vote: z.enum(["yes", "no"]) })
   .strict();
 
+export const HealMemberCommandSchema = z
+  .object({ type: z.literal("healMember"), memberId: SafeIdSchema.optional(), workshopId: SafeIdSchema.optional() })
+  .strict();
+export const HomeRestCommandSchema = z
+  .object({ type: z.literal("homeRest"), memberId: SafeIdSchema.optional() })
+  .strict();
+
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
   SetPriceCommandSchema,
@@ -116,6 +123,8 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   BreakPactCommandSchema,
   FoundWorkshopCommandSchema,
   CastHouseVoteCommandSchema,
+  HealMemberCommandSchema,
+  HomeRestCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 
