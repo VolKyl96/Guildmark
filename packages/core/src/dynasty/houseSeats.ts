@@ -1,8 +1,10 @@
 import { initialMarket, type TownMarketState } from "../economy/market";
 import type { SlotIndex, Workshop } from "../economy/workshops";
+import type { CaravanExpedition } from "../economy/caravans";
 import { deriveCivicRank } from "../economy/freeman";
 import { GUILD_ADULT_AGE, ORIGIN_DEFS } from "../economy/guilds";
 import type { Vec2, WorkshopKind } from "../nav/types";
+import type { CaravanOrder } from "../world/stepCaravans";
 import type { Dynasty, MemberPawn, WorldState } from "../world/types";
 import { ensureWorldHealth } from "./health";
 import { DEFAULT_HOMESTEAD, type HomeLevel, type HomesteadState, type RoomId } from "./homestead";
@@ -36,6 +38,7 @@ export type HouseVoteAction =
   | { readonly kind: "breakPact"; readonly pactId: string }
   | { readonly kind: "upgradeHome"; readonly targetLevel: HomeLevel }
   | { readonly kind: "buildHomeRoom"; readonly roomId: RoomId }
+  | ({ readonly kind: "dispatchCaravan" } & CaravanOrder)
   | { readonly kind: "treasurySpend"; readonly amountGold: number; readonly reason: string };
 
 export interface HouseVoteProposal {
@@ -165,7 +168,7 @@ function withMasterSlot(w: Workshop): Workshop {
   return w.slots.length === 4 ? w : { ...w, slots: [a, b, c, d] };
 }
 
-/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, and member health, Guildmark and merchant fields, 4-slot yards and the market. */
+/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, and member health, Guildmark and merchant fields, 4-slot yards, the market and caravans. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
   const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map((d0) => {
@@ -179,5 +182,6 @@ export function ensureHouseSeats(world: WorldState): WorldState {
     dynasties.map((d) => ({ seatId: d.id, dynastyId: d.id, memberId: d.hero.memberId, pocketGold: 0, isHuman: !d.isBot }));
   const workshops = world.workshops.map(withMasterSlot);
   const market = (world as { market?: TownMarketState }).market ?? initialMarket();
-  return ensureWorldHealth({ ...world, dynasties, tableSeats, workshops, market });
+  const caravans = (world as { caravans?: readonly CaravanExpedition[] }).caravans ?? [];
+  return ensureWorldHealth({ ...world, dynasties, tableSeats, workshops, market, caravans });
 }

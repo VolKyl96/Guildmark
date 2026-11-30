@@ -1,6 +1,7 @@
 import type { HomesteadState } from "../dynasty/homestead";
 import type { HouseVoteProposal, TableSeat } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
+import type { CaravanExpedition } from "../economy/caravans";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { GuildId, OriginId } from "../economy/guilds";
@@ -135,6 +136,8 @@ export interface WorldState {
   readonly tableSeats: readonly TableSeat[];
   readonly workshops: readonly Workshop[];
   readonly market: TownMarketState;
+  /** Distant trade expeditions on the road or abroad. */
+  readonly caravans: readonly CaravanExpedition[];
   readonly customers: readonly TownCustomer[];
   readonly pacts: readonly Pact[];
   readonly recentSales: readonly WorldSaleEvent[];
@@ -143,7 +146,7 @@ export interface WorldState {
 
 /**
  * Conserved total: treasury + dynasty gold + pawn task escrow + house-vote escrow
- * + seat pockets + customer purses. `hero` mirrors a pawn, so it is not summed.
+ * + seat pockets + customer purses + caravan escrows. `hero` mirrors a pawn, so it is not summed.
  */
 export function totalWorldGold(world: WorldState): number {
   let total = world.townTreasuryGold;
@@ -157,6 +160,9 @@ export function totalWorldGold(world: WorldState): number {
   }
   for (const c of world.customers) {
     total += c.purseGold;
+  }
+  for (const c of world.caravans) {
+    total += c.tollEscrowGold + c.payoutEscrowGold;
   }
   return total;
 }

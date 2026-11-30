@@ -2,6 +2,9 @@ import { promises as fsp } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
+  CARAVAN_PHASES,
+  DistantCityIdSchema,
+  MAX_CARAVAN_UNITS,
   CONDITION_IDS,
   GOOD_IDS,
   GoodIdSchema,
@@ -112,6 +115,39 @@ const SavedSeasonalOrders = z
 /** Older yards have 3 slots (`ensureHouseSeats` adds the 4th). */
 const SavedWorkshop = IdObject.extend({ slots: z.array(SafeIdSchema.nullable()).min(3).max(4) });
 
+const CoinValue = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const SavedPoint = z.object({ x: z.number().finite(), y: z.number().finite() });
+const SavedSegment = z
+  .object({ from: SavedPoint, to: SavedPoint, lengthPx: z.number().finite(), speedFactor: z.number().finite() })
+  .passthrough();
+const SavedTravel = z
+  .object({
+    route: z.object({ segments: z.array(SavedSegment).max(MAX_ENTITIES) }).passthrough(),
+    segIndex: z.number().finite().int().min(0),
+    segOffsetPx: z.number().finite().min(0),
+    position: SavedPoint,
+    done: z.boolean(),
+    passedTriggers: z.array(z.string().max(64)).max(MAX_ENTITIES),
+  })
+  .passthrough();
+/** The tick loop walks these carts and settles their escrows, so malformed ones must not load. */
+const SavedCaravan = z.object({
+  id: SafeIdSchema,
+  ownerDynastyId: SafeIdSchema,
+  tradingHouseId: SafeIdSchema,
+  cityId: DistantCityIdSchema,
+  cargoGood: GoodIdSchema,
+  units: z.number().finite().int().min(1).max(MAX_CARAVAN_UNITS),
+  armedGuard: z.boolean(),
+  phase: z.enum(CARAVAN_PHASES),
+  position: SavedPoint,
+  travel: SavedTravel.nullable(),
+  abroadRemainingMinutes: MinuteValue,
+  tollEscrowGold: CoinValue,
+  payoutEscrowGold: CoinValue,
+  ambushed: z.boolean(),
+});
+
 /** Bounded structural validation of a persisted `WorldState`. */
 export const SavedWorldSchema = z
   .object({
@@ -149,6 +185,8 @@ export const SavedWorldSchema = z
       .max(16),
     workshops: z.array(SavedWorkshop).max(MAX_ENTITIES),
     market: SavedMarket.optional(),
+    // Optional so older saves still load (`ensureHouseSeats` backfills it).
+    caravans: z.array(SavedCaravan).max(MAX_ENTITIES).optional(),
     customers: z.array(IdObject).max(MAX_ENTITIES),
     pacts: z.array(IdObject).max(MAX_ENTITIES),
     recentSales: z.array(IdObject).max(MAX_ENTITIES),

@@ -8,6 +8,7 @@ import { DAY_START_MINUTE, MINUTES_PER_DAY, minuteOfDay } from "../time/clock";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { rollSeasonDisaster, seasonIndexOf } from "./disaster";
 import { plotDistrict } from "./routes";
+import { stepCaravans } from "./stepCaravans";
 import { payDawnStipends, stepCustomers, stepWorkshops } from "./stepEconomy";
 import { expireHouseVotes } from "./houseVotes";
 import { completeDueHeroTasks } from "./tasks";
@@ -84,6 +85,7 @@ function stepOneMinute(world0: WorldState): WorldState {
   world = expireHouseVotes(world);
   world = completeDueHeroTasks(world);
   world = stepHeroes(world);
+  world = stepCaravans(world);
   world = stepWorkshops(world);
   world = stepCustomers(world);
   world = stepDisaster(world);

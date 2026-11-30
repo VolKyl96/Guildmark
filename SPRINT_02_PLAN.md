@@ -163,11 +163,11 @@
 - `src/world/commands.ts`, `src/protocol/schemas.ts`, `src/view/viewFor.ts`
 - `test/caravans-escrow.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Описати 4 зовнішні міста Далекого Торгу (*Зоннвік*, *Зільберґрат*, *Драйфурт*, *Кайзерштадт*) та розрахунок **Бару Спреду Вигоди** `quoteCaravanSpread(...)`.
+- [x] **Крок 1:** Описати 4 зовнішні міста Далекого Торгу (*Зоннвік*, *Зільберґрат*, *Драйфурт*, *Кайзерштадт*) та розрахунок **Бару Спреду Вигоди** `quoteCaravanSpread(...)`.
   - Зробити спорядження далеких караванів ключовою перевагою **Купецької Гільдії (`"trading_house"`)** — купці скуповують на ринку Кронбурга інструменти, сукно, хліб і ель інших гільдій та вивозять їх із високою маржею або привозять дефіцитну сировину!
-- [ ] **Крок 2:** Реалізувати фізичний рух обозу `CaravanExpedition` (`departing_to_gate` → Імперська брама `gate_imperial` з оплатою мита → `abroad` із `hiddenRoll` на розбійників без охорони → `returning_from_gate` до воріт Торгового дому) зі 100% збереженням `totalWorldGold(world)` через `payoutEscrowGold` і захистом чужих трюмів у `viewFor.ts`.
-- [ ] **Крок 3:** Інваріантні тести `test/caravans-escrow.test.ts` (збереження золота на всіх фазах обозу, включно з розбійниками, фаззинг Zod-схем, відсутність витоків у `viewFor`).
-- [ ] **Крок 4:** Коміт `feat(core): add Merchant Guild Distant Trade caravans across 4 cities with gate tolls and conserved escrow`.
+- [x] **Крок 2:** Реалізувати фізичний рух обозу `CaravanExpedition` (`departing_to_gate` → Імперська брама `gate_imperial` з оплатою мита → `abroad` із `hiddenRoll` на розбійників без охорони → `returning_from_gate` до воріт Торгового дому) зі 100% збереженням `totalWorldGold(world)` через `payoutEscrowGold` і захистом чужих трюмів у `viewFor.ts`.
+- [x] **Крок 3:** Інваріантні тести `test/caravans-escrow.test.ts` (збереження золота на всіх фазах обозу, включно з розбійниками, фаззинг Zod-схем, відсутність витоків у `viewFor`).
+- [x] **Крок 4:** Коміт `feat(core): add Merchant Guild Distant Trade caravans across 4 cities with gate tolls and conserved escrow`.
 
 ---
 

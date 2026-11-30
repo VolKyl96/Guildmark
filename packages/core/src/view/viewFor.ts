@@ -1,6 +1,7 @@
 import type { HomesteadState } from "../dynasty/homestead";
 import { resolveActor, type HouseVoteAction, type HouseVoteProposal } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
+import type { CaravanExpedition } from "../economy/caravans";
 import type { TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { OriginId } from "../economy/guilds";
@@ -69,6 +70,17 @@ export interface TableSeatView {
   readonly pocketGold: number | null;
 }
 
+type CaravanManifest = Pick<
+  CaravanExpedition,
+  "cityId" | "cargoGood" | "units" | "payoutEscrowGold" | "tollEscrowGold" | "abroadRemainingMinutes" | "ambushed"
+>;
+
+export interface CaravanView
+  extends Pick<CaravanExpedition, "id" | "ownerDynastyId" | "tradingHouseId" | "phase" | "position" | "travel" | "armedGuard"> {
+  /** ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly ownManifest: CaravanManifest | null;
+}
+
 export interface PlayerWorldView {
   readonly id: string;
   readonly townId: "kronburg";
@@ -82,6 +94,7 @@ export interface PlayerWorldView {
   readonly dynasties: readonly DynastyView[];
   readonly workshops: readonly Workshop[];
   readonly market: TownMarketState;
+  readonly caravans: readonly CaravanView[];
   readonly customers: readonly TownCustomer[];
   readonly pacts: readonly Pact[];
   readonly recentSales: readonly WorldSaleEvent[];
@@ -154,6 +167,15 @@ function viewAction(a: HouseVoteAction): HouseVoteAction {
       return { kind: a.kind, targetLevel: a.targetLevel };
     case "buildHomeRoom":
       return { kind: a.kind, roomId: a.roomId };
+    case "dispatchCaravan":
+      return {
+        kind: a.kind,
+        tradingHouseId: a.tradingHouseId,
+        cityId: a.cityId,
+        cargoGood: a.cargoGood,
+        units: a.units,
+        armedGuard: a.armedGuard,
+      };
     case "treasurySpend":
       return { kind: a.kind, amountGold: a.amountGold, reason: a.reason };
   }
@@ -235,6 +257,30 @@ function viewWorkshop(w: Workshop): Workshop {
   };
 }
 
+function viewCaravan(c: CaravanExpedition, viewerDynastyId: string | null): CaravanView {
+  return {
+    id: c.id,
+    ownerDynastyId: c.ownerDynastyId,
+    tradingHouseId: c.tradingHouseId,
+    phase: c.phase,
+    position: viewVec(c.position),
+    travel: c.travel,
+    armedGuard: c.armedGuard,
+    ownManifest:
+      c.ownerDynastyId === viewerDynastyId
+        ? {
+            cityId: c.cityId,
+            cargoGood: c.cargoGood,
+            units: c.units,
+            payoutEscrowGold: c.payoutEscrowGold,
+            tollEscrowGold: c.tollEscrowGold,
+            abroadRemainingMinutes: c.abroadRemainingMinutes,
+            ambushed: c.ambushed,
+          }
+        : null,
+  };
+}
+
 function viewCustomer(c: TownCustomer): TownCustomer {
   return {
     id: c.id,
@@ -292,6 +338,7 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
     dynasties: world.dynasties.map((d) => viewDynasty(d, viewerDynastyId)),
     workshops: world.workshops.map(viewWorkshop),
     market: { stocks: viewGoods(world.market.stocks) as TownMarketState["stocks"] },
+    caravans: world.caravans.map((c) => viewCaravan(c, viewerDynastyId)),
     customers: world.customers.map(viewCustomer),
     pacts: world.pacts.map(viewPact),
     recentSales: world.recentSales.map((s) => ({

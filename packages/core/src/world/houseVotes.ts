@@ -13,6 +13,7 @@ import { canDynastyOperateKind, maxGuildRankForKind } from "../economy/guilds";
 import { getSlotOptionById } from "../economy/workshops";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { makeWorkshop } from "./create";
+import { caravanDispatchQuote, launchCaravan } from "./stepCaravans";
 import type { Dynasty, WorldState } from "./types";
 
 export const FOUND_WORKSHOP_COST_GOLD = 120;
@@ -51,13 +52,15 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
     }
     case "buildHomeRoom":
       return nextRoomBuild(dyn.homestead, action.roomId)?.costGold ?? null;
+    case "dispatchCaravan":
+      return caravanDispatchQuote(world, dyn, action)?.totalOutlayGold ?? null;
     case "treasurySpend":
       return action.amountGold;
   }
 }
 
-/** Effects only (gold already settled). */
-function applyEffects(world: WorldState, dyn: Dynasty, action: HouseVoteAction): WorldState {
+/** Effects only (gold already settled). `before` is the world the price was checked against. */
+function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, action: HouseVoteAction): WorldState {
   switch (action.kind) {
     case "foundWorkshop": {
       const plot = KRONBURG_TOWN.plots.find((p) => p.id === action.plotId)!;
@@ -92,6 +95,8 @@ function applyEffects(world: WorldState, dyn: Dynasty, action: HouseVoteAction):
       const { tier } = nextRoomBuild(dyn.homestead, action.roomId)!;
       return replaceDynasty(world, { ...dyn, homestead: withRoom(dyn.homestead, action.roomId, tier) });
     }
+    case "dispatchCaravan":
+      return launchCaravan(world, dyn, action, caravanDispatchQuote(before, dyn, action)!);
     case "treasurySpend":
       return world;
   }
@@ -103,7 +108,7 @@ function performHouseAction(world: WorldState, dynastyId: string, action: HouseV
   const cost = dyn ? actionCost(world, dyn, action) : null;
   if (!dyn || cost === null || dyn.gold < cost) return world;
   const paid = { ...dyn, gold: dyn.gold - cost };
-  return applyEffects(replaceDynasty({ ...world, townTreasuryGold: world.townTreasuryGold + cost }, paid), paid, action);
+  return applyEffects(world, replaceDynasty({ ...world, townTreasuryGold: world.townTreasuryGold + cost }, paid), paid, action);
 }
 
 /**

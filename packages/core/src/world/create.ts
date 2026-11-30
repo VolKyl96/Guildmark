@@ -334,6 +334,7 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     tableSeats: makeTableSeats(dynasties, PLAYER_DYNASTY_ID, seatCount),
     workshops,
     market: initialMarket(),
+    caravans: [],
     customers: makeCustomers(secret),
     pacts,
     recentSales: [],

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROOM_IDS } from "../dynasty/homestead";
+import { DISTANT_CITY_IDS, MAX_CARAVAN_UNITS } from "../economy/caravans";
 import { GOOD_IDS, type GoodId } from "../economy/goods";
 import { MAX_ORDER_UNITS } from "../economy/market";
 import { SEASONS } from "../time/clock";
@@ -51,6 +52,7 @@ export const OriginIdSchema = z.enum(["yeomen", "craftsmen", "merchants", "noble
 export const GoodIdSchema = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 export const SeasonSchema = z.enum(SEASONS);
 export const RoomIdSchema = z.enum(ROOM_IDS);
+export const DistantCityIdSchema = z.enum(DISTANT_CITY_IDS);
 export const FamilyRoleSchema = z.enum(["master", "factor", "envoy", "warden", "heir"]);
 
 /** `memberId` picks one of the actor's own adult pawns (default: the seat's bound member). */
@@ -141,6 +143,17 @@ export const ClearSeasonalOrderCommandSchema = z
   .object({ type: z.literal("clearSeasonalOrder"), goodId: GoodIdSchema })
   .strict();
 
+export const DispatchCaravanCommandSchema = z
+  .object({
+    type: z.literal("dispatchCaravan"),
+    tradingHouseId: SafeIdSchema,
+    cityId: DistantCityIdSchema,
+    cargoGood: GoodIdSchema,
+    units: z.number().finite().int().min(1).max(MAX_CARAVAN_UNITS),
+    armedGuard: z.boolean(),
+  })
+  .strict();
+
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
   SetPriceCommandSchema,
@@ -161,6 +174,7 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   StockWinterCellarCommandSchema,
   SetSeasonalOrderCommandSchema,
   ClearSeasonalOrderCommandSchema,
+  DispatchCaravanCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

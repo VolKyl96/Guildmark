@@ -376,6 +376,35 @@ describe("Test 4: atomic SaveStore with .prev recovery", () => {
     }
   });
 
+  it("round-trips in-flight caravans and caravan votes, and rejects malformed caravans", async () => {
+    const store = new SaveStore(path.join(tmp, "caravans"));
+    const base = createInitialWorld({ secret: 1 });
+    const rich = { ...base, dynasties: base.dynasties.map((d) => ({ ...d, gold: 900 })) };
+    const action = {
+      tradingHouseId: "wk_market_trading", cityId: "sonnvik" as const, cargoGood: "ale" as const, units: 4, armedGuard: true,
+    };
+    const sent = stepWorld(applyPlayerCommand(rich, "dyn_goldscale", { type: "dispatchCaravan", ...action }), 3);
+    expect(sent.caravans.length).toBe(1);
+    const vote = {
+      id: "vote:x:1:0", proposerMemberId: "m", escrowGold: 120, createdAtMinute: 1, expiresAtMinute: 99,
+      yesMemberIds: [], noMemberIds: [], action: { kind: "dispatchCaravan" as const, ...action },
+    };
+    const w = { ...sent, dynasties: sent.dynasties.map((d) => (d.id === "dyn_goldscale" ? { ...d, houseVotes: [vote] } : d)) };
+    await store.save("trip", w);
+    expect((await store.loadSave("trip")).world).toEqual(w);
+
+    const { caravans: _c, ...old } = base;
+    await store.save("old", old as typeof base);
+    expect(ensureHouseSeats((await store.loadSave("old")).world).caravans).toEqual([]);
+
+    const bad = [{ cityId: "__proto__" }, { phase: "lost" }, { payoutEscrowGold: -1 }, { travel: { done: false } }, { units: 99 }];
+    for (const [i, patch] of bad.entries()) {
+      const caravans = w.caravans.map((c) => ({ ...c, ...patch }));
+      await store.save(`badcart${i}`, { ...w, caravans } as unknown as typeof w);
+      await expect(store.loadSave(`badcart${i}`)).rejects.toThrow();
+    }
+  });
+
   it("rejects path-traversal and device-name slot codes", async () => {
     const store = new SaveStore(path.join(tmp, "store"));
     const w = createInitialWorld({ secret: 1 });

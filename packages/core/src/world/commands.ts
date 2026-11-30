@@ -86,6 +86,10 @@ export function applyPlayerCommand(
         : world;
     case "buildHomeRoom":
       return house({ kind: "buildHomeRoom", roomId: cmd.roomId });
+    case "dispatchCaravan": {
+      const { type: _type, ...order } = cmd;
+      return house({ kind: "dispatchCaravan", ...order });
+    }
     case "repairHome":
       return repairHome(world, actor, seatMemberId);
     case "stockWinterCellar":
