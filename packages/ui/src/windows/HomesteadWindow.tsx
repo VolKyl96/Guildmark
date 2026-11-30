@@ -124,7 +124,7 @@ export function HomesteadWindow() {
       ))}
 
       <Rubric>{t("act.title", locale)}</Rubric>
-      <ActivityList plotId={me.manorPlotId} kinds={["home_rest", "family_supper"]} />
+      <ActivityList plotId={me.manorPlotId} kinds={["home_rest", "family_supper", "mentor_heir"]} />
     </aside>
   );
 }

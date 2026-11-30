@@ -42,6 +42,10 @@ function describe(action: HouseVoteAction, view: PlayerWorldView, locale: Locale
       return t("vote.caravan", locale, { name: resolveMsg(DISTANT_CITIES[action.cityId].name, locale) });
     case "treasurySpend":
       return t("vote.spend", locale);
+    case "electHouseHead": {
+      const heir = view.dynasties.flatMap((d) => d.members).find((x) => x.id === action.memberId);
+      return t("vote.electHouseHead", locale, { name: heir?.name ?? action.memberId });
+    }
   }
 }
 

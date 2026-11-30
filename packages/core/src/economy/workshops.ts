@@ -1,8 +1,10 @@
 import { memberWorkEfficiency } from "../dynasty/health";
+import { HEIRLOOM_BONUS, hasHeirloom } from "../dynasty/heirlooms";
 import type { Msg } from "../i18n/types";
 import type { WorkshopKind } from "../nav/types";
 import { isWorkshopShiftMinute } from "../time/clock";
 import type { Dynasty } from "../world/types";
+import { guildOfWorkshop } from "./guilds";
 import { getSlotOptionById, type YardSlotOption } from "./slotCatalog";
 
 export * from "./slotCatalog";
@@ -120,7 +122,7 @@ function clamp(x: number, lo: number, hi: number): number {
 
 export function computeWorkshopMetrics(
   workshop: Workshop,
-  ownerDynasty: Pick<Dynasty, "members" | "traditions" | "guildmarkRank">
+  ownerDynasty: Pick<Dynasty, "members" | "traditions" | "guildmarkRank"> & Partial<Pick<Dynasty, "heirlooms">>
 ): WorkshopMetrics {
   const profile = WORKSHOP_KIND_PROFILES[workshop.kind];
   const opts = installedSlotOptions(workshop);
@@ -138,6 +140,11 @@ export function computeWorkshopMetrics(
   const traitQuality = hasTrait("golden_hands") ? 1 : 0;
   const traitPrice = hasTrait("keen_merchant") ? 1.1 : 1;
   const traditionQuality = ownerDynasty.traditions.includes("steel_stamp") ? 0.5 : 0;
+  const heirloomQuality =
+    (hasHeirloom(ownerDynasty, "guildmark_matrix") ? HEIRLOOM_BONUS.matrixQuality : 0) +
+    (hasHeirloom(ownerDynasty, "first_master_hammer") && guildOfWorkshop(workshop.kind) === "craftsmen"
+      ? HEIRLOOM_BONUS.hammerQuality
+      : 0);
 
   // Average health efficiency of the assigned masters; exactly 1 when healthy or unstaffed.
   const efficiency = assigned.length
@@ -156,7 +163,8 @@ export function computeWorkshopMetrics(
       POLICY_QUALITY_DELTA[workshop.policy] +
       gmBonus +
       traitQuality +
-      traditionQuality -
+      traditionQuality +
+      heirloomQuality -
       (workshop.wear >= WORN_THRESHOLD ? 1 : 0),
     0,
     10

@@ -39,7 +39,8 @@ export type HouseVoteAction =
   | { readonly kind: "upgradeHome"; readonly targetLevel: HomeLevel }
   | { readonly kind: "buildHomeRoom"; readonly roomId: RoomId }
   | ({ readonly kind: "dispatchCaravan" } & CaravanOrder)
-  | { readonly kind: "treasurySpend"; readonly amountGold: number; readonly reason: string };
+  | { readonly kind: "treasurySpend"; readonly amountGold: number; readonly reason: string }
+  | { readonly kind: "electHouseHead"; readonly memberId: string };
 
 export interface HouseVoteProposal {
   readonly id: string;
@@ -162,16 +163,21 @@ function withTrade(d: Dynasty): Dynasty {
   };
 }
 
+function withLineage(d: Dynasty): Dynasty {
+  const old = d as Partial<Pick<Dynasty, "ancestors" | "heirlooms">>;
+  return old.ancestors && old.heirlooms ? d : { ...d, ancestors: old.ancestors ?? [], heirlooms: old.heirlooms ?? [] };
+}
+
 /** Three-slot yards gain an empty Master Module slot. */
 function withMasterSlot(w: Workshop): Workshop {
   const [a = null, b = null, c = null, d = null] = w.slots;
   return w.slots.length === 4 ? w : { ...w, slots: [a, b, c, d] };
 }
 
-/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, and member health, Guildmark and merchant fields, 4-slot yards, the market and caravans. */
+/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market and caravans. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
-  const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map((d0) => {
+  const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map(withLineage).map((d0) => {
     const d = d0 as Dynasty & { pawns?: readonly MemberPawn[]; houseVotes?: readonly HouseVoteProposal[] };
     if (d.pawns && d.houseVotes) return d0;
     const rest = makePawns(d.members, d.hero.position).filter((p) => p.memberId !== d.hero.memberId);

@@ -12,7 +12,10 @@ import {
   MAX_SEASONAL_ORDERS,
   SeasonSchema,
   type GoodId,
+  FamilyRoleSchema,
   GUILDMARK_VERSION,
+  HEIRLOOM_IDS,
+  MAX_ANCESTORS,
   GuildIdSchema,
   HeroTaskKindSchema,
   MAX_HEALTH,
@@ -21,6 +24,8 @@ import {
   RoomIdSchema,
   SafeIdSchema,
   SEASONS,
+  TRAIT_IDS,
+  type TraitId,
   WorkshopKindSchema,
   chronicleYearOf,
   seasonOf,
@@ -76,7 +81,26 @@ const SavedMember = IdObject.extend({
     )
     .max(CONDITION_IDS.length)
     .optional(),
+  // Sprint 03 genealogy; optional so older saves still load.
+  spouseMemberId: SafeIdSchema.optional(),
+  parentIds: z.array(SafeIdSchema).max(2).optional(),
 });
+
+/** Lineage records are display-only, but still bounded. */
+const SavedAncestor = z
+  .object({
+    id: SafeIdSchema,
+    name: z.string().min(1).max(80),
+    sex: z.enum(["m", "f"]),
+    diedAtYear: z.number().finite().int().min(0).max(100_000),
+    ageAtDeath: z.number().finite().int().min(0).max(200),
+    role: FamilyRoleSchema,
+    guild: GuildIdSchema.nullable(),
+    guildRank: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+    traits: z.array(z.enum(TRAIT_IDS as [TraitId, ...TraitId[]])).max(TRAIT_IDS.length),
+    wasHead: z.boolean(),
+  })
+  .strict();
 
 /** An unknown task kind would crash the tick loop, so tasks are checked on load. */
 const SavedPawn = z
@@ -178,6 +202,7 @@ const SavedVoteAction = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("treasurySpend"), amountGold: CoinValue, reason: z.string().max(120) }).strict(),
+  z.object({ kind: z.literal("electHouseHead"), memberId: SafeIdSchema }).strict(),
 ]);
 
 const SavedHouseVote = z
@@ -222,6 +247,9 @@ export const SavedWorldSchema = z
           // Optional so older saves still load (`ensureHouseSeats` backfills it).
           homestead: SavedHomestead.optional(),
           pawns: z.array(SavedPawn).max(MAX_ENTITIES).optional(),
+          // Optional so older saves still load (`ensureHouseSeats` backfills them).
+          ancestors: z.array(SavedAncestor).max(MAX_ANCESTORS).optional(),
+          heirlooms: z.array(z.enum(HEIRLOOM_IDS)).max(HEIRLOOM_IDS.length).optional(),
           members: z.array(SavedMember).max(MAX_ENTITIES),
           hero: z.object({ memberId: SafeIdSchema }).passthrough(),
           secretBag: z.object({}).passthrough(),

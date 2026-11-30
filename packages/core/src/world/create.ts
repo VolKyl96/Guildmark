@@ -93,9 +93,9 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: 
       traditions: ["brook_guild"],
       isBot: false,
       members: [
-        { id: "mem_player_head", name: "Andriy", sex: "m", ageYears: 38, role: "master", traits: ["golden_hands"], isHead: true, ...adult, ...assign(0) },
-        { id: "mem_player_wife", name: "Olena", sex: "f", ageYears: 34, role: "factor", traits: ["keen_merchant"], isHead: false, ...adult, ...assign(1) },
-        { id: "mem_player_heir", name: "Taras", sex: "m", ageYears: 14, role: "heir", traits: ["iron_will"], isHead: false, ...standing(o.guild, 0) },
+        { id: "mem_player_head", name: "Andriy", sex: "m", ageYears: 38, role: "master", traits: ["golden_hands"], isHead: true, spouseMemberId: "mem_player_wife", ...adult, ...assign(0) },
+        { id: "mem_player_wife", name: "Olena", sex: "f", ageYears: 34, role: "factor", traits: ["keen_merchant"], isHead: false, spouseMemberId: "mem_player_head", ...adult, ...assign(1) },
+        { id: "mem_player_heir", name: "Taras", sex: "m", ageYears: 14, role: "heir", traits: ["iron_will"], isHead: false, parentIds: ["mem_player_head", "mem_player_wife"], ...standing(o.guild, 0) },
         // Adult co-owners for shared-house seats 3 and 4.
         ...(seatCount >= 3 ? [{ id: "mem_player_cousin", name: "Bohdan", sex: "m" as const, ageYears: 30, role: "envoy" as const, traits: ["sharp_tongue" as const], isHead: false, ...adult }] : []),
         ...(seatCount >= 4 ? [{ id: "mem_player_sister", name: "Iryna", sex: "f" as const, ageYears: 27, role: "warden" as const, traits: ["keen_merchant" as const], isHead: false, ...adult }] : []),
@@ -114,7 +114,7 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: 
       isBot: true,
       members: [
         { id: "mem_goldscale_head", name: "Martin Goldscale", sex: "m", ageYears: 52, role: "factor", traits: ["keen_merchant", "sharp_tongue"], isHead: true, ...standing("merchants", 2), assignedWorkshopId: "wk_market_trading" },
-        { id: "mem_goldscale_son", name: "Lukas Goldscale", sex: "m", ageYears: 24, role: "envoy", traits: ["sharp_tongue"], isHead: false, ...standing("merchants", 1) },
+        { id: "mem_goldscale_son", name: "Lukas Goldscale", sex: "m", ageYears: 24, role: "envoy", traits: ["sharp_tongue"], isHead: false, parentIds: ["mem_goldscale_head"], ...standing("merchants", 1) },
       ],
     },
     {
@@ -130,7 +130,7 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: 
       isBot: true,
       members: [
         { id: "mem_bruno_head", name: "Master Bruno", sex: "m", ageYears: 47, role: "master", traits: ["golden_hands", "iron_will"], isHead: true, ...standing("craftsmen", 2), assignedWorkshopId: "wk_mill_smithy" },
-        { id: "mem_bruno_daughter", name: "Greta", sex: "f", ageYears: 19, role: "warden", traits: ["iron_will"], isHead: false, ...standing("craftsmen", 1), assignedWorkshopId: "wk_upper_weavery" },
+        { id: "mem_bruno_daughter", name: "Greta", sex: "f", ageYears: 19, role: "warden", traits: ["iron_will"], isHead: false, parentIds: ["mem_bruno_head"], ...standing("craftsmen", 1), assignedWorkshopId: "wk_upper_weavery" },
       ],
     },
     {
@@ -161,8 +161,8 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: 
       traditions: ["brook_guild"],
       isBot: true,
       members: [
-        { id: "mem_holtz_head", name: "Konrad Holtz", sex: "m", ageYears: 49, role: "master", traits: ["iron_will"], isHead: true, ...standing("yeomen", 2), assignedWorkshopId: "wk_east_pasture" },
-        { id: "mem_holtz_wife", name: "Hedwig Holtz", sex: "f", ageYears: 44, role: "warden", traits: ["golden_hands"], isHead: false, ...standing("yeomen", 1), assignedWorkshopId: "wk_ne_mine" },
+        { id: "mem_holtz_head", name: "Konrad Holtz", sex: "m", ageYears: 49, role: "master", traits: ["iron_will"], isHead: true, spouseMemberId: "mem_holtz_wife", ...standing("yeomen", 2), assignedWorkshopId: "wk_east_pasture" },
+        { id: "mem_holtz_wife", name: "Hedwig Holtz", sex: "f", ageYears: 44, role: "warden", traits: ["golden_hands"], isHead: false, spouseMemberId: "mem_holtz_head", ...standing("yeomen", 1), assignedWorkshopId: "wk_ne_mine" },
       ],
     },
   ];
@@ -286,6 +286,8 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
     seasonalOrders: [],
     merchantStock: {},
     homestead: DEFAULT_HOMESTEAD,
+    ancestors: [],
+    heirlooms: [],
     secretBag: {
       smuggledGoods: 0,
       secretPlotTargetId: null,

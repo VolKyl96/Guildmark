@@ -90,6 +90,8 @@ export function applyPlayerCommand(
       const { type: _type, ...order } = cmd;
       return house({ kind: "dispatchCaravan", ...order });
     }
+    case "electHouseHead":
+      return house({ kind: "electHouseHead", memberId: cmd.memberId });
     case "repairHome":
       return repairHome(world, actor, seatMemberId);
     case "stockWinterCellar":

@@ -112,6 +112,10 @@ export const BreakPactCommandSchema = z
 export const FoundWorkshopCommandSchema = z
   .object({ type: z.literal("foundWorkshop"), plotId: SafeIdSchema, kind: WorkshopKindSchema })
   .strict();
+/** Crowns another living adult of the actor's house as Head (a House Vote in shared houses). */
+export const ElectHouseHeadCommandSchema = z
+  .object({ type: z.literal("electHouseHead"), memberId: SafeIdSchema })
+  .strict();
 export const CastHouseVoteCommandSchema = z
   .object({ type: z.literal("castHouseVote"), voteId: SafeIdSchema, vote: z.enum(["yes", "no"]) })
   .strict();
@@ -166,6 +170,7 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   BreakPactCommandSchema,
   FoundWorkshopCommandSchema,
   CastHouseVoteCommandSchema,
+  ElectHouseHeadCommandSchema,
   HealMemberCommandSchema,
   HomeRestCommandSchema,
   UpgradeHomeCommandSchema,

@@ -3,6 +3,7 @@ import { m, type Msg } from "../i18n/types";
 import { hiddenRoll } from "../rng/prng";
 import { MINUTES_PER_DAY, seasonOf } from "../time/clock";
 import type { Dynasty, WorldState } from "../world/types";
+import { HEIRLOOM_BONUS, hasHeirloom } from "./heirlooms";
 import { addCondition, effectiveMaxEnergy, hasCategory, MAX_HEALTH, removeConditionsByCategory } from "./health";
 import type { DynastyMember } from "./traits";
 
@@ -141,9 +142,10 @@ export function cherishMember(member: DynastyMember, homestead: HomesteadState, 
   return withComfort(addCondition(member, "cherished", minute, MINUTES_PER_DAY), homestead, member.energy);
 }
 
-export function restAtHome(member: DynastyMember, homestead: HomesteadState, minute: number): DynastyMember {
+/** `extraHeal`: heirloom bonus (the Herbal codex). */
+export function restAtHome(member: DynastyMember, homestead: HomesteadState, minute: number, extraHeal = 0): DynastyMember {
   const rested = addCondition(removeConditionsByCategory(member, ["fatigue"]), "rested", minute, MINUTES_PER_DAY);
-  return withComfort(heal(rested, 12 + 4 * roomTier(homestead, "kitchen")), homestead, member.energy + 2);
+  return withComfort(heal(rested, 12 + 4 * roomTier(homestead, "kitchen") + extraHeal), homestead, member.energy + 2);
 }
 
 export function supAtHome(member: DynastyMember, homestead: HomesteadState, minute: number): DynastyMember {
@@ -181,7 +183,7 @@ export function stepHomeDawn(world: WorldState): WorldState {
   });
 }
 
-/** At each new season: wear, an emptied cellar in spring, and room renown for sound houses. */
+/** At each new season: wear, an emptied cellar in spring, room renown for sound houses, and heirloom renown. */
 export function stepHomeSeason(world: WorldState): WorldState {
   const season = seasonOf(world.minute);
   const decay = season === "winter" ? WINTER_DECAY : SEASON_DECAY;
@@ -193,7 +195,11 @@ export function stepHomeSeason(world: WorldState): WorldState {
         homeCondition: Math.max(0, Math.min(100, d.homestead.homeCondition - decay)),
         winterCellarStocked: season === "spring" ? false : d.homestead.winterCellarStocked,
       };
-      const renown = homestead.rooms.reduce((sum, r) => sum + (SEASON_RENOWN[r.id] ?? 0) * soundTier(homestead, r.id), 0);
+      const heirloomRenown =
+        (hasHeirloom(d, "silver_fair_cup") ? HEIRLOOM_BONUS.cupSeasonRenown : 0) +
+        (hasHeirloom(d, "elder_chain") ? HEIRLOOM_BONUS.chainSeasonRenown : 0);
+      const renown =
+        heirloomRenown + homestead.rooms.reduce((sum, r) => sum + (SEASON_RENOWN[r.id] ?? 0) * soundTier(homestead, r.id), 0);
       return { ...d, homestead, renown: d.renown + renown };
     }),
   };

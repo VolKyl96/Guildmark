@@ -1,6 +1,7 @@
 import type { HomesteadState } from "../dynasty/homestead";
 import { resolveActor, type HouseVoteAction, type HouseVoteProposal } from "../dynasty/houseSeats";
-import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
+import type { HeirloomId } from "../dynasty/heirlooms";
+import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CaravanExpedition } from "../economy/caravans";
 import type { TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
@@ -50,6 +51,10 @@ export interface DynastyView {
   readonly merchantStock: MerchantStock | null;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
+  /** Public lineage: departed members of the house. */
+  readonly ancestors: readonly AncestorRecord[];
+  /** Public: heirlooms are displayed in the house. */
+  readonly heirlooms: readonly HeirloomId[];
   readonly hero: HeroPawnView;
   /** Every adult member's street pawn. */
   readonly pawns: readonly HeroPawnView[];
@@ -122,6 +127,23 @@ function viewMember(mem: DynastyMember): DynastyMember {
     maxEnergy: mem.maxEnergy,
     conditions: mem.conditions.map((c) => ({ id: c.id, appliedAtMinute: c.appliedAtMinute, expiresAtMinute: c.expiresAtMinute })),
     ...(mem.assignedWorkshopId !== undefined ? { assignedWorkshopId: mem.assignedWorkshopId } : {}),
+    ...(mem.spouseMemberId !== undefined ? { spouseMemberId: mem.spouseMemberId } : {}),
+    ...(mem.parentIds !== undefined ? { parentIds: [...mem.parentIds] } : {}),
+  };
+}
+
+function viewAncestor(r: AncestorRecord): AncestorRecord {
+  return {
+    id: r.id,
+    name: r.name,
+    sex: r.sex,
+    diedAtYear: r.diedAtYear,
+    ageAtDeath: r.ageAtDeath,
+    role: r.role,
+    guild: r.guild,
+    guildRank: r.guildRank,
+    traits: [...r.traits],
+    wasHead: r.wasHead,
   };
 }
 
@@ -178,6 +200,8 @@ function viewAction(a: HouseVoteAction): HouseVoteAction {
       };
     case "treasurySpend":
       return { kind: a.kind, amountGold: a.amountGold, reason: a.reason };
+    case "electHouseHead":
+      return { kind: a.kind, memberId: a.memberId };
   }
 }
 
@@ -220,6 +244,8 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
     merchantStock: own ? viewGoods(d.merchantStock) : null,
     traditions: [...d.traditions],
     members: d.members.map(viewMember),
+    ancestors: d.ancestors.map(viewAncestor),
+    heirlooms: [...d.heirlooms],
     hero: viewPawn(d.hero, own),
     pawns: d.pawns.map((p) => viewPawn(p, own)),
     houseVotes: own ? d.houseVotes.map(viewVote) : null,

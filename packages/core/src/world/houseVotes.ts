@@ -5,11 +5,12 @@ import {
   VOTE_GOLD_THRESHOLD,
   humanSeatCount,
   voteMajority,
+  withPawns,
   type HouseVoteAction,
   type HouseVoteProposal,
 } from "../dynasty/houseSeats";
 import { HONOR_BROKEN_PACT_PENALTY, loseGuildmarkHonor } from "../economy/guildmark";
-import { canDynastyOperateKind, maxGuildRankForKind } from "../economy/guilds";
+import { canDynastyOperateKind, GUILD_ADULT_AGE, maxGuildRankForKind } from "../economy/guilds";
 import { getSlotOptionById } from "../economy/workshops";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { makeWorkshop } from "./create";
@@ -57,6 +58,10 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       return caravanDispatchQuote(world, dyn, action)?.totalOutlayGold ?? null;
     case "treasurySpend":
       return action.amountGold;
+    case "electHouseHead": {
+      const heir = dyn.members.find((x) => x.id === action.memberId);
+      return heir && heir.ageYears >= GUILD_ADULT_AGE && !heir.isHead ? 0 : null;
+    }
   }
 }
 
@@ -100,6 +105,11 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
       return launchCaravan(world, dyn, action, caravanDispatchQuote(before, dyn, action)!);
     case "treasurySpend":
       return world;
+    case "electHouseHead": {
+      const members = dyn.members.map((x) => ({ ...x, isHead: x.id === action.memberId }));
+      const pawns = [...dyn.pawns.filter((p) => p.memberId === action.memberId), ...dyn.pawns.filter((p) => p.memberId !== action.memberId)];
+      return replaceDynasty(world, withPawns({ ...dyn, members }, pawns));
+    }
   }
 }
 
@@ -114,7 +124,7 @@ function performHouseAction(world: WorldState, dynastyId: string, action: HouseV
 
 /**
  * Solo houses (<= 1 human seat) act at once. Shared houses escrow the cost of
- * major actions (found a workshop, break a pact, spend >= VOTE_GOLD_THRESHOLD)
+ * major actions (found a workshop, break a pact, crown a new head, spend >= VOTE_GOLD_THRESHOLD)
  * into a `HouseVoteProposal` carrying the proposer's yes.
  */
 export function runHouseAction(
@@ -126,7 +136,8 @@ export function runHouseAction(
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
   const cost = dyn ? actionCost(world, dyn, action) : null;
   if (!dyn || cost === null || dyn.gold < cost) return world;
-  const major = action.kind === "foundWorkshop" || action.kind === "breakPact" || cost >= VOTE_GOLD_THRESHOLD;
+  const major =
+    action.kind === "foundWorkshop" || action.kind === "breakPact" || action.kind === "electHouseHead" || cost >= VOTE_GOLD_THRESHOLD;
   if (!major || humanSeatCount(world, dyn.id) <= 1) return performHouseAction(world, dyn.id, action);
   if (dyn.houseVotes.length >= MAX_OPEN_HOUSE_VOTES) return world;
 

@@ -1,6 +1,7 @@
 import type { HomesteadState } from "../dynasty/homestead";
 import type { HouseVoteProposal, TableSeat } from "../dynasty/houseSeats";
-import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
+import type { HeirloomId } from "../dynasty/heirlooms";
+import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CaravanExpedition } from "../economy/caravans";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
@@ -17,6 +18,7 @@ export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth
 export const ACTIVITY_KINDS = [
   "hired_shift", "town_errand", "watch_patrol", "forage_herbs", "woodcut_fuel", "river_fish",
   "guild_schooling", "guild_exam", "visit_physician", "cathedral_prayer", "tavern_toast", "square_speech", "home_rest", "family_supper",
+  "mentor_heir",
 ] as const;
 export type YardDeedKind = (typeof YARD_DEED_KINDS)[number];
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
@@ -78,6 +80,10 @@ export interface Dynasty {
   readonly merchantStock: MerchantStock;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
+  /** Departed members, oldest first (capped; see `dynasty/lifecycle.ts`). */
+  readonly ancestors: readonly AncestorRecord[];
+  /** Earned house heirlooms; see `dynasty/heirlooms.ts`. */
+  readonly heirlooms: readonly HeirloomId[];
   /** Mirror of the head's pawn in `pawns` (kept for Sprint 01 callers; never summed separately). */
   readonly hero: HeroPawn;
   /** One pawn per adult member, head first. */

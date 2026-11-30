@@ -1,4 +1,6 @@
 import { addCondition, hasCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
+import { HEIRLOOM_BONUS, hasHeirloom } from "../dynasty/heirlooms";
+import { mentorPupil, teachYouth } from "../dynasty/mentorship";
 import { restAtHome, roomTier, studyTradeXp, supAtHome } from "../dynasty/homestead";
 import type { DynastyMember } from "../dynasty/traits";
 import { grantServicePoints, isFreeHouse } from "../economy/freeman";
@@ -46,7 +48,9 @@ export const ACTIVITY_DEFS: Readonly<Record<ActivityKind, ActivityDefinition>> =
   home_rest: activity("home_rest", 90, 0, 0),
   /** A parlour lowers the real price to `PARLOUR_SUPPER_GOLD`. */
   family_supper: activity("family_supper", 75, 0, 10),
+  mentor_heir: activity("mentor_heir", 120, 1, 0),
 };
+
 
 export function isActivityKind(kind: string): kind is ActivityKind {
   return Object.hasOwn(ACTIVITY_DEFS, kind);
@@ -75,7 +79,9 @@ const PLACES: Partial<Record<ActivityKind, (pos: Vec2) => boolean>> = {
 /** What planning reads; a `PlayerWorldView` satisfies it, so the UI shows the rules the host enforces. */
 export interface ActivityWorld {
   readonly workshops: WorldState["workshops"];
-  readonly dynasties: readonly Pick<Dynasty, "id" | "manorPlotId" | "homestead">[];
+  readonly dynasties: readonly (Pick<Dynasty, "id" | "manorPlotId" | "homestead"> & {
+    readonly members: readonly Pick<DynastyMember, "id" | "ageYears">[];
+  })[];
 }
 
 export interface ActivityRequest {
@@ -119,6 +125,11 @@ export function planActivity(
     const hosted = kind === "family_supper" && roomTier(dyn.homestead, "parlour") > 0;
     return { escrowGold: hosted ? PARLOUR_SUPPER_GOLD : escrowGold };
   }
+  if (kind === "mentor_heir") {
+    const dyn = world.dynasties.find((d) => d.id === dynastyId);
+    if (member.ageYears < GUILD_ADULT_AGE || !dyn || !near(position, dyn.manorPlotId)) return null;
+    return mentorPupil(dyn.members) ? { escrowGold } : null;
+  }
   if (!PLACES[kind]?.(position)) return null;
 
   if (kind === "guild_schooling") {
@@ -150,6 +161,9 @@ const addGold = (world: WorldState, id: string, amount: number) =>
   patchDynasty(world, id, (d) => ({ ...d, gold: d.gold + amount }));
 const addRenown = (world: WorldState, id: string, amount: number) =>
   patchDynasty(world, id, (d) => ({ ...d, renown: d.renown + amount }));
+
+/** The Banner of the Free Commons adds to civic pay (still from the treasury). */
+const bannerBonus = (dyn: Dynasty) => (hasHeirloom(dyn, "free_banner") ? HEIRLOOM_BONUS.bannerCivicGold : 0);
 
 /** Municipal pay, capped by what the treasury holds. */
 function payFromTreasury(world: WorldState, dynastyId: string, wanted: number): WorldState {
@@ -225,10 +239,10 @@ export function completeActivity(
       return completeShift(toTreasury(world, fee), dynastyId, memberId, task);
     case "town_errand": {
       const bonus = isFreeHouse(world, dynastyId) ? 2 : 0;
-      return addRenown(serve(payFromTreasury(world, dynastyId, 14 + rank * 3), 15), dynastyId, bonus);
+      return addRenown(serve(payFromTreasury(world, dynastyId, 14 + rank * 3 + bannerBonus(dyn)), 15), dynastyId, bonus);
     }
     case "watch_patrol":
-      return addRenown(serve(payFromTreasury(world, dynastyId, 18 + rank * 4), 18), dynastyId, 2);
+      return addRenown(serve(payFromTreasury(world, dynastyId, 18 + rank * 4 + bannerBonus(dyn)), 18), dynastyId, 2);
     case "forage_herbs": {
       const shop = world.workshops.filter((w) => w.kind === "apothecary" && w.rawStock < w.maxRawStock).sort(byId)[0];
       const stocked = shop ? patchWorkshop(world, shop.id, (w) => ({ ...w, rawStock: w.rawStock + 1 })) : world;
@@ -263,12 +277,16 @@ export function completeActivity(
       return serve(addRenown(boon(paid, "cherished"), dynastyId, 3), 8);
     }
     case "home_rest":
-      return patchMember(world, dynastyId, memberId, (x) => restAtHome(x, dyn.homestead, world.minute));
+      return patchMember(world, dynastyId, memberId, (x) =>
+        restAtHome(x, dyn.homestead, world.minute, hasHeirloom(dyn, "herbal_codex") ? HEIRLOOM_BONUS.codexRestHeal : 0)
+      );
     case "family_supper":
       return patchDynasty(toTreasury(world, fee), dynastyId, (d) => ({
         ...d,
         members: d.members.map((x) => supAtHome(x, d.homestead, world.minute)),
       }));
+    case "mentor_heir":
+      return patchDynasty(world, dynastyId, (d) => teachYouth(d, member, world.secret, world.minute));
     case "square_speech": {
       const renown = member.traits.includes("sharp_tongue") ? 6 : 4;
       return serve(addRenown(toTreasury(world, fee), dynastyId, renown), 12);
