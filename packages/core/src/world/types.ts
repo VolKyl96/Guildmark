@@ -1,3 +1,4 @@
+import type { HouseVoteProposal, TableSeat } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
 import type { OriginId } from "../economy/guilds";
@@ -20,6 +21,8 @@ export interface ActiveTask {
   readonly escrowGold: number;
   /** Raw units held in escrow from the target workshop. */
   readonly escrowRaw: number;
+  /** Seat whose pocket paid `escrowGold` (refunds go back there); absent = house chest. */
+  readonly paidFromSeatId?: string;
 }
 
 export interface HeroPawn {
@@ -28,6 +31,9 @@ export interface HeroPawn {
   readonly travel: TravelState | null;
   readonly activeTask: ActiveTask | null;
 }
+
+/** Street pawn of one adult house member. */
+export type MemberPawn = HeroPawn;
 
 export interface DynastySecretBag {
   readonly smuggledGoods: number;
@@ -48,7 +54,12 @@ export interface Dynasty {
   readonly guildmarkRank: number;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
+  /** Mirror of the head's pawn in `pawns` (kept for Sprint 01 callers; never summed separately). */
   readonly hero: HeroPawn;
+  /** One pawn per adult member, head first. */
+  readonly pawns: readonly MemberPawn[];
+  /** Open shared-house proposals; secret to the house. */
+  readonly houseVotes: readonly HouseVoteProposal[];
   readonly isBot: boolean;
   readonly secretBag: DynastySecretBag;
 }
@@ -98,6 +109,7 @@ export interface WorldState {
   /** Municipal clearing chest: every gold flow is closed-loop through it. */
   readonly townTreasuryGold: number;
   readonly dynasties: readonly Dynasty[];
+  readonly tableSeats: readonly TableSeat[];
   readonly workshops: readonly Workshop[];
   readonly customers: readonly TownCustomer[];
   readonly pacts: readonly Pact[];
@@ -106,13 +118,18 @@ export interface WorldState {
 }
 
 /**
- * Conserved total: treasury + dynasty gold + escrowed task gold + customer purses.
+ * Conserved total: treasury + dynasty gold + pawn task escrow + house-vote escrow
+ * + seat pockets + customer purses. `hero` mirrors a pawn, so it is not summed.
  */
 export function totalWorldGold(world: WorldState): number {
   let total = world.townTreasuryGold;
   for (const d of world.dynasties) {
     total += d.gold;
-    total += d.hero.activeTask?.escrowGold ?? 0;
+    for (const p of d.pawns) total += p.activeTask?.escrowGold ?? 0;
+    for (const v of d.houseVotes) total += v.escrowGold;
+  }
+  for (const s of world.tableSeats) {
+    total += s.pocketGold;
   }
   for (const c of world.customers) {
     total += c.purseGold;

@@ -1,3 +1,10 @@
+import {
+  makePawns,
+  makeTableSeats,
+  startingGoldForSeats,
+  DEFAULT_POCKET_GOLD,
+  type HouseSeatCount,
+} from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import { CUSTOMER_STRATA, STRATUM_PROFILES, type CustomerStratum, type TownCustomer } from "../economy/customers";
 import { GUILD_RANK_DEFS, ORIGIN_DEFS, type GuildId, type GuildRank, type OriginId } from "../economy/guilds";
@@ -18,6 +25,8 @@ export interface CreateWorldOptions {
   readonly townTreasuryGold?: number;
   /** Starting origin of the player's house (default `"yeomen"`). */
   readonly playerOrigin?: OriginId;
+  /** Human seats sharing the player's house (default 1 = solo). */
+  readonly playerHouseSeatCount?: HouseSeatCount;
 }
 
 export const PLAYER_DYNASTY_ID = "dyn_player";
@@ -61,7 +70,7 @@ export function workshopIdForPlot(plotId: string): string {
   return `wk_${plotId.replace(/^[a-z]+_/, "")}`;
 }
 
-function houseSeeds(playerHouseName: string, playerOrigin: OriginId): readonly HouseSeed[] {
+function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: HouseSeatCount): readonly HouseSeed[] {
   const o = ORIGIN_DEFS[playerOrigin];
   const owned = PLAYER_WORKSHOP_PLOTS[playerOrigin].map(workshopIdForPlot);
   const assign = (i: number) => (owned[i] !== undefined ? { assignedWorkshopId: owned[i] } : {});
@@ -73,7 +82,7 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId): readonly H
       heraldry: { primaryHex: "#7a1f1a", accentHex: "#c9a24a", sigil: "wheatsheaf" },
       origin: playerOrigin,
       manorPlotId: "manor_mill_house",
-      gold: o.startingGold,
+      gold: startingGoldForSeats(o.startingGold, seatCount),
       renown: o.startingRenown,
       guildmarkRank: 1,
       traditions: ["brook_guild"],
@@ -82,6 +91,9 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId): readonly H
         { id: "mem_player_head", name: "Andriy", sex: "m", ageYears: 38, role: "master", traits: ["golden_hands"], isHead: true, ...adult, ...assign(0) },
         { id: "mem_player_wife", name: "Olena", sex: "f", ageYears: 34, role: "factor", traits: ["keen_merchant"], isHead: false, ...adult, ...assign(1) },
         { id: "mem_player_heir", name: "Taras", sex: "m", ageYears: 14, role: "heir", traits: ["iron_will"], isHead: false, ...standing(o.guild, 0) },
+        // Adult co-owners for shared-house seats 3 and 4.
+        ...(seatCount >= 3 ? [{ id: "mem_player_cousin", name: "Bohdan", sex: "m" as const, ageYears: 30, role: "envoy" as const, traits: ["sharp_tongue" as const], isHead: false, ...adult }] : []),
+        ...(seatCount >= 4 ? [{ id: "mem_player_sister", name: "Iryna", sex: "f" as const, ageYears: 27, role: "warden" as const, traits: ["keen_merchant" as const], isHead: false, ...adult }] : []),
       ],
     },
     {
@@ -159,6 +171,41 @@ const WORKSHOP_SEEDS: readonly WorkshopSeed[] = [
   { plotId: "ws_upper_apothecary", kind: "apothecary", owner: "dyn_raven", name: m("Аптека Вдови Рейвен", "Widow Raven's Apothecary"), policy: "guildmark" },
 ];
 
+/** A fresh, fairly priced workshop owned by `owner` on `plotId`. */
+export function makeWorkshop(
+  plotId: string,
+  kind: WorkshopKind,
+  owner: Dynasty,
+  name: Msg,
+  policy: Workshop["policy"],
+  minute: number,
+  rawStock = 0,
+  finishedStock = 0,
+  wear = 0
+): Workshop {
+  const draft: Workshop = {
+    id: workshopIdForPlot(plotId),
+    plotId,
+    kind,
+    ownerDynastyId: owner.id,
+    name,
+    slots: [null, null, null],
+    policy,
+    priceGold: 1,
+    rawStock,
+    maxRawStock: 12,
+    finishedStock,
+    maxFinishedStock: 18,
+    progressMinutes: 0,
+    wear,
+    visualState: "working",
+    lastSaleMinute: null,
+    lastSaleAmountGold: 0,
+  };
+  const priced = { ...draft, priceGold: computeWorkshopMetrics(draft, owner).suggestedFairPriceGold };
+  return { ...priced, visualState: deriveYardVisualState(priced, minute) };
+}
+
 function seedsForOrigin(origin: OriginId): readonly WorkshopSeed[] {
   const mine = PLAYER_WORKSHOP_PLOTS[origin];
   return WORKSHOP_SEEDS.flatMap((ws) => {
@@ -206,10 +253,12 @@ function makeCustomers(secret: number): TownCustomer[] {
 }
 
 function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
-  const head = seed.members.find((mem) => mem.isHead) ?? seed.members[0];
+  const pawns = makePawns(seed.members, plotDoorway(seed.manorPlotId));
   return {
     ...seed,
-    hero: { memberId: head.id, position: plotDoorway(seed.manorPlotId), travel: null, activeTask: null },
+    hero: pawns[0],
+    pawns,
+    houseVotes: [],
     secretBag: {
       smuggledGoods: 0,
       secretPlotTargetId: null,
@@ -221,34 +270,16 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
 export function createInitialWorld(options: CreateWorldOptions = {}): WorldState {
   const secret = (options.secret ?? hashSeed32("guildmark:kronburg:default")) >>> 0;
   const origin = options.playerOrigin ?? "yeomen";
-  const dynasties = houseSeeds(options.playerHouseName ?? "Velmar", origin).map((s) => makeDynasty(s, secret));
-  // Richer origins draw their extra coin from the treasury so world gold is identical for every origin.
+  const seatCount = options.playerHouseSeatCount ?? 1;
+  const dynasties = houseSeeds(options.playerHouseName ?? "Velmar", origin, seatCount).map((s) => makeDynasty(s, secret));
+  // Richer origins and extra seats (capital + pockets) draw from the treasury so world gold never varies.
   const originGoldDelta = ORIGIN_DEFS[origin].startingGold - ORIGIN_DEFS.yeomen.startingGold;
+  const seatGoldDelta =
+    startingGoldForSeats(0, seatCount) + (seatCount >= 2 ? seatCount * DEFAULT_POCKET_GOLD : 0);
 
-  const workshops: Workshop[] = seedsForOrigin(origin).map((ws) => {
-    const owner = dynasties.find((d) => d.id === ws.owner)!;
-    const draft: Workshop = {
-      id: workshopIdForPlot(ws.plotId),
-      plotId: ws.plotId,
-      kind: ws.kind,
-      ownerDynastyId: ws.owner,
-      name: ws.name,
-      slots: [null, null, null],
-      policy: ws.policy,
-      priceGold: 1,
-      rawStock: 6,
-      maxRawStock: 12,
-      finishedStock: 8,
-      maxFinishedStock: 18,
-      progressMinutes: 0,
-      wear: 10,
-      visualState: "working",
-      lastSaleMinute: null,
-      lastSaleAmountGold: 0,
-    };
-    const priced = { ...draft, priceGold: computeWorkshopMetrics(draft, owner).suggestedFairPriceGold };
-    return { ...priced, visualState: deriveYardVisualState(priced, DAY_START_MINUTE) };
-  });
+  const workshops: Workshop[] = seedsForOrigin(origin).map((ws) =>
+    makeWorkshop(ws.plotId, ws.kind, dynasties.find((d) => d.id === ws.owner)!, ws.name, ws.policy, DAY_START_MINUTE, 6, 8, 10)
+  );
 
   const pacts: Pact[] = [
     {
@@ -283,8 +314,12 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     minute: DAY_START_MINUTE,
     pace: 1,
     secret,
-    townTreasuryGold: Math.max(0, Math.floor(options.townTreasuryGold ?? INITIAL_TREASURY_GOLD) - originGoldDelta),
+    townTreasuryGold: Math.max(
+      0,
+      Math.floor(options.townTreasuryGold ?? INITIAL_TREASURY_GOLD) - originGoldDelta - seatGoldDelta
+    ),
     dynasties,
+    tableSeats: makeTableSeats(dynasties, PLAYER_DYNASTY_ID, seatCount),
     workshops,
     customers: makeCustomers(secret),
     pacts,

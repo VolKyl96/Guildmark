@@ -28,12 +28,14 @@ export const WS_PATH = "/ws";
 /** What the socket server needs from the table that owns the world. */
 export interface GameTable {
   readonly hostSeatId: string;
-  /** Dynasty ids that exist in the current world, or `[]` before a game starts. */
+  /** Table seat ids of the current world (`dyn_x`, co-op `dyn_x:s2`..), or `[]` before a game starts. */
   seatIds(): readonly string[];
   /** `viewFor(world, seatId)` — the ONLY world data that may cross the wire. */
   viewFor(seatId: string): PlayerWorldView | null;
   /** Remote commands are always applied with `isHost === false`. */
   applyRemote(seatId: string, command: ClientCommand): void;
+  /** A guest now holds this seat: it counts as human (e.g. for House Votes). */
+  markSeatHuman?(seatId: string): void;
 }
 
 export interface GameWsServerOptions {
@@ -202,6 +204,7 @@ export class GameWsServer {
     const available = seatIds.filter((id) => id !== this.table.hostSeatId);
     const claim = this.seats.claim(hello.data, available, ws);
     if (!claim.ok) return this.fail(ws, claim.code);
+    this.table.markSeatHuman?.(claim.seatId);
     const view = this.table.viewFor(claim.seatId);
     if (!view) return this.fail(ws, "no_table");
 

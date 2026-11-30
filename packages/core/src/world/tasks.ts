@@ -1,4 +1,5 @@
 import { computeWorkshopMetrics } from "../economy/workshops";
+import { seatOfMember, setSeatPocket, withPawn } from "../dynasty/houseSeats";
 import type { ActiveTask, Dynasty, HeroTaskKind, WorldState } from "./types";
 
 export interface HeroTaskDefinition {
@@ -22,19 +23,24 @@ function replaceDynasty(world: WorldState, next: Dynasty): WorldState {
 }
 
 /**
- * Starts a hero task, escrowing gold (dynasty -> task) and raw (workshop -> task).
- * Returns the unchanged world when the task cannot start.
+ * Starts a task for one member's pawn, escrowing gold and raw (workshop -> task).
+ * Gold comes from the member's seat pocket when it covers the whole cost, else
+ * from the house chest. Returns the unchanged world when the task cannot start.
  */
 export function startHeroTask(
   world: WorldState,
   dynastyId: string,
+  memberId: string,
   kind: HeroTaskKind,
   targetWorkshopId?: string
 ): WorldState {
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
-  if (!dyn || dyn.hero.activeTask) return world;
+  const pawn = dyn?.pawns.find((p) => p.memberId === memberId);
+  if (!dyn || !pawn || pawn.activeTask) return world;
   const def = HERO_TASK_DEFINITIONS[kind];
-  if (dyn.gold < def.escrowGold) return world;
+  const seat = seatOfMember(world, dynastyId, memberId);
+  const fromPocket = seat !== null && def.escrowGold > 0 && seat.pocketGold >= def.escrowGold;
+  if (!fromPocket && dyn.gold < def.escrowGold) return world;
 
   let workshops = world.workshops;
   if (def.needsOwnWorkshop) {
@@ -48,7 +54,7 @@ export function startHeroTask(
   }
 
   const task: ActiveTask = {
-    id: `task:${dynastyId}:${world.minute}`,
+    id: `task:${dynastyId}:${memberId}:${world.minute}`,
     kind,
     ...(def.needsOwnWorkshop ? { targetWorkshopId } : {}),
     startMinute: world.minute,
@@ -56,57 +62,64 @@ export function startHeroTask(
     durationMinutes: def.durationMinutes,
     escrowGold: def.escrowGold,
     escrowRaw: def.escrowRaw,
+    ...(fromPocket ? { paidFromSeatId: seat.seatId } : {}),
   };
-  const next: Dynasty = {
-    ...dyn,
-    gold: dyn.gold - def.escrowGold,
-    hero: { ...dyn.hero, travel: null, activeTask: task },
-  };
-  return replaceDynasty({ ...world, workshops }, next);
+  const next = withPawn(
+    { ...dyn, gold: fromPocket ? dyn.gold : dyn.gold - def.escrowGold },
+    { ...pawn, travel: null, activeTask: task }
+  );
+  const paid = fromPocket ? setSeatPocket(world, seat.seatId, seat.pocketGold - def.escrowGold) : world;
+  return replaceDynasty({ ...paid, workshops }, next);
 }
 
 /**
- * Cancels before `endMinute`: refunds escrow 100% (gold -> dynasty, raw -> workshop,
- * even above `maxRawStock`) and applies ZERO reward.
+ * Cancels before `endMinute`: refunds escrow 100% to the wallet that paid
+ * (gold) and the workshop (raw, even above `maxRawStock`); ZERO reward.
  */
-export function cancelHeroTask(world: WorldState, dynastyId: string): WorldState {
+export function cancelHeroTask(world: WorldState, dynastyId: string, memberId: string): WorldState {
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
-  const task = dyn?.hero.activeTask;
-  if (!dyn || !task || world.minute >= task.endMinute) return world;
+  const pawn = dyn?.pawns.find((p) => p.memberId === memberId);
+  const task = pawn?.activeTask;
+  if (!dyn || !pawn || !task || world.minute >= task.endMinute) return world;
   const workshops =
     task.escrowRaw > 0 && task.targetWorkshopId !== undefined
       ? world.workshops.map((w) => (w.id === task.targetWorkshopId ? { ...w, rawStock: w.rawStock + task.escrowRaw } : w))
       : world.workshops;
-  const next: Dynasty = { ...dyn, gold: dyn.gold + task.escrowGold, hero: { ...dyn.hero, activeTask: null } };
-  return replaceDynasty({ ...world, workshops }, next);
+  const seat = world.tableSeats.find((s) => s.seatId === task.paidFromSeatId);
+  const refunded = seat ? setSeatPocket(world, seat.seatId, seat.pocketGold + task.escrowGold) : world;
+  const next = withPawn({ ...dyn, gold: seat ? dyn.gold : dyn.gold + task.escrowGold }, { ...pawn, activeTask: null });
+  return replaceDynasty({ ...refunded, workshops }, next);
 }
 
-/** Commits every task whose `endMinute` has been reached: escrow gold -> treasury, reward applied once. */
+/** Commits every pawn task whose `endMinute` has been reached: escrow gold -> treasury, reward applied once. */
 export function completeDueHeroTasks(world: WorldState): WorldState {
   let out = world;
   for (const dyn0 of world.dynasties) {
-    const task = dyn0.hero.activeTask;
-    if (!task || out.minute < task.endMinute) continue;
-    const dyn = out.dynasties.find((d) => d.id === dyn0.id)!;
-    let renown = dyn.renown;
-    let workshops = out.workshops;
-    if (task.kind === "guild_petition") {
-      renown += GUILD_PETITION_RENOWN;
-    } else if (task.targetWorkshopId !== undefined) {
-      workshops = workshops.map((w) => {
-        if (w.id !== task.targetWorkshopId) return w;
-        if (task.kind === "repair_hearth") return { ...w, wear: 0 };
-        const metrics = computeWorkshopMetrics(w, dyn);
-        return {
-          ...w,
-          progressMinutes: w.progressMinutes + metrics.batchMinutes * 0.5,
-          wear: Math.max(0, w.wear - 5),
-        };
-      });
+    for (const pawn0 of dyn0.pawns) {
+      const task = pawn0.activeTask;
+      if (!task || out.minute < task.endMinute) continue;
+      const dyn = out.dynasties.find((d) => d.id === dyn0.id)!;
+      const pawn = dyn.pawns.find((p) => p.memberId === pawn0.memberId)!;
+      let renown = dyn.renown;
+      let workshops = out.workshops;
+      if (task.kind === "guild_petition") {
+        renown += GUILD_PETITION_RENOWN;
+      } else if (task.targetWorkshopId !== undefined) {
+        workshops = workshops.map((w) => {
+          if (w.id !== task.targetWorkshopId) return w;
+          if (task.kind === "repair_hearth") return { ...w, wear: 0 };
+          const metrics = computeWorkshopMetrics(w, dyn);
+          return {
+            ...w,
+            progressMinutes: w.progressMinutes + metrics.batchMinutes * 0.5,
+            wear: Math.max(0, w.wear - 5),
+          };
+        });
+      }
+      // escrowRaw is consumed by the completed work (intentional sink).
+      const next = withPawn({ ...dyn, renown }, { ...pawn, activeTask: null });
+      out = replaceDynasty({ ...out, workshops, townTreasuryGold: out.townTreasuryGold + task.escrowGold }, next);
     }
-    // escrowRaw is consumed by the completed work (intentional sink).
-    const next: Dynasty = { ...dyn, renown, hero: { ...dyn.hero, activeTask: null } };
-    out = replaceDynasty({ ...out, workshops, townTreasuryGold: out.townTreasuryGold + task.escrowGold }, next);
   }
   return out;
 }

@@ -1,10 +1,12 @@
-import { getSlotOptionById, type Workshop } from "../economy/workshops";
+import { resolveActor, withPawn, type HouseVoteAction } from "../dynasty/houseSeats";
+import type { Workshop } from "../economy/workshops";
 import { findWalkRoute, startTravel } from "../nav/pathfinder";
 import { AnyCommandSchema, HOST_COMMAND_TYPES, type AnyCommand } from "../protocol/schemas";
 import { KRONBURG_TOWN } from "../towns/kronburg";
+import { castHouseVote, runHouseAction } from "./houseVotes";
 import { stepWorld } from "./step";
 import { cancelHeroTask, startHeroTask } from "./tasks";
-import type { Dynasty, WorldState } from "./types";
+import type { Dynasty, MemberPawn, WorldState } from "./types";
 
 function replaceWorkshop(world: WorldState, next: Workshop): WorldState {
   return { ...world, workshops: world.workshops.map((w) => (w.id === next.id ? next : w)) };
@@ -15,13 +17,13 @@ function replaceDynasty(world: WorldState, next: Dynasty): WorldState {
 }
 
 /**
- * Pure command application. Re-validates `command` with Zod (callers may bypass
+ * Pure command application for a seat id (or a dynasty id = its primary seat). Re-validates `command` with Zod (callers may bypass
  * the wire envelope). Host commands require `isHost === true` (local MessagePort).
  * Any rejected command returns the SAME world reference.
  */
 export function applyPlayerCommand(
   world: WorldState,
-  actorDynastyId: string,
+  actorSeatOrDynastyId: string,
   command: AnyCommand | unknown,
   isHost = false
 ): WorldState {
@@ -36,8 +38,18 @@ export function applyPlayerCommand(
     return world;
   }
 
-  const actor = world.dynasties.find((d) => d.id === actorDynastyId);
-  if (!actor) return world;
+  const resolved = resolveActor(world, actorSeatOrDynastyId);
+  if (!resolved) return world;
+  const { dynasty: actor, memberId: seatMemberId, seat } = resolved;
+  /** Own adult pawn; a member bound to ANOTHER human seat of this house is off-limits. */
+  const pawnFor = (requested: string | undefined): MemberPawn | null => {
+    const id = requested ?? seatMemberId;
+    const taken = world.tableSeats.some(
+      (s) => s.dynastyId === actor.id && s.isHuman && s.memberId === id && s.seatId !== seat?.seatId
+    );
+    return taken ? null : (actor.pawns.find((p) => p.memberId === id) ?? null);
+  };
+  const house = (action: HouseVoteAction) => runHouseAction(world, actor.id, seatMemberId, action);
   const ownWorkshop = (id: string): Workshop | null => {
     const ws = world.workshops.find((w) => w.id === id);
     return ws && ws.ownerDynastyId === actor.id ? ws : null;
@@ -45,10 +57,11 @@ export function applyPlayerCommand(
 
   switch (cmd.type) {
     case "moveHero": {
-      if (actor.hero.activeTask) return world;
-      const route = findWalkRoute(KRONBURG_TOWN, actor.hero.position, cmd.target);
+      const pawn = pawnFor(cmd.memberId);
+      if (!pawn || pawn.activeTask) return world;
+      const route = findWalkRoute(KRONBURG_TOWN, pawn.position, cmd.target);
       if (route.segments.length === 0) return world;
-      return replaceDynasty(world, { ...actor, hero: { ...actor.hero, travel: startTravel(route) } });
+      return replaceDynasty(world, withPawn(actor, { ...pawn, travel: startTravel(route) }));
     }
     case "setPrice": {
       const ws = ownWorkshop(cmd.workshopId);
@@ -58,23 +71,22 @@ export function applyPlayerCommand(
       const ws = ownWorkshop(cmd.workshopId);
       return ws ? replaceWorkshop(world, { ...ws, policy: cmd.policy }) : world;
     }
-    case "equipSlot": {
-      const ws = ownWorkshop(cmd.workshopId);
-      const opt = getSlotOptionById(cmd.optionId);
-      if (!ws || !opt || opt.workshopKind !== ws.kind || opt.slotIndex !== cmd.slotIndex) return world;
-      if (ws.slots[cmd.slotIndex] === opt.id || actor.gold < opt.installCostGold) return world;
-      const slots = [...ws.slots] as [string | null, string | null, string | null];
-      slots[cmd.slotIndex] = opt.id;
-      const paid = replaceDynasty(world, { ...actor, gold: actor.gold - opt.installCostGold });
-      return replaceWorkshop(
-        { ...paid, townTreasuryGold: paid.townTreasuryGold + opt.installCostGold },
-        { ...ws, slots }
-      );
+    case "equipSlot":
+      return house({ kind: "equipSlot", workshopId: cmd.workshopId, slotIndex: cmd.slotIndex as 0 | 1 | 2, optionId: cmd.optionId });
+    case "foundWorkshop":
+      return house({ kind: "foundWorkshop", plotId: cmd.plotId, workshopKind: cmd.kind });
+    case "breakPact":
+      return house({ kind: "breakPact", pactId: cmd.pactId });
+    case "castHouseVote":
+      return seat?.isHuman ? castHouseVote(world, actor.id, seatMemberId, cmd.voteId, cmd.vote) : world;
+    case "startHeroTask": {
+      const pawn = pawnFor(cmd.memberId);
+      return pawn ? startHeroTask(world, actor.id, pawn.memberId, cmd.kind, cmd.targetWorkshopId) : world;
     }
-    case "startHeroTask":
-      return startHeroTask(world, actor.id, cmd.kind, cmd.targetWorkshopId);
-    case "cancelHeroTask":
-      return cancelHeroTask(world, actor.id);
+    case "cancelHeroTask": {
+      const pawn = pawnFor(cmd.memberId);
+      return pawn ? cancelHeroTask(world, actor.id, pawn.memberId) : world;
+    }
     case "assignMember": {
       const member = actor.members.find((mem) => mem.id === cmd.memberId);
       if (!member) return world;
@@ -93,31 +105,6 @@ export function applyPlayerCommand(
         mem.id === member.id ? { ...mem, role: cmd.role } : mem
       );
       return replaceDynasty(world, { ...actor, members });
-    }
-    case "breakPact": {
-      const pact = world.pacts.find((p) => p.id === cmd.pactId);
-      if (
-        !pact ||
-        pact.status !== "sealed" ||
-        (pact.partyADynastyId !== actor.id && pact.partyBDynastyId !== actor.id)
-      ) {
-        return world;
-      }
-      const nextPacts = world.pacts.map((p) =>
-        p.id === pact.id
-          ? {
-              ...p,
-              status: "broken" as const,
-              brokenByDynastyId: actor.id,
-              brokenAtMinute: world.minute,
-            }
-          : p
-      );
-      const penalized = replaceDynasty(world, {
-        ...actor,
-        renown: Math.max(0, actor.renown - 5),
-      });
-      return { ...penalized, pacts: nextPacts };
     }
     default:
       return world;

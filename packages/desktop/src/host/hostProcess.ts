@@ -5,10 +5,13 @@ import {
   PLAYER_DYNASTY_ID,
   applyPlayerCommand,
   createInitialWorld,
+  ensureHouseSeats,
   stepWorld,
   stripHousePrefix,
   viewFor,
   type ClientCommand,
+  type HouseSeatCount,
+  type OriginId,
   type PlayerWorldView,
   type WorldState,
 } from "@guildmark/core";
@@ -65,7 +68,13 @@ export class GuildmarkHost implements GameTable {
   // ------------------------------------------------------------ GameTable
 
   seatIds(): readonly string[] {
-    return this.world ? this.world.dynasties.map((d) => d.id) : [];
+    return this.world ? this.world.tableSeats.map((s) => s.seatId) : [];
+  }
+
+  markSeatHuman(seatId: string): void {
+    const world = this.world;
+    if (!world || !world.tableSeats.some((s) => s.seatId === seatId && !s.isHuman)) return;
+    this.commit({ ...world, tableSeats: world.tableSeats.map((s) => (s.seatId === seatId ? { ...s, isHuman: true } : s)) });
   }
 
   viewFor(seatId: string): PlayerWorldView | null {
@@ -96,12 +105,12 @@ export class GuildmarkHost implements GameTable {
         if (this.world) this.commit(applyPlayerCommand(this.world, this.hostSeatId, msg.command, true));
         return;
       case "startGame":
-        this.startGame(msg.houseName);
+        this.startGame(msg.houseName, msg.origin, msg.houseSeatCount);
         return;
       case "loadGame":
         return reply(msg.requestId, async () => {
           const loaded = await this.saves.loadSave(msg.slot);
-          this.setWorld(loaded.world);
+          this.setWorld(ensureHouseSeats(loaded.world));
           return { slot: loaded.meta.slot, recoveredFromPrev: loaded.recoveredFromPrev };
         });
       case "saveGame":
@@ -122,10 +131,17 @@ export class GuildmarkHost implements GameTable {
     }
   }
 
-  private startGame(houseNameRaw: string): void {
+  private startGame(houseNameRaw: string, origin: OriginId = "yeomen", houseSeatCount: HouseSeatCount = 1): void {
     const name = stripHousePrefix(houseNameRaw.trim());
     const secret = this.options.createSecret?.() ?? randomBytes(4).readUInt32BE(0);
-    this.setWorld(createInitialWorld({ secret, ...(name ? { playerHouseName: name } : {}) }));
+    this.setWorld(
+      createInitialWorld({
+        secret,
+        playerOrigin: origin,
+        playerHouseSeatCount: houseSeatCount,
+        ...(name ? { playerHouseName: name } : {}),
+      })
+    );
   }
 
   private setWorld(world: WorldState): void {

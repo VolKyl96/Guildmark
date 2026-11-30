@@ -1,3 +1,4 @@
+import { resolveActor, type HouseVoteAction, type HouseVoteProposal } from "../dynasty/houseSeats";
 import type { DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { TownCustomer } from "../economy/customers";
 import type { OriginId } from "../economy/guilds";
@@ -5,6 +6,7 @@ import type { Workshop } from "../economy/workshops";
 import type { TravelState, Vec2 } from "../nav/types";
 import type {
   ActiveTask,
+  HeroPawn,
   Dynasty,
   DynastySecretBag,
   HeroTaskKind,
@@ -19,7 +21,7 @@ export interface HeroPawnView {
   readonly memberId: string;
   readonly position: Vec2;
   readonly travel: TravelState | null;
-  /** Full task (with escrow) only for the viewer's own hero. */
+  /** Full task (with escrow) only for pawns of the viewer's own house. */
   readonly activeTask: ActiveTask | null;
   /** Publicly visible activity of any hero (the town sees what a hero is doing). */
   readonly busyWith: HeroTaskKind | null;
@@ -37,16 +39,32 @@ export interface DynastyView {
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
   readonly hero: HeroPawnView;
+  /** Every adult member's street pawn. */
+  readonly pawns: readonly HeroPawnView[];
+  /** Open shared-house proposals ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly houseVotes: readonly HouseVoteProposal[] | null;
   readonly isBot: boolean;
   readonly isViewer: boolean;
   /** Populated ONLY for the viewer's own dynasty; `null` for every rival. */
   readonly ownSecretBag: DynastySecretBag | null;
 }
 
+export interface TableSeatView {
+  readonly seatId: string;
+  readonly dynastyId: string;
+  readonly memberId: string;
+  readonly isHuman: boolean;
+  /** Visible only for seats of the viewer's own house; `null` otherwise. */
+  readonly pocketGold: number | null;
+}
+
 export interface PlayerWorldView {
   readonly id: string;
   readonly townId: "kronburg";
   readonly viewerDynastyId: string | null;
+  readonly viewerSeatId: string | null;
+  readonly viewerMemberId: string | null;
+  readonly tableSeats: readonly TableSeatView[];
   readonly minute: number;
   readonly pace: WorldPace;
   readonly townTreasuryGold: number;
@@ -88,12 +106,48 @@ function viewTask(t: ActiveTask): ActiveTask {
     durationMinutes: t.durationMinutes,
     escrowGold: t.escrowGold,
     escrowRaw: t.escrowRaw,
+    ...(t.paidFromSeatId !== undefined ? { paidFromSeatId: t.paidFromSeatId } : {}),
+  };
+}
+
+function viewPawn(p: HeroPawn, own: boolean): HeroPawnView {
+  return {
+    memberId: p.memberId,
+    position: viewVec(p.position),
+    travel: p.travel,
+    activeTask: own && p.activeTask ? viewTask(p.activeTask) : null,
+    busyWith: p.activeTask ? p.activeTask.kind : null,
+  };
+}
+
+function viewAction(a: HouseVoteAction): HouseVoteAction {
+  switch (a.kind) {
+    case "foundWorkshop":
+      return { kind: a.kind, plotId: a.plotId, workshopKind: a.workshopKind };
+    case "equipSlot":
+      return { kind: a.kind, workshopId: a.workshopId, slotIndex: a.slotIndex, optionId: a.optionId };
+    case "breakPact":
+      return { kind: a.kind, pactId: a.pactId };
+    case "treasurySpend":
+      return { kind: a.kind, amountGold: a.amountGold, reason: a.reason };
+  }
+}
+
+function viewVote(v: HouseVoteProposal): HouseVoteProposal {
+  return {
+    id: v.id,
+    proposerMemberId: v.proposerMemberId,
+    action: viewAction(v.action),
+    escrowGold: v.escrowGold,
+    createdAtMinute: v.createdAtMinute,
+    expiresAtMinute: v.expiresAtMinute,
+    yesMemberIds: [...v.yesMemberIds],
+    noMemberIds: [...v.noMemberIds],
   };
 }
 
 function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
   const own = viewerDynastyId !== null && d.id === viewerDynastyId;
-  const task = d.hero.activeTask;
   return {
     id: d.id,
     houseName: d.houseName,
@@ -105,13 +159,9 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
     guildmarkRank: d.guildmarkRank,
     traditions: [...d.traditions],
     members: d.members.map(viewMember),
-    hero: {
-      memberId: d.hero.memberId,
-      position: viewVec(d.hero.position),
-      travel: d.hero.travel,
-      activeTask: own && task ? viewTask(task) : null,
-      busyWith: task ? task.kind : null,
-    },
+    hero: viewPawn(d.hero, own),
+    pawns: d.pawns.map((p) => viewPawn(p, own)),
+    houseVotes: own ? d.houseVotes.map(viewVote) : null,
     isBot: d.isBot,
     isViewer: own,
     ownSecretBag: own
@@ -176,15 +226,27 @@ function viewPact(p: Pact): Pact {
 }
 
 /**
- * Explicit-allowlist projection of the world for one viewer (or a spectator when `null`).
- * NEVER includes `world.secret`, unrevealed disasters, or rival secret bags / task escrow.
+ * Explicit-allowlist projection of the world for one seat or dynasty id (or a spectator when `null`).
+ * Co-owners of a house share its secrets; NEVER includes `world.secret`, unrevealed
+ * disasters, or rival secret bags / task escrow / house votes / pockets.
  */
-export function viewFor(world: WorldState, viewerDynastyId: string | null): PlayerWorldView {
+export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null): PlayerWorldView {
   const dis = world.unrevealedDisaster;
+  const viewer = viewerSeatOrDynastyId === null ? null : resolveActor(world, viewerSeatOrDynastyId);
+  const viewerDynastyId = viewer?.dynasty.id ?? null;
   return {
     id: world.id,
     townId: world.townId,
     viewerDynastyId,
+    viewerSeatId: viewer?.seat?.seatId ?? null,
+    viewerMemberId: viewer?.memberId ?? null,
+    tableSeats: world.tableSeats.map((s) => ({
+      seatId: s.seatId,
+      dynastyId: s.dynastyId,
+      memberId: s.memberId,
+      isHuman: s.isHuman,
+      pocketGold: s.dynastyId === viewerDynastyId ? s.pocketGold : null,
+    })),
     minute: world.minute,
     pace: world.pace,
     townTreasuryGold: world.townTreasuryGold,

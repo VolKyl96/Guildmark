@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AnyCommandSchema, MAX_SEQ, SafeIdSchema, type PlayerWorldView } from "@guildmark/core";
+import { AnyCommandSchema, MAX_SEQ, OriginIdSchema, SafeIdSchema, type PlayerWorldView } from "@guildmark/core";
 import { SaveSlotSchema } from "./saveStore";
 
 export const RECONNECT_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
@@ -80,7 +80,14 @@ export const HouseNameSchema = z.string().max(60);
 /** Messages accepted on the local MessagePort (`isLocalHost === true`) only. */
 export const LocalHostMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("command"), command: AnyCommandSchema }).strict(),
-  z.object({ type: z.literal("startGame"), houseName: HouseNameSchema }).strict(),
+  z
+    .object({
+      type: z.literal("startGame"),
+      houseName: HouseNameSchema,
+      origin: OriginIdSchema.optional(),
+      houseSeatCount: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
+    })
+    .strict(),
   z.object({ type: z.literal("loadGame"), requestId: RequestIdSchema, slot: SaveSlotSchema }).strict(),
   z.object({ type: z.literal("saveGame"), requestId: RequestIdSchema, slot: SaveSlotSchema }).strict(),
   z.object({ type: z.literal("listSaves"), requestId: RequestIdSchema }).strict(),

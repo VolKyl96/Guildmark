@@ -48,16 +48,16 @@
 - `packages/desktop/src/host/seats.ts`, `packages/desktop/src/host/hostProcess.ts`
 - `packages/core/test/shared-house-coop.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Перевести модель персонажів династії з одного `hero` на масив активних пішаків дорослих членів роду (`MemberPawn` для кожного дорослого члена родини в `dynasty.pawns`):
+- [x] **Крок 1:** Перевести модель персонажів династії з одного `hero` на масив активних пішаків дорослих членів роду (`MemberPawn` для кожного дорослого члена родини в `dynasty.pawns`):
   - Кожне людське місце за столом (`TableSeat`) прив'язується до `(dynastyId, memberId)` (до `MAX_HOUSE_SEATS = 4` живих гравців в одному спільному Домі, до `16` людей за всім столом!).
   - Стартовий капітал спільного Дому чесно масштабується за кількістю людських крісел (`startingGoldForSeats(seatCount)`), а для кожного зайвого крісла на старті генерується дорослий родич-співвласник.
-- [ ] **Крок 2:** Реалізувати дворівневу касу (**Особистий Кишеньковий Гаманець `pocketGold`** + **Сімейна Скриня під `HouseVoteProposal`**) у `src/dynasty/houseSeats.ts`:
+- [x] **Крок 2:** Реалізувати дворівневу касу (**Особистий Кишеньковий Гаманець `pocketGold`** + **Сімейна Скриня під `HouseVoteProposal`**) у `src/dynasty/houseSeats.ts`:
   - Коли в Домі `humanSeatCount === 1`, усі команди виконуються миттєво (як у класичній соло-грі).
   - Коли в Домі `humanSeatCount >= 2`, кожен партнер має невеликий особистий кишеньковий гаманець `pocketGold` (частина `totalWorldGold(world)`!) для миттєвих особистих витрат (ліки, кухоль у корчмі, дрібний ремонт), а **великі витрати зі спільної скарбниці** (`cost >= VOTE_GOLD_THRESHOLD = 100` зл., купівля майстерні `foundWorkshop`, перебудова Садиби, розрив пакту `breakPact`) створюють відкриту пропозицію `HouseVoteProposal` (до 3 одночасно, дійсна 1 ігрову добу) із резервуванням золота в `voteEscrowGold`. Щойно більшість живих партнерів Дому натискає `castHouseVote("yes")`, дія негайно виконується; при відхиленні чи закінченні доби ескроу повертається в касу Дому!
-- [ ] **Крок 3:** Оновити `viewFor.ts` та `packages/desktop/src/host/seats.ts`:
+- [x] **Крок 3:** Оновити `viewFor.ts` та `packages/desktop/src/host/seats.ts`:
   - Співвласники одного Дому бачать спільні секрети свого Дому (`ownSecretBag`, `houseVotes`, ескроу своїх персонажів), але суперники з інших Домів ніколи не бачать внутрішніх голосувань чужої сім'ї!
-- [ ] **Крок 4:** Інваріантні тести `test/shared-house-coop.test.ts` (2–3 гравці в одному Домі незалежно рухають своїх персонажів на мапі, велика покупка проходить `House Vote` зі збереженням `totalWorldGold`, чужий Дім не бачить `houseVotes` у `viewFor`).
-- [ ] **Крок 5:** Коміт `feat(core,desktop): add co-op Shared House mode (1-4 seats per business) with per-member pawns and House Vote escrow`.
+- [x] **Крок 4:** Інваріантні тести `test/shared-house-coop.test.ts` (2–3 гравці в одному Домі незалежно рухають своїх персонажів на мапі, велика покупка проходить `House Vote` зі збереженням `totalWorldGold`, чужий Дім не бачить `houseVotes` у `viewFor`).
+- [x] **Крок 5:** Коміт `feat(core,desktop): add co-op Shared House mode (1-4 seats per business) with per-member pawns and House Vote escrow`.
 
 ---
 

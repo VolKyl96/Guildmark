@@ -363,3 +363,19 @@ describe("Guest relay (RemoteTable)", () => {
     b.table.close();
   });
 });
+
+describe("Shared House co-op seats", () => {
+  it("lets a guest claim a co-op partner seat, which turns human and shares the house view", async () => {
+    await host.handleLocal({ type: "startGame", houseName: "Velmar", origin: "yeomen", houseSeatCount: 2 });
+    expect(host.seatIds().slice(0, 2)).toEqual([PLAYER_DYNASTY_ID, `${PLAYER_DYNASTY_ID}:s2`]);
+    const { wsUrl } = parseInviteUri(await host.inviteUri())!;
+    const guest = await openClient(wsUrl);
+    guest.send(hello({ seatId: `${PLAYER_DYNASTY_ID}:s2` }));
+    const welcome = await guest.next((m) => m.type === "welcome");
+    const view = welcome.view as { viewerDynastyId: string; viewerSeatId: string; tableSeats: { seatId: string; isHuman: boolean }[] };
+    expect(view.viewerDynastyId).toBe(PLAYER_DYNASTY_ID);
+    expect(view.viewerSeatId).toBe(`${PLAYER_DYNASTY_ID}:s2`);
+    expect(view.tableSeats.find((s) => s.seatId === `${PLAYER_DYNASTY_ID}:s2`)?.isHuman).toBe(true);
+    expect(JSON.stringify(welcome).includes(String(SECRET))).toBe(false);
+  });
+});

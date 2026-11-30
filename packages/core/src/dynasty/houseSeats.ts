@@ -1,0 +1,144 @@
+import { GUILD_ADULT_AGE } from "../economy/guilds";
+import type { Vec2, WorkshopKind } from "../nav/types";
+import type { Dynasty, MemberPawn, WorldState } from "../world/types";
+import type { DynastyMember } from "./traits";
+
+export const MAX_HOUSE_SEATS = 4;
+export const MAX_TABLE_SEATS = 16;
+export const VOTE_GOLD_THRESHOLD = 100;
+export const MAX_OPEN_HOUSE_VOTES = 3;
+export const HOUSE_VOTE_TTL_MINUTES = 1440;
+export const DEFAULT_POCKET_GOLD = 20;
+/** Extra house capital per additional human seat (drawn from the town treasury). */
+export const EXTRA_SEAT_GOLD = 60;
+
+export type HouseSeatCount = 1 | 2 | 3 | 4;
+
+/** One chair at the table, bound to a (dynasty, member) pair. */
+export interface TableSeat {
+  /** Seat 1 of a house is the dynasty id; co-op seats 2..4 are `${dynastyId}:s2` .. `:s4`. */
+  readonly seatId: string;
+  readonly dynastyId: string;
+  readonly memberId: string;
+  /** Personal wallet; part of `totalWorldGold`. */
+  readonly pocketGold: number;
+  readonly isHuman: boolean;
+}
+
+export type HouseVoteAction =
+  | { readonly kind: "foundWorkshop"; readonly plotId: string; readonly workshopKind: WorkshopKind }
+  | { readonly kind: "equipSlot"; readonly workshopId: string; readonly slotIndex: 0 | 1 | 2; readonly optionId: string }
+  | { readonly kind: "breakPact"; readonly pactId: string }
+  | { readonly kind: "treasurySpend"; readonly amountGold: number; readonly reason: string };
+
+export interface HouseVoteProposal {
+  readonly id: string;
+  readonly proposerMemberId: string;
+  readonly action: HouseVoteAction;
+  /** Gold reserved from the house chest; part of `totalWorldGold`. */
+  readonly escrowGold: number;
+  readonly createdAtMinute: number;
+  readonly expiresAtMinute: number;
+  readonly yesMemberIds: readonly string[];
+  readonly noMemberIds: readonly string[];
+}
+
+export function startingGoldForSeats(baseGold: number, seatCount: number): number {
+  return seatCount <= 1 ? baseGold : baseGold + (seatCount - 1) * EXTRA_SEAT_GOLD;
+}
+
+export function seatIdFor(dynastyId: string, seatNumber: number): string {
+  return seatNumber <= 1 ? dynastyId : `${dynastyId}:s${seatNumber}`;
+}
+
+/** Adults in seat-binding order: the head first, then the rest in member order. */
+export function adultMembers(members: readonly DynastyMember[]): DynastyMember[] {
+  const adults = members.filter((mem) => mem.ageYears >= GUILD_ADULT_AGE);
+  return [...adults.filter((mem) => mem.isHead), ...adults.filter((mem) => !mem.isHead)];
+}
+
+export function makePawns(members: readonly DynastyMember[], position: Vec2): MemberPawn[] {
+  return adultMembers(members).map((mem) => ({ memberId: mem.id, position, travel: null, activeTask: null }));
+}
+
+/** Replaces the pawn list and re-syncs `hero` to the head pawn (Sprint 01 callers read `hero`). */
+export function withPawns(d: Dynasty, pawns: readonly MemberPawn[]): Dynasty {
+  const headId = d.members.find((mem) => mem.isHead)?.id;
+  const hero = pawns.find((p) => p.memberId === headId) ?? pawns[0] ?? d.hero;
+  return { ...d, pawns, hero };
+}
+
+export function withPawn(d: Dynasty, pawn: MemberPawn): Dynasty {
+  return withPawns(d, d.pawns.map((p) => (p.memberId === pawn.memberId ? pawn : p)));
+}
+
+export function humanSeatCount(world: WorldState, dynastyId: string): number {
+  return world.tableSeats.filter((s) => s.dynastyId === dynastyId && s.isHuman).length;
+}
+
+/** 1 of 1, 2 of 2, 2 of 3, 3 of 4. */
+export function voteMajority(humanSeats: number): number {
+  return Math.floor(humanSeats / 2) + 1;
+}
+
+export function seatOfMember(world: WorldState, dynastyId: string, memberId: string): TableSeat | null {
+  return world.tableSeats.find((s) => s.dynastyId === dynastyId && s.memberId === memberId) ?? null;
+}
+
+export function setSeatPocket(world: WorldState, seatId: string, pocketGold: number): WorldState {
+  return { ...world, tableSeats: world.tableSeats.map((s) => (s.seatId === seatId ? { ...s, pocketGold } : s)) };
+}
+
+export interface ResolvedActor {
+  readonly dynasty: Dynasty;
+  readonly memberId: string;
+  readonly seat: TableSeat | null;
+}
+
+/** Resolves a seat id, or a dynasty id falling back to that dynasty's primary seat. */
+export function resolveActor(world: WorldState, actorSeatOrDynastyId: string): ResolvedActor | null {
+  const seat =
+    world.tableSeats.find((s) => s.seatId === actorSeatOrDynastyId) ??
+    world.tableSeats.find((s) => s.seatId === s.dynastyId && s.dynastyId === actorSeatOrDynastyId) ??
+    null;
+  const dynasty = world.dynasties.find((d) => d.id === (seat ? seat.dynastyId : actorSeatOrDynastyId));
+  if (!dynasty) return null;
+  return { dynasty, memberId: seat?.memberId ?? dynasty.hero.memberId, seat };
+}
+
+/**
+ * Seats for a fresh table: `playerSeats` human seats for `playerDynastyId`
+ * (pocket wallets only in a shared house), one primary seat for every other house.
+ */
+export function makeTableSeats(
+  dynasties: readonly Dynasty[],
+  playerDynastyId: string,
+  playerSeats: HouseSeatCount
+): TableSeat[] {
+  return dynasties.flatMap((d) => {
+    const adults = adultMembers(d.members);
+    const count = d.id === playerDynastyId ? playerSeats : 1;
+    return adults.slice(0, count).map((mem, i) => ({
+      seatId: seatIdFor(d.id, i + 1),
+      dynastyId: d.id,
+      memberId: mem.id,
+      pocketGold: count >= 2 ? DEFAULT_POCKET_GOLD : 0,
+      isHuman: d.id === playerDynastyId,
+    }));
+  });
+}
+
+/** Fills Sprint 01 saves (single `hero`, no seats) with pawns, empty votes, and primary seats. */
+export function ensureHouseSeats(world: WorldState): WorldState {
+  const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
+  const dynasties = world.dynasties.map((d0) => {
+    const d = d0 as Dynasty & { pawns?: readonly MemberPawn[]; houseVotes?: readonly HouseVoteProposal[] };
+    if (d.pawns && d.houseVotes) return d0;
+    const rest = makePawns(d.members, d.hero.position).filter((p) => p.memberId !== d.hero.memberId);
+    return withPawns({ ...d0, houseVotes: d.houseVotes ?? [] }, d.pawns ?? [d.hero, ...rest]);
+  });
+  const tableSeats =
+    legacy.tableSeats ??
+    dynasties.map((d) => ({ seatId: d.id, dynastyId: d.id, memberId: d.hero.memberId, pocketGold: 0, isHuman: !d.isBot }));
+  return { ...world, dynasties, tableSeats };
+}

@@ -38,9 +38,16 @@ export const Vec2Schema = z
 
 export const WorkshopPolicySchema = z.enum(["volume", "standard", "guildmark"]);
 export const HeroTaskKindSchema = z.enum(["inspect_yard", "guild_petition", "repair_hearth"]);
+export const WorkshopKindSchema = z.enum([
+  "bakery", "smithy", "brewery", "weavery", "trading_house", "farmstead", "pasture", "mine", "tavern", "apothecary",
+]);
+export const OriginIdSchema = z.enum(["yeomen", "craftsmen", "merchants", "noble", "freeman"]);
 export const FamilyRoleSchema = z.enum(["master", "factor", "envoy", "warden", "heir"]);
 
-export const MoveHeroCommandSchema = z.object({ type: z.literal("moveHero"), target: Vec2Schema }).strict();
+/** `memberId` picks one of the actor's own adult pawns (default: the seat's bound member). */
+export const MoveHeroCommandSchema = z
+  .object({ type: z.literal("moveHero"), target: Vec2Schema, memberId: SafeIdSchema.optional() })
+  .strict();
 export const SetPriceCommandSchema = z
   .object({
     type: z.literal("setPrice"),
@@ -64,9 +71,12 @@ export const StartHeroTaskCommandSchema = z
     type: z.literal("startHeroTask"),
     kind: HeroTaskKindSchema,
     targetWorkshopId: SafeIdSchema.optional(),
+    memberId: SafeIdSchema.optional(),
   })
   .strict();
-export const CancelHeroTaskCommandSchema = z.object({ type: z.literal("cancelHeroTask") }).strict();
+export const CancelHeroTaskCommandSchema = z
+  .object({ type: z.literal("cancelHeroTask"), memberId: SafeIdSchema.optional() })
+  .strict();
 export const AssignMemberCommandSchema = z
   .object({
     type: z.literal("assignMember"),
@@ -87,6 +97,12 @@ export const BreakPactCommandSchema = z
     pactId: SafeIdSchema,
   })
   .strict();
+export const FoundWorkshopCommandSchema = z
+  .object({ type: z.literal("foundWorkshop"), plotId: SafeIdSchema, kind: WorkshopKindSchema })
+  .strict();
+export const CastHouseVoteCommandSchema = z
+  .object({ type: z.literal("castHouseVote"), voteId: SafeIdSchema, vote: z.enum(["yes", "no"]) })
+  .strict();
 
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
@@ -98,6 +114,8 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   AssignMemberCommandSchema,
   SetMemberRoleCommandSchema,
   BreakPactCommandSchema,
+  FoundWorkshopCommandSchema,
+  CastHouseVoteCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

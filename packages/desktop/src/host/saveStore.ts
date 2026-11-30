@@ -47,6 +47,11 @@ export const SavedWorldSchema = z
     pace: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(4)]),
     secret: z.number().finite().int().min(0).max(0xffffffff),
     townTreasuryGold: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    // Optional so Sprint 01 saves still load (`ensureHouseSeats` fills them in).
+    tableSeats: z
+      .array(z.object({ seatId: SafeIdSchema, dynastyId: SafeIdSchema, memberId: SafeIdSchema }).passthrough())
+      .max(16)
+      .optional(),
     dynasties: z
       .array(
         IdObject.extend({

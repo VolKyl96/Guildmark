@@ -1,3 +1,4 @@
+import { withPawns } from "../dynasty/houseSeats";
 import { MAX_WEAR } from "../economy/workshops";
 import { advanceTravel } from "../nav/pathfinder";
 import { DAY_START_MINUTE, MINUTES_PER_DAY, minuteOfDay } from "../time/clock";
@@ -5,6 +6,7 @@ import { KRONBURG_TOWN } from "../towns/kronburg";
 import { rollSeasonDisaster, seasonIndexOf } from "./disaster";
 import { plotDistrict } from "./routes";
 import { payDawnStipends, stepCustomers, stepWorkshops } from "./stepEconomy";
+import { expireHouseVotes } from "./houseVotes";
 import { completeDueHeroTasks } from "./tasks";
 import type { Dynasty, WorldState } from "./types";
 
@@ -13,30 +15,36 @@ export const MAX_STEP_MINUTES = MINUTES_PER_DAY;
 
 const GATE_TOLL_IDS = new Set(KRONBURG_TOWN.triggers.filter((t) => t.type === "gate_toll").map((t) => t.id));
 
-/** Hero walking + gate tolls (dynasty -> treasury when affordable). */
+/** Pawn walking + gate tolls (seat pocket first, else house chest -> treasury when affordable). */
 function stepHeroes(world: WorldState): WorldState {
   let treasury = world.townTreasuryGold;
+  let seats = world.tableSeats;
   let changed = false;
   const dynasties = world.dynasties.map((d): Dynasty => {
-    const travel0 = d.hero.travel;
-    if (!travel0) return d;
+    if (!d.pawns.some((p) => p.travel)) return d;
     changed = true;
-    const travel = advanceTravel(travel0, 1, undefined, KRONBURG_TOWN.triggers);
     let gold = d.gold;
-    const before = new Set(travel0.passedTriggers);
-    for (const id of travel.passedTriggers) {
-      if (!before.has(id) && GATE_TOLL_IDS.has(id) && gold >= GATE_TOLL_GOLD) {
-        gold -= GATE_TOLL_GOLD;
-        treasury += GATE_TOLL_GOLD;
+    const pawns = d.pawns.map((p) => {
+      const travel0 = p.travel;
+      if (!travel0) return p;
+      const travel = advanceTravel(travel0, 1, undefined, KRONBURG_TOWN.triggers);
+      const before = new Set(travel0.passedTriggers);
+      for (const id of travel.passedTriggers) {
+        if (before.has(id) || !GATE_TOLL_IDS.has(id)) continue;
+        const si = seats.findIndex((s) => s.dynastyId === d.id && s.memberId === p.memberId);
+        if (si >= 0 && seats[si].pocketGold >= GATE_TOLL_GOLD) {
+          seats = seats.map((s, i) => (i === si ? { ...s, pocketGold: s.pocketGold - GATE_TOLL_GOLD } : s));
+          treasury += GATE_TOLL_GOLD;
+        } else if (gold >= GATE_TOLL_GOLD) {
+          gold -= GATE_TOLL_GOLD;
+          treasury += GATE_TOLL_GOLD;
+        }
       }
-    }
-    return {
-      ...d,
-      gold,
-      hero: { ...d.hero, position: travel.position, travel: travel.done ? null : travel },
-    };
+      return { ...p, position: travel.position, travel: travel.done ? null : travel };
+    });
+    return withPawns({ ...d, gold }, pawns);
   });
-  return changed ? { ...world, townTreasuryGold: treasury, dynasties } : world;
+  return changed ? { ...world, townTreasuryGold: treasury, tableSeats: seats, dynasties } : world;
 }
 
 /** Strikes the secret seasonal disaster at its minute; rolls the next one each new season. */
@@ -63,6 +71,7 @@ function stepDisaster(world: WorldState): WorldState {
 function stepOneMinute(world0: WorldState): WorldState {
   let world: WorldState = { ...world0, minute: world0.minute + 1 };
   if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = payDawnStipends(world);
+  world = expireHouseVotes(world);
   world = completeDueHeroTasks(world);
   world = stepHeroes(world);
   world = stepWorkshops(world);

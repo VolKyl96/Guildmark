@@ -1,0 +1,166 @@
+import {
+  HOUSE_VOTE_TTL_MINUTES,
+  MAX_OPEN_HOUSE_VOTES,
+  VOTE_GOLD_THRESHOLD,
+  humanSeatCount,
+  voteMajority,
+  type HouseVoteAction,
+  type HouseVoteProposal,
+} from "../dynasty/houseSeats";
+import { canDynastyOperateKind } from "../economy/guilds";
+import { getSlotOptionById } from "../economy/workshops";
+import { KRONBURG_TOWN } from "../towns/kronburg";
+import { makeWorkshop } from "./create";
+import type { Dynasty, WorldState } from "./types";
+
+export const FOUND_WORKSHOP_COST_GOLD = 120;
+
+function replaceDynasty(world: WorldState, next: Dynasty): WorldState {
+  return { ...world, dynasties: world.dynasties.map((d) => (d.id === next.id ? next : d)) };
+}
+
+/** Gold cost when `action` can run for `dyn` right now; `null` when it cannot. Ignores affordability. */
+function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): number | null {
+  switch (action.kind) {
+    case "foundWorkshop": {
+      const plot = KRONBURG_TOWN.plots.find((p) => p.id === action.plotId);
+      if (!plot || world.workshops.some((w) => w.plotId === plot.id)) return null;
+      if (plot.kind !== "workshop" && plot.defaultWorkshopType !== action.workshopKind) return null;
+      return canDynastyOperateKind(dyn, action.workshopKind) ? FOUND_WORKSHOP_COST_GOLD : null;
+    }
+    case "equipSlot": {
+      const ws = world.workshops.find((w) => w.id === action.workshopId);
+      const opt = getSlotOptionById(action.optionId);
+      if (!ws || ws.ownerDynastyId !== dyn.id || !opt) return null;
+      if (opt.workshopKind !== ws.kind || opt.slotIndex !== action.slotIndex || ws.slots[action.slotIndex] === opt.id) return null;
+      return opt.installCostGold;
+    }
+    case "breakPact": {
+      const pact = world.pacts.find((p) => p.id === action.pactId);
+      const party = pact && (pact.partyADynastyId === dyn.id || pact.partyBDynastyId === dyn.id);
+      return party && pact.status === "sealed" ? 0 : null;
+    }
+    case "treasurySpend":
+      return action.amountGold;
+  }
+}
+
+/** Effects only (gold already settled). */
+function applyEffects(world: WorldState, dyn: Dynasty, action: HouseVoteAction): WorldState {
+  switch (action.kind) {
+    case "foundWorkshop": {
+      const plot = KRONBURG_TOWN.plots.find((p) => p.id === action.plotId)!;
+      const ws = makeWorkshop(plot.id, action.workshopKind, dyn, plot.name, "standard", world.minute);
+      return { ...world, workshops: [...world.workshops, ws] };
+    }
+    case "equipSlot":
+      return {
+        ...world,
+        workshops: world.workshops.map((w) => {
+          if (w.id !== action.workshopId) return w;
+          const slots = [...w.slots] as [string | null, string | null, string | null];
+          slots[action.slotIndex] = action.optionId;
+          return { ...w, slots };
+        }),
+      };
+    case "breakPact": {
+      const pacts = world.pacts.map((p) =>
+        p.id === action.pactId
+          ? { ...p, status: "broken" as const, brokenByDynastyId: dyn.id, brokenAtMinute: world.minute }
+          : p
+      );
+      return replaceDynasty({ ...world, pacts }, { ...dyn, renown: Math.max(0, dyn.renown - 5) });
+    }
+    case "treasurySpend":
+      return world;
+  }
+}
+
+/** Pays `action` from the house chest to the treasury and applies it; unchanged world when invalid or unaffordable. */
+function performHouseAction(world: WorldState, dynastyId: string, action: HouseVoteAction): WorldState {
+  const dyn = world.dynasties.find((d) => d.id === dynastyId);
+  const cost = dyn ? actionCost(world, dyn, action) : null;
+  if (!dyn || cost === null || dyn.gold < cost) return world;
+  const paid = { ...dyn, gold: dyn.gold - cost };
+  return applyEffects(replaceDynasty({ ...world, townTreasuryGold: world.townTreasuryGold + cost }, paid), paid, action);
+}
+
+/**
+ * Solo houses (<= 1 human seat) act at once. Shared houses escrow the cost of
+ * major actions (found a workshop, break a pact, spend >= VOTE_GOLD_THRESHOLD)
+ * into a `HouseVoteProposal` carrying the proposer's yes.
+ */
+export function runHouseAction(
+  world: WorldState,
+  dynastyId: string,
+  proposerMemberId: string,
+  action: HouseVoteAction
+): WorldState {
+  const dyn = world.dynasties.find((d) => d.id === dynastyId);
+  const cost = dyn ? actionCost(world, dyn, action) : null;
+  if (!dyn || cost === null || dyn.gold < cost) return world;
+  const major = action.kind === "foundWorkshop" || action.kind === "breakPact" || cost >= VOTE_GOLD_THRESHOLD;
+  if (!major || humanSeatCount(world, dyn.id) <= 1) return performHouseAction(world, dyn.id, action);
+  if (dyn.houseVotes.length >= MAX_OPEN_HOUSE_VOTES) return world;
+
+  const base = `vote:${dyn.id}:${world.minute}`;
+  let n = 0;
+  while (dyn.houseVotes.some((v) => v.id === `${base}:${n}`)) n++;
+  const proposal: HouseVoteProposal = {
+    id: `${base}:${n}`,
+    proposerMemberId,
+    action,
+    escrowGold: cost,
+    createdAtMinute: world.minute,
+    expiresAtMinute: world.minute + HOUSE_VOTE_TTL_MINUTES,
+    yesMemberIds: [proposerMemberId],
+    noMemberIds: [],
+  };
+  return replaceDynasty(world, { ...dyn, gold: dyn.gold - cost, houseVotes: [...dyn.houseVotes, proposal] });
+}
+
+/** Removes the proposal, refunds its escrow to the house chest, then (if passed) performs it from there. */
+function settleVote(world: WorldState, dynastyId: string, voteId: string, passed: boolean): WorldState {
+  const dyn = world.dynasties.find((d) => d.id === dynastyId);
+  const vote = dyn?.houseVotes.find((v) => v.id === voteId);
+  if (!dyn || !vote) return world;
+  const refunded = replaceDynasty(world, {
+    ...dyn,
+    gold: dyn.gold + vote.escrowGold,
+    houseVotes: dyn.houseVotes.filter((v) => v.id !== voteId),
+  });
+  return passed ? performHouseAction(refunded, dynastyId, vote.action) : refunded;
+}
+
+/** Records one member's vote (no double votes) and settles the proposal once the outcome is certain. */
+export function castHouseVote(
+  world: WorldState,
+  dynastyId: string,
+  memberId: string,
+  voteId: string,
+  choice: "yes" | "no"
+): WorldState {
+  const dyn = world.dynasties.find((d) => d.id === dynastyId);
+  const vote = dyn?.houseVotes.find((v) => v.id === voteId);
+  if (!dyn || !vote || vote.yesMemberIds.includes(memberId) || vote.noMemberIds.includes(memberId)) return world;
+  const next: HouseVoteProposal =
+    choice === "yes"
+      ? { ...vote, yesMemberIds: [...vote.yesMemberIds, memberId] }
+      : { ...vote, noMemberIds: [...vote.noMemberIds, memberId] };
+  const humans = humanSeatCount(world, dyn.id);
+  const majority = voteMajority(humans);
+  if (next.yesMemberIds.length >= majority) return settleVote(world, dyn.id, vote.id, true);
+  if (humans - next.noMemberIds.length < majority) return settleVote(world, dyn.id, vote.id, false);
+  return replaceDynasty(world, { ...dyn, houseVotes: dyn.houseVotes.map((v) => (v.id === vote.id ? next : v)) });
+}
+
+/** Expires stale proposals (100% escrow refund). */
+export function expireHouseVotes(world: WorldState): WorldState {
+  let out = world;
+  for (const d of world.dynasties) {
+    for (const v of d.houseVotes) {
+      if (world.minute >= v.expiresAtMinute) out = settleVote(out, d.id, v.id, false);
+    }
+  }
+  return out;
+}
