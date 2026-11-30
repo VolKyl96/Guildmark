@@ -21,6 +21,12 @@ export function TopBar() {
   const gold = useSelector((s) => viewerOf(s.worldView)?.gold ?? 0);
   const renown = useSelector((s) => viewerOf(s.worldView)?.renown ?? 0);
   const rank = useSelector((s) => viewerOf(s.worldView)?.guildmarkRank ?? 0);
+  // Personal wallet exists only in a shared house.
+  const pocket = useSelector((s) => {
+    const { tableSeats, viewerSeatId, viewerDynastyId } = s.worldView;
+    const shared = tableSeats.filter((seat) => seat.dynastyId === viewerDynastyId && seat.isHuman).length > 1;
+    return shared ? (tableSeats.find((seat) => seat.seatId === viewerSeatId)?.pocketGold ?? null) : null;
+  });
   const houseName = useSelector((s) => viewerOf(s.worldView)?.houseName ?? "");
   const primary = useSelector((s) => viewerOf(s.worldView)?.heraldry.primaryHex ?? "#7a1f1a");
   const accent = useSelector((s) => viewerOf(s.worldView)?.heraldry.accentHex ?? "#c9a24a");
@@ -36,6 +42,12 @@ export function TopBar() {
           <dt>{t("hud.gold", locale)}</dt>
           <dd class="gm-num">{gold}</dd>
         </div>
+        {pocket !== null && (
+          <div>
+            <dt>{t("hud.pocket", locale)}</dt>
+            <dd class="gm-num">{pocket}</dd>
+          </div>
+        )}
         <div>
           <dt>{t("hud.renown", locale)}</dt>
           <dd class="gm-num">{renown}</dd>

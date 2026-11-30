@@ -31,7 +31,13 @@ export interface CaravanOrder {
 }
 
 /** The quote when `dyn` may send this cart right now; `null` otherwise. Ignores affordability. */
-export function caravanDispatchQuote(world: WorldState, dyn: Dynasty, order: CaravanOrder): CaravanSpreadQuote | null {
+export function caravanDispatchQuote(
+  world: Pick<WorldState, "workshops" | "market" | "minute" | "townTreasuryGold"> & {
+    readonly caravans: readonly Pick<CaravanExpedition, "ownerDynastyId">[];
+  },
+  dyn: Pick<Dynasty, "id" | "members" | "guildmarkRank">,
+  order: CaravanOrder
+): CaravanSpreadQuote | null {
   // Orders also arrive from saved house votes, so the city key is re-checked here.
   if (!Object.hasOwn(DISTANT_CITIES, order.cityId) || !Object.hasOwn(GOOD_DEFS, order.cargoGood)) return null;
   const ws = world.workshops.find((w) => w.id === order.tradingHouseId);

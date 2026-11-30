@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type { AnyCommand, PlayerWorldView } from "@guildmark/core";
 // Type-only: the bridge shape is owned by the UI store.
-import type { GuildmarkDesktopBridge, SavedGameSummary } from "../../../ui/src/store/types";
+import type { GuildmarkDesktopBridge, SavedGameSummary, StartGamePayload } from "../../../ui/src/store/types";
 
 // Sandboxed preload: no bundled game code, the version arrives via `additionalArguments`.
 const VERSION_FLAG = "--guildmark-version=";
@@ -23,8 +23,12 @@ const bridge = {
   onSnapshot(listener: (view: PlayerWorldView) => void): () => void {
     return subscribe("gm:snapshot", listener);
   },
-  startGame(options: { houseName: string }): void {
-    ipcRenderer.send("gm:startGame", { houseName: String(options?.houseName ?? "") });
+  startGame(options: StartGamePayload): void {
+    ipcRenderer.send("gm:startGame", {
+      houseName: String(options?.houseName ?? ""),
+      origin: options?.origin,
+      houseSeatCount: options?.houseSeatCount,
+    });
   },
   listSaves(): Promise<readonly SavedGameSummary[]> {
     return ipcRenderer.invoke("gm:listSaves");
@@ -38,8 +42,8 @@ const bridge = {
   getInviteUri(): Promise<string> {
     return ipcRenderer.invoke("gm:getInviteUri");
   },
-  joinInvite(uri: string): void {
-    ipcRenderer.send("gm:joinInvite", String(uri));
+  joinInvite(uri: string, seatId?: string): void {
+    ipcRenderer.send("gm:joinInvite", String(uri), seatId);
   },
   onInvite(listener: (uri: string) => void): () => void {
     return subscribe("gm:invite", listener);

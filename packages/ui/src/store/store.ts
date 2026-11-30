@@ -44,6 +44,7 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     selectedWorkshopId: null,
     selectedPlotId: null,
     openBookTab: null,
+    selectedMemberId: null,
     connectionInfo: { mode: bridge ? "desktop" : "standalone" },
     savedGames: [],
     inviteUri: "",
@@ -83,15 +84,16 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     setScreen(screen) {
       if (screen !== state.screen) setState({ ...closed, screen });
     },
-    startNewGame(houseName) {
-      setState({ ...closed, screen: "game", hasActiveGame: true });
-      if (bridge) bridge.startGame?.({ houseName });
-      else session.startNewGame(houseName);
+    startNewGame(houseName, origin, houseSeatCount) {
+      setState({ ...closed, selectedMemberId: null, screen: "game", hasActiveGame: true });
+      const payload = { houseName, ...(origin ? { origin } : {}), ...(houseSeatCount ? { houseSeatCount } : {}) };
+      if (bridge) bridge.startGame?.(payload);
+      else session.startNewGame(payload);
     },
     loadGame(slot) {
       if (!bridge?.loadGame) return;
       bridge.loadGame(slot);
-      setState({ ...closed, screen: "game", hasActiveGame: true });
+      setState({ ...closed, selectedMemberId: null, screen: "game", hasActiveGame: true });
     },
     async saveGame(slot = "quicksave") {
       if (!bridge?.saveGame) return false;
@@ -125,12 +127,12 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     setInviteUri(inviteUri) {
       setState({ inviteUri });
     },
-    joinInvite(uri) {
+    joinInvite(uri, seatId) {
       const trimmed = uri.trim();
       if (!INVITE_PATTERN.test(trimmed)) return "invalid";
       if (!bridge?.joinInvite) return "desktop_only";
-      bridge.joinInvite(trimmed);
-      setState({ ...closed, screen: "game", hasActiveGame: true });
+      bridge.joinInvite(trimmed, seatId);
+      setState({ ...closed, selectedMemberId: null, screen: "game", hasActiveGame: true });
       return "sent";
     },
     openWorkshop(workshopId) {
@@ -139,7 +141,11 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
       setState({ selectedWorkshopId: workshop.id, selectedPlotId: workshop.plotId, openBookTab: null });
     },
     selectPlot(selectedPlotId) {
-      setState({ selectedPlotId, selectedWorkshopId: null });
+      const workshop = state.worldView.workshops.find((w) => w.plotId === selectedPlotId);
+      setState({ selectedPlotId, selectedWorkshopId: workshop?.id ?? null, openBookTab: null });
+    },
+    selectMember(selectedMemberId) {
+      setState({ selectedMemberId });
     },
     openBook(openBookTab) {
       setState({ ...closed, openBookTab });

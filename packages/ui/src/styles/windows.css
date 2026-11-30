@@ -73,7 +73,7 @@
 
 .gm-slot-diagram {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   background: radial-gradient(ellipse at 50% 60%, #3a2f22, var(--smoke-sunk));

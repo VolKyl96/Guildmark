@@ -1,11 +1,13 @@
 import {
   computeWorkshopMetrics,
+  GUILDMARK_HONOR_PER_RANK,
   MAX_PRICE_GOLD,
   MAX_WEAR,
   resolveMsg,
   t,
   WORKSHOP_POLICIES,
   type AnyCommand,
+  type SlotIndex,
 } from "@guildmark/core";
 import { playFoley, type FoleyCue } from "../audio/foley";
 import { CloseButton, CodexButton, Meter, Rubric } from "../kit/Buttons";
@@ -13,9 +15,12 @@ import { houseNameOf, viewerOf } from "../selectors";
 import { useSelector, useStore } from "../store/store";
 import { SlotCourtyard } from "./inspector/SlotCourtyard";
 import { StratumBars } from "./inspector/StratumBars";
+import { VisitorDeeds } from "./inspector/VisitorDeeds";
 import { YardMasters } from "./inspector/YardMasters";
 
-export function WorkshopInspector() {
+const ROMAN = ["I", "II", "III", "IV", "V"];
+
+export function WorkshopInspector({ initialSlot }: { readonly initialSlot?: SlotIndex }) {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
   const view = useSelector((s) => s.worldView);
@@ -48,10 +53,18 @@ export function WorkshopInspector() {
         key={shop.id}
         shop={shop}
         locale={locale}
-        gold={owner.gold}
+        owner={owner}
+        initialSlot={initialSlot}
         editable={mine}
         onEquip={(slotIndex, optionId) => send({ type: "equipSlot", workshopId: shop.id, slotIndex, optionId }, "coin")}
       />
+
+      <Meter
+        label={t("inspector.honor", locale, { rank: ROMAN[owner.guildmarkRank - 1] ?? "I" })}
+        value={owner.guildmarkHonor}
+        max={GUILDMARK_HONOR_PER_RANK}
+      />
+      <VisitorDeeds shop={shop} mine={mine} />
 
       <Rubric>{t("inspector.policy", locale)}</Rubric>
       <div class="gm-segment gm-policy" role="group" aria-label={t("inspector.policy", locale)}>

@@ -1,7 +1,13 @@
-import type { AnyCommand, Locale, PlayerWorldView, Season, WorldState } from "@guildmark/core";
+import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Season, WorldState } from "@guildmark/core";
 
 export type Screen = "lobby" | "game" | "gallery";
-export type BookTab = "lineage" | "seasons" | "pacts";
+export type BookTab = "lineage" | "seasons" | "caravans" | "pacts";
+
+export interface StartGamePayload {
+  readonly houseName: string;
+  readonly origin?: OriginId;
+  readonly houseSeatCount?: HouseSeatCount;
+}
 
 export interface ConnectionInfo {
   readonly mode: "standalone" | "desktop";
@@ -28,12 +34,12 @@ export interface GuildmarkDesktopBridge {
   sendCommand?(command: AnyCommand): void;
   /** Returns an unsubscribe function. */
   onSnapshot?(listener: (view: PlayerWorldView) => void): () => void;
-  startGame?(options: { houseName: string }): void;
+  startGame?(options: StartGamePayload): void;
   listSaves?(): Promise<readonly SavedGameSummary[]>;
   loadGame?(slot: string): void;
   saveGame?(slot: string): Promise<void>;
   getInviteUri?(): Promise<string>;
-  joinInvite?(uri: string): void;
+  joinInvite?(uri: string, seatId?: string): void;
   /** Fired when the OS hands the app a `guildmark://` link. Returns unsubscribe. */
   onInvite?(listener: (uri: string) => void): () => void;
 }
@@ -45,6 +51,8 @@ export interface AppState {
   readonly selectedWorkshopId: string | null;
   readonly selectedPlotId: string | null;
   readonly openBookTab: BookTab | null;
+  /** The kinsman a solo player commands; `null` = the seat's own member. */
+  readonly selectedMemberId: string | null;
   readonly connectionInfo: ConnectionInfo;
   readonly savedGames: readonly SavedGameSummary[];
   readonly inviteUri: string;
@@ -69,17 +77,18 @@ export interface AppStore {
   dispatchCommand(command: AnyCommand): boolean;
   setLocale(locale: Locale): void;
   setScreen(screen: Screen): void;
-  startNewGame(houseName: string): void;
+  startNewGame(houseName: string, origin?: OriginId, houseSeatCount?: HouseSeatCount): void;
   loadGame(slot: string): void;
   /** Resolves false when saving is unavailable or the host refused. */
   saveGame(slot?: string): Promise<boolean>;
   /** Resolves null when no invitation can be issued. */
   requestInviteUri(): Promise<string | null>;
   setInviteUri(uri: string): void;
-  joinInvite(uri: string): InviteResult;
+  joinInvite(uri: string, seatId?: string): InviteResult;
   openWorkshop(workshopId: string): void;
   selectPlot(plotId: string | null): void;
   openBook(tab: BookTab): void;
+  selectMember(memberId: string): void;
   closeOverlays(): void;
   destroy(): void;
 }

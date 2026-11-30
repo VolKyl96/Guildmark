@@ -2,6 +2,8 @@ import { formatClockHHMM, resolveMsg, t } from "@guildmark/core";
 import { Rubric } from "../../kit/Buttons";
 import { SeasonWheel } from "../../kit/SeasonWheel";
 import { useSelector } from "../../store/store";
+import { MarketTable } from "./MarketTable";
+import { SeasonOrders } from "./SeasonOrders";
 
 export function SeasonsTab() {
   const locale = useSelector((s) => s.locale);
@@ -9,6 +11,7 @@ export function SeasonsTab() {
   const sales = [...view.recentSales].reverse();
 
   return (
+    <>
     <div class="gm-seasons">
       <SeasonWheel minute={view.minute} locale={locale} size={220} legend />
       <div>
@@ -34,5 +37,8 @@ export function SeasonsTab() {
         )}
       </div>
     </div>
+    <MarketTable />
+    <SeasonOrders />
+    </>
   );
 }

@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo } from "preact/hooks";
 import { MINUTES_PER_DAY, t, type I18nKey, type Locale } from "@guildmark/core";
 import { HeroCard } from "../hud/HeroCard";
+import { HouseVoteBanner } from "../hud/HouseVoteBanner";
 import { LedgerDock } from "../hud/LedgerDock";
 import { TopBar } from "../hud/TopBar";
 import { CodexButton, LocaleToggle, Rubric } from "../kit/Buttons";
@@ -10,6 +11,9 @@ import { SeasonWheel } from "../kit/SeasonWheel";
 import { WaxSeal } from "../kit/WaxSeal";
 import { StoreContext, useSelector, useStore, type AppStore } from "../store/store";
 import { DynastyBook } from "../windows/DynastyBook";
+import { HomesteadWindow } from "../windows/HomesteadWindow";
+import { LandmarkActivityModal } from "../windows/LandmarkActivityModal";
+import { PlotFoundingModal } from "../windows/PlotFoundingModal";
 import { WorkshopInspector } from "../windows/WorkshopInspector";
 import { createGalleryStores } from "./fixtures";
 
@@ -27,7 +31,7 @@ export function Gallery() {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
   const fixtures = useMemo(() => createGalleryStores(), []);
-  const all: readonly AppStore[] = [fixtures.hud, fixtures.working, fixtures.starved, fixtures.pacts];
+  const all: readonly AppStore[] = Object.values(fixtures);
 
   // Applied during render too, so a server render already speaks the right language.
   for (const fixture of all) fixture.setLocale(locale);
@@ -79,6 +83,28 @@ export function Gallery() {
         )}
       </Stand>
 
+      <Stand title="gallery.vote" locale={locale}>
+        {provide(
+          fixtures.vote,
+          <div class="gm-gallery-pair">
+            <HouseVoteBanner />
+            <HeroCard />
+          </div>
+        )}
+      </Stand>
+
+      <div class="gm-gallery-pair">
+        <Stand title="gallery.homestead" locale={locale}>
+          {provide(fixtures.homestead, <HomesteadWindow />)}
+        </Stand>
+        <Stand title="gallery.landmark" locale={locale}>
+          <div class="gm-stack">
+            {provide(fixtures.landmark, <LandmarkActivityModal />)}
+            {provide(fixtures.founding, <PlotFoundingModal />)}
+          </div>
+        </Stand>
+      </div>
+
       <div class="gm-gallery-pair">
         <Stand title="gallery.inspector_working" locale={locale}>
           {provide(fixtures.working, <WorkshopInspector />)}
@@ -87,6 +113,23 @@ export function Gallery() {
           {provide(fixtures.starved, <WorkshopInspector />)}
         </Stand>
       </div>
+
+      <div class="gm-gallery-pair">
+        <Stand title="gallery.inspector_master" locale={locale}>
+          {provide(fixtures.master, <WorkshopInspector initialSlot={3} />)}
+        </Stand>
+        <Stand title="gallery.inspector_rival" locale={locale}>
+          {provide(fixtures.rival, <WorkshopInspector />)}
+        </Stand>
+      </div>
+
+      <Stand title="gallery.seasons" locale={locale}>
+        {provide(fixtures.seasons, <DynastyBook />)}
+      </Stand>
+
+      <Stand title="gallery.caravans" locale={locale}>
+        {provide(fixtures.caravans, <DynastyBook />)}
+      </Stand>
 
       <Stand title="gallery.book" locale={locale}>
         {provide(fixtures.pacts, <DynastyBook />)}

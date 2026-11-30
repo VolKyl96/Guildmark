@@ -34,7 +34,9 @@ export class RemoteTable {
   constructor(
     private readonly invite: ParsedInvite,
     private readonly onView: (view: PlayerWorldView) => void,
-    private readonly onError: (code: string) => void
+    private readonly onError: (code: string) => void,
+    /** Chair to ask for on the first join; a stored seat token always wins. */
+    private preferredSeatId?: string
   ) {}
 
   private get key(): string {
@@ -44,16 +46,18 @@ export class RemoteTable {
   connect(): void {
     const ws = new WebSocket(this.invite.wsUrl, { maxPayload: 4 * 1024 * 1024, handshakeTimeout: 15_000 });
     this.socket = ws;
-    ws.on("open", () => {
+    const hello = () => {
       const seat = RemoteTable.seats.get(this.key);
+      const wanted = this.preferredSeatId ? { seatId: this.preferredSeatId } : {};
       ws.send(
         JSON.stringify({
           type: "hello",
           version: GUILDMARK_VERSION,
-          ...(seat ? { seatId: seat.seatId, reconnectToken: seat.reconnectToken } : {}),
+          ...(seat ? { seatId: seat.seatId, reconnectToken: seat.reconnectToken } : wanted),
         })
       );
-    });
+    };
+    ws.on("open", hello);
     ws.on("message", (data, isBinary) => {
       if (isBinary) return;
       let json: unknown;
@@ -72,6 +76,12 @@ export class RemoteTable {
         this.onView(msg.view as unknown as PlayerWorldView);
       } else if (msg.type === "error") {
         this.onError(msg.code);
+        // A taken or missing chair: ask once more for any free one (the HUD shows which was given).
+        const refused = msg.code === "seat_unknown" || msg.code === "seat_unauthorized";
+        if (refused && this.preferredSeatId && !RemoteTable.seats.has(this.key)) {
+          this.preferredSeatId = undefined;
+          hello();
+        }
       }
     });
     ws.on("error", (error) => this.onError(error.message));

@@ -11,7 +11,7 @@ export interface StratumBarsProps {
 export function StratumBars({ view, shop, owner, locale }: StratumBarsProps) {
   return (
     <ul class="gm-strata">
-      {stratumDraw(view, shop, owner).map(({ stratum, pull, visits }) => {
+      {stratumDraw(view, shop, owner).map(({ stratum, pull, visits, reason }) => {
         const percent = Math.round(pull * 100);
         return (
           <li key={stratum} data-stratum={stratum} class={visits ? undefined : "gm-stratum-absent"}>
@@ -20,6 +20,9 @@ export function StratumBars({ view, shop, owner, locale }: StratumBarsProps) {
             <div class="gm-meter-track">
               <div class="gm-meter-fill" style={{ width: `${percent}%` }} />
             </div>
+            <span class="gm-aux" data-reason={reason}>
+              {t(`inspector.reason.${reason}`, locale)}
+            </span>
           </li>
         );
       })}

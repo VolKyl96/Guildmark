@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { resolveMsg, t, type Workshop } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, Rubric } from "../kit/Buttons";
+import { viewerOf } from "../selectors";
 import { useSelector, useStore, type BookTab } from "../store/store";
 
 function Cluster({ title, children }: { title: string; children: ComponentChildren }) {
@@ -55,10 +56,19 @@ export function LedgerDock() {
     <nav class="gm-card gm-dock">
       <Cluster title={t("hud.cluster.dynasty", locale)}>
         <CodexButton onClick={book("lineage")}>{t("dock.house_book", locale)}</CodexButton>
+        <CodexButton
+          onClick={open(() => {
+            const manor = viewerOf(store.getState().worldView)?.manorPlotId;
+            if (manor) store.selectPlot(manor);
+          })}
+        >
+          {t("hud.home", locale)}
+        </CodexButton>
         {yards(true)}
       </Cluster>
       <Cluster title={t("hud.cluster.market", locale)}>
         <CodexButton onClick={book("seasons")}>{t("dock.market", locale)}</CodexButton>
+        <CodexButton onClick={book("caravans")}>{t("book.tab.caravans", locale)}</CodexButton>
         {yards(false)}
       </Cluster>
       <Cluster title={t("hud.cluster.town", locale)}>

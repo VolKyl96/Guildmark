@@ -120,7 +120,7 @@ describe("Guard 3: rendered surfaces", () => {
     expect(sealed + broken).not.toContain("<text");
   });
 
-  it.each(LOCALES)("WorkshopInspector shows 3 slots and 4 strata (%s)", (locale) => {
+  it.each(LOCALES)("WorkshopInspector shows 4 slots and 4 strata (%s)", (locale) => {
     const store = fixtureStore(locale);
     store.openWorkshop("wk_mill_bakery");
     const html = render(
@@ -128,8 +128,21 @@ describe("Guard 3: rendered surfaces", () => {
         <WorkshopInspector />
       </StoreContext.Provider>
     );
-    expect(html.match(/data-slot=/g)).toHaveLength(3);
+    expect(html.match(/data-slot=/g)).toHaveLength(4);
     expect(html.match(/data-stratum=/g)).toHaveLength(4);
+    expect(html).not.toMatch(/NaN|Infinity/);
+  });
+
+  it.each(LOCALES)("TitleLobby renders origin and co-op seat choices (%s)", (locale) => {
+    const store = fixtureStore(locale);
+    const html = render(
+      <StoreContext.Provider value={store}>
+        <TitleLobby />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain('data-origin="freeman"');
+    expect(html).toContain('data-origin="yeomen"');
+    expect(html).toContain('data-seats="4"');
     expect(html).not.toMatch(/NaN|Infinity/);
   });
 
@@ -147,7 +160,7 @@ describe("Guard 3: rendered surfaces", () => {
     expect(html).not.toMatch(/Дім Дім|House House/);
   });
 
-  it.each(LOCALES)("Gallery renders every fixture (%s)", (locale) => {
+  it.each(LOCALES)("Gallery renders every Sprint 01 & Sprint 02 fixture (%s)", (locale) => {
     const html = render(
       <StoreContext.Provider value={fixtureStore(locale)}>
         <Gallery />
@@ -158,6 +171,12 @@ describe("Guard 3: rendered surfaces", () => {
     expect(html).toContain('data-visual-state="starved_input"');
     expect(html).toContain('data-seal="sealed"');
     expect(html).toContain('data-seal="broken"');
+    expect(html).toContain("data-vote=");
+    expect(html).toContain('data-window="homestead"');
+    expect(html).toContain('data-window="landmark"');
+    expect(html).toContain('data-window="founding"');
+    expect(html).toContain("gm-spread");
+    expect(html).toContain('data-city="kaiserstadt"');
     expect(html).not.toContain("gm-panel-error");
     expect(html).not.toMatch(/Дім Дім|House House|NaN|Infinity/);
   });

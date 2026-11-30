@@ -25,6 +25,9 @@ import {
   type WorldState,
 } from "@guildmark/core";
 
+/** 1 = Sprint 01 (the field is absent), 2 = Sprint 02. `ensureHouseSeats` upgrades v1 worlds on load. */
+export const SAVE_SCHEMA_VERSION = 2;
+
 /** Windows device names that must never become a file stem. */
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 
@@ -45,6 +48,7 @@ export const SaveMetaSchema = z
     season: z.enum(SEASONS),
     minute: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
     version: z.string().min(1).max(32),
+    schemaVersion: z.number().int().min(1).max(SAVE_SCHEMA_VERSION).optional(),
     updatedAtIso: z.string().datetime(),
   })
   .strict();
@@ -268,6 +272,7 @@ export function metaFor(slot: string, world: WorldState, now: Date = new Date())
     season: seasonOf(world.minute),
     minute: world.minute,
     version: GUILDMARK_VERSION,
+    schemaVersion: SAVE_SCHEMA_VERSION,
     updatedAtIso: now.toISOString(),
   };
 }

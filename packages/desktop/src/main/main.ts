@@ -13,8 +13,14 @@ import {
   type IpcMainInvokeEvent,
   type UtilityProcess,
 } from "electron";
-import { AnyCommandSchema, ClientCommandSchema, GUILDMARK_VERSION, type PlayerWorldView } from "@guildmark/core";
-import { HouseNameSchema, INVITE_URI_PATTERN, LocalHostOutboundSchema } from "../host/messages";
+import {
+  AnyCommandSchema,
+  ClientCommandSchema,
+  GUILDMARK_VERSION,
+  SafeIdSchema,
+  type PlayerWorldView,
+} from "@guildmark/core";
+import { INVITE_URI_PATTERN, LocalHostOutboundSchema, StartGamePayloadSchema } from "../host/messages";
 import { SaveSlotSchema } from "../host/saveStore";
 import { parseInviteUri, RemoteTable } from "./remoteTable";
 
@@ -164,10 +170,10 @@ function registerIpc(): void {
     if (cmd.success) host?.postMessage({ type: "command", command: cmd.data });
   });
   ipcMain.on("gm:startGame", (event, raw: unknown) => {
-    const houseName = HouseNameSchema.safeParse((raw as { houseName?: unknown } | null)?.houseName);
-    if (!trusted(event) || !houseName.success) return;
+    const payload = StartGamePayloadSchema.safeParse(raw);
+    if (!trusted(event) || !payload.success) return;
     leaveRemote();
-    host?.postMessage({ type: "startGame", houseName: houseName.data });
+    host?.postMessage({ type: "startGame", ...payload.data });
   });
   ipcMain.on("gm:loadGame", (event, raw: unknown) => {
     const slot = SaveSlotSchema.safeParse(raw);
@@ -187,7 +193,7 @@ function registerIpc(): void {
     clipboard.writeText(uri);
     return uri;
   });
-  ipcMain.on("gm:joinInvite", (event, raw: unknown) => {
+  ipcMain.on("gm:joinInvite", (event, raw: unknown, rawSeat: unknown) => {
     const invite = typeof raw === "string" ? parseInviteUri(raw) : null;
     if (!trusted(event) || !invite) return;
     leaveRemote();
@@ -196,7 +202,8 @@ function registerIpc(): void {
       (view: PlayerWorldView) => {
         if (remote === table) sendToRenderer("gm:snapshot", view);
       },
-      (code) => console.warn("[guildmark] remote table:", code)
+      (code) => console.warn("[guildmark] remote table:", code),
+      SafeIdSchema.safeParse(rawSeat).data
     );
     remote = table;
     table.connect();

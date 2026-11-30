@@ -2,11 +2,13 @@ import { t } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CloseButton, CodexButton } from "../kit/Buttons";
 import { useSelector, useStore, type BookTab } from "../store/store";
+import { CaravansTab } from "./book/CaravansTab";
 import { LineageTab } from "./book/LineageTab";
 import { PactsTab } from "./book/PactsTab";
 import { SeasonsTab } from "./book/SeasonsTab";
 
-const TABS: readonly BookTab[] = ["lineage", "seasons", "pacts"];
+const TABS: readonly BookTab[] = ["lineage", "seasons", "caravans", "pacts"];
+const PAGES = { lineage: LineageTab, seasons: SeasonsTab, caravans: CaravansTab, pacts: PactsTab };
 
 /** The manuscript spread of the House. */
 export function DynastyBook() {
@@ -14,6 +16,7 @@ export function DynastyBook() {
   const locale = useSelector((s) => s.locale);
   const tab = useSelector((s) => s.openBookTab);
   if (!tab) return null;
+  const Page = PAGES[tab];
 
   return (
     <section class="gm-window gm-card gm-book">
@@ -38,7 +41,7 @@ export function DynastyBook() {
         ))}
       </div>
       <div class="gm-book-page" role="tabpanel">
-        {tab === "lineage" ? <LineageTab /> : tab === "seasons" ? <SeasonsTab /> : <PactsTab />}
+        <Page />
       </div>
     </section>
   );

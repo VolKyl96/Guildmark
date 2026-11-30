@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { KRONBURG_TOWN, t, type Vec2 } from "@guildmark/core";
 import type { StageEngine } from "@guildmark/renderer";
+import { activeKinsman } from "../play";
 import { useSelector, useStore, type AppState } from "../store/store";
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
@@ -31,7 +32,11 @@ export function StageViewport({ onEngine }: { readonly onEngine?: (engine: Stage
       let pushed: AppState = store.getState();
       engine = new StageEngine({
         locale: pushed.locale,
-        onGroundClick: (pt) => void store.dispatchCommand({ type: "moveHero", target: clampToTown(pt) }),
+        onGroundClick: (pt) => {
+          const { worldView, selectedMemberId } = store.getState();
+          const memberId = activeKinsman(worldView, selectedMemberId)?.member.id;
+          store.dispatchCommand({ type: "moveHero", target: clampToTown(pt), ...(memberId ? { memberId } : {}) });
+        },
         onSelectWorkshop: (workshopId) => store.openWorkshop(workshopId),
         onSelectPlot: (plotId) => store.selectPlot(plotId),
       });

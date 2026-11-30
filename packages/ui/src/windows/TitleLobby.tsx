@@ -1,8 +1,18 @@
 import { useState } from "preact/hooks";
-import { houseTitle, t } from "@guildmark/core";
+import {
+  createInitialWorld,
+  houseTitle,
+  PLAYER_DYNASTY_ID,
+  seatIdFor,
+  t,
+  type HouseSeatCount,
+  type OriginId,
+} from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, LocaleToggle, Rubric } from "../kit/Buttons";
+import { Choice } from "../kit/Choice";
 import { useSelector, useStore, type InviteResult } from "../store/store";
+import { OriginPicker } from "./OriginPicker";
 
 const INVITE_MESSAGES = {
   invalid: "lobby.invite_invalid",
@@ -11,6 +21,9 @@ const INVITE_MESSAGES = {
 } as const;
 
 const DEFAULT_HOUSE = "Velmar";
+const SEAT_COUNTS: readonly HouseSeatCount[] = [1, 2, 3, 4];
+/** Rival houses of a fresh table; their ids are the same in every chronicle. */
+const RIVALS = createInitialWorld().dynasties.filter((d) => d.id !== PLAYER_DYNASTY_ID);
 
 export function TitleLobby() {
   const store = useStore();
@@ -20,6 +33,9 @@ export function TitleLobby() {
   const hasActiveGame = useSelector((s) => s.hasActiveGame);
   const [houseName, setHouseName] = useState(DEFAULT_HOUSE);
   const [inviteResult, setInviteResult] = useState<InviteResult | null>(null);
+  const [origin, setOrigin] = useState<OriginId>("yeomen");
+  const [seatCount, setSeatCount] = useState<HouseSeatCount>(1);
+  const [seatId, setSeatId] = useState("");
 
   return (
     <main class="gm-lobby">
@@ -41,13 +57,23 @@ export function TitleLobby() {
           onSubmit={(event) => {
             event.preventDefault();
             playFoley("seal");
-            store.startNewGame(houseName);
+            store.startNewGame(houseName, origin, seatCount);
           }}
         >
           <label>
             <span>{t("lobby.house_name", locale)}</span>
             <input value={houseName} maxLength={24} onInput={(e) => setHouseName(e.currentTarget.value)} />
           </label>
+          <OriginPicker origin={origin} locale={locale} onChange={setOrigin} />
+          <span class="gm-aux">{t("lobby.house_seats", locale)}</span>
+          <div class="gm-segment" role="group" aria-label={t("lobby.house_seats", locale)}>
+            {SEAT_COUNTS.map((n) => (
+              <CodexButton key={n} variant="ghost" data-seats={n} aria-pressed={seatCount === n} onClick={() => setSeatCount(n)}>
+                {n}
+              </CodexButton>
+            ))}
+          </div>
+          <p class="gm-aux gm-reason">{seatCount > 1 ? t("lobby.seats_note", locale) : ""}</p>
           <CodexButton variant="primary" type="submit">
             {t("lobby.new_game", locale)}
           </CodexButton>
@@ -77,7 +103,7 @@ export function TitleLobby() {
           class="gm-form"
           onSubmit={(event) => {
             event.preventDefault();
-            setInviteResult(store.joinInvite(inviteUri));
+            setInviteResult(store.joinInvite(inviteUri, seatId || undefined));
           }}
         >
           <label>
@@ -92,6 +118,18 @@ export function TitleLobby() {
               }}
             />
           </label>
+          <Choice
+            label={t("lobby.join_seat", locale)}
+            value={seatId}
+            options={[
+              ["", t("lobby.seat_any", locale)],
+              ...SEAT_COUNTS.slice(1).map(
+                (n) => [seatIdFor(PLAYER_DYNASTY_ID, n), t("lobby.seat_shared", locale, { n })] as const
+              ),
+              ...RIVALS.map((d) => [d.id, t("lobby.seat_rival", locale, { house: houseTitle(d.houseName, locale) })] as const),
+            ]}
+            onChange={setSeatId}
+          />
           <CodexButton type="submit" disabled={inviteUri.trim() === ""}>
             {t("lobby.join_friend", locale)}
           </CodexButton>

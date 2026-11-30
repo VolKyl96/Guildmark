@@ -1,0 +1,177 @@
+/* Sprint 02 windows: homestead, deeds, votes, trade. */
+.gm-side {
+  width: 420px;
+  max-width: 100%;
+}
+
+.gm-game .gm-side {
+  top: 90px;
+  right: var(--space-3);
+  max-height: calc(100% - 110px);
+}
+
+.gm-game .gm-votes {
+  position: absolute;
+  z-index: 3;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 24px));
+  max-height: 40%;
+  overflow-y: auto;
+}
+
+.gm-game .gm-hero {
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+}
+
+.gm-list,
+.gm-caravans,
+.gm-origin,
+.gm-spread,
+.gm-room {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gm-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Reserve the line, so a reason appearing never shifts layout. */
+.gm-reason {
+  min-height: 18px;
+}
+
+.gm-conditions {
+  min-height: 20px;
+}
+
+.gm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.gm-wrap {
+  flex-wrap: wrap;
+}
+
+.gm-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gm-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.gm-room-pair,
+.gm-cities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.gm-room {
+  padding: var(--space-2);
+  border: 1px solid var(--hairline-faint);
+}
+
+.gm-room .gm-btn {
+  margin-top: auto;
+}
+
+.gm-cities [aria-pressed="true"] {
+  border-color: var(--gold-bright);
+}
+
+.gm-slot-master {
+  border-color: var(--gold);
+}
+
+.gm-badge {
+  font-size: var(--fs-aux);
+  color: var(--vermilion-bright);
+}
+
+.gm-badge-met {
+  color: var(--verdigris);
+}
+
+.gm-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.gm-table th,
+.gm-table td {
+  text-align: left;
+  padding: 2px var(--space-2);
+  border-bottom: 1px solid var(--hairline-faint);
+}
+
+.gm-spread-track {
+  display: flex;
+  height: 14px;
+  background: var(--smoke-sunk);
+  border: 1px solid var(--hairline-faint);
+}
+
+.gm-spread-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.gm-spread-key::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-1);
+}
+
+.gm-spread-cargo,
+.gm-spread-key-cargo::before {
+  background: var(--gold);
+}
+
+.gm-spread-freight,
+.gm-spread-key-freight::before {
+  background: var(--parchment-dim);
+}
+
+.gm-spread-toll,
+.gm-spread-key-toll::before {
+  background: var(--vermilion);
+}
+
+.gm-spread-guard,
+.gm-spread-key-guard::before {
+  background: var(--vermilion-bright);
+}
+
+.gm-spread-revenue {
+  background: var(--verdigris);
+}
+
+.gm-origin-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 128px;
+}
+
+.gm-lobby {
+  overflow-y: auto;
+}

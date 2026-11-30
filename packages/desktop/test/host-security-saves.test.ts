@@ -470,4 +470,44 @@ describe("Shared House co-op seats", () => {
     expect(view.tableSeats.find((s) => s.seatId === `${PLAYER_DYNASTY_ID}:s2`)?.isHuman).toBe(true);
     expect(JSON.stringify(welcome).includes(String(SECRET))).toBe(false);
   });
+
+  it("saves and reloads a full Sprint 02 v2 chronicle (co-op seats, conditions, homestead, orders, caravan)", async () => {
+    const store = new SaveStore(path.join(tmp, "v2full"));
+    let w = createInitialWorld({ secret: 11, playerOrigin: "yeomen", playerHouseSeatCount: 2 });
+    w = {
+      ...w,
+      dynasties: w.dynasties.map((d) =>
+        d.id === "dyn_goldscale"
+          ? {
+              ...d,
+              gold: 800,
+              homestead: { level: 3, rooms: [{ id: "study", tier: 2 }], homeCondition: 84, winterCellarStocked: true },
+            }
+          : d
+      ),
+    };
+    w = applyPlayerCommand(w, "dyn_goldscale", {
+      type: "setSeasonalOrder",
+      goodId: "grain",
+      buySeason: "autumn",
+      sellSeason: "spring",
+      targetUnits: 5,
+    });
+    w = stepWorld(
+      applyPlayerCommand(w, "dyn_goldscale", {
+        type: "dispatchCaravan",
+        tradingHouseId: "wk_market_trading",
+        cityId: "sonnvik",
+        cargoGood: "ale",
+        units: 4,
+        armedGuard: true,
+      }),
+      4
+    );
+    const meta = await store.save("s02_v2", w);
+    expect(meta.schemaVersion).toBe(2);
+    const loaded = await store.loadSave("s02_v2");
+    expect(loaded.meta.schemaVersion).toBe(2);
+    expect(loaded.world).toEqual(w);
+  });
 });

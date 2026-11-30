@@ -72,6 +72,12 @@ const PLACES: Partial<Record<ActivityKind, (pos: Vec2) => boolean>> = {
   square_speech: (p) => near(p, "plot_magistrat") || inPlaza(p, "plaza_upper"),
 };
 
+/** What planning reads; a `PlayerWorldView` satisfies it, so the UI shows the rules the host enforces. */
+export interface ActivityWorld {
+  readonly workshops: WorldState["workshops"];
+  readonly dynasties: readonly Pick<Dynasty, "id" | "manorPlotId" | "homestead">[];
+}
+
 export interface ActivityRequest {
   readonly targetWorkshopId?: string;
   readonly targetGuild?: GuildId;
@@ -83,7 +89,7 @@ export interface ActivityPlan extends ActivityRequest {
 
 /** Validates place, target and eligibility; `null` when the activity cannot start. Ignores gold and energy. */
 export function planActivity(
-  world: WorldState,
+  world: ActivityWorld,
   dynastyId: string,
   member: DynastyMember,
   position: Vec2,

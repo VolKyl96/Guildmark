@@ -77,17 +77,18 @@ export const ServerWireMessageSchema = z.discriminatedUnion("type", [
 const RequestIdSchema = z.number().finite().int().min(0).max(MAX_SEQ);
 export const HouseNameSchema = z.string().max(60);
 
+export const StartGamePayloadSchema = z
+  .object({
+    houseName: HouseNameSchema,
+    origin: OriginIdSchema.optional(),
+    houseSeatCount: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  })
+  .strict();
+
 /** Messages accepted on the local MessagePort (`isLocalHost === true`) only. */
 export const LocalHostMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("command"), command: AnyCommandSchema }).strict(),
-  z
-    .object({
-      type: z.literal("startGame"),
-      houseName: HouseNameSchema,
-      origin: OriginIdSchema.optional(),
-      houseSeatCount: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
-    })
-    .strict(),
+  StartGamePayloadSchema.extend({ type: z.literal("startGame") }),
   z.object({ type: z.literal("loadGame"), requestId: RequestIdSchema, slot: SaveSlotSchema }).strict(),
   z.object({ type: z.literal("saveGame"), requestId: RequestIdSchema, slot: SaveSlotSchema }).strict(),
   z.object({ type: z.literal("listSaves"), requestId: RequestIdSchema }).strict(),

@@ -9,6 +9,7 @@ import {
   type PlayerWorldView,
   type WorldState,
 } from "@guildmark/core";
+import type { StartGamePayload } from "./types";
 
 /** Real milliseconds per tick; one tick advances `pace` game minutes. */
 export const TICK_MS = 500;
@@ -52,10 +53,15 @@ export function createSimSession(
     view,
     /** The local player owns the table, so host commands are allowed. */
     apply: (command: AnyCommand) => commit(applyPlayerCommand(world, PLAYER_DYNASTY_ID, command, true)),
-    startNewGame(houseName: string) {
+    startNewGame({ houseName, origin, houseSeatCount }: StartGamePayload) {
       const name = stripHousePrefix(houseName);
       const secret = globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
-      world = createInitialWorld({ secret, ...(name ? { playerHouseName: name } : {}) });
+      world = createInitialWorld({
+        secret,
+        playerOrigin: origin,
+        playerHouseSeatCount: houseSeatCount,
+        ...(name ? { playerHouseName: name } : {}),
+      });
       publish(view());
       stop();
       timer = setInterval(tick, TICK_MS);

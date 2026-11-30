@@ -97,7 +97,7 @@ export function sellToMarket(market: TownMarketState, goodId: GoodId, season: Se
   return trade(market, goodId, season, wanted, treasuryGold, 1);
 }
 
-export function canTradeSeasonally(dynasty: Dynasty, workshops: readonly Workshop[]): boolean {
+export function canTradeSeasonally(dynasty: Pick<Dynasty, "id" | "members">, workshops: readonly Workshop[]): boolean {
   return (
     canDynastyOperateKind(dynasty, "trading_house") &&
     workshops.some((w) => w.kind === "trading_house" && w.ownerDynastyId === dynasty.id)
