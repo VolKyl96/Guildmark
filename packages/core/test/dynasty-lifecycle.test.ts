@@ -197,6 +197,26 @@ describe("electHouseHead", () => {
     expect(house(passed).houseVotes).toHaveLength(0);
     expect(totalWorldGold(passed)).toBe(totalWorldGold(w));
   });
+
+  it("transfers open House Vote ballots when a seat rebinds after elder passing (no double voting)", () => {
+    let w = createInitialWorld({ secret: SECRET, playerHouseSeatCount: 2 });
+    w = patchMember(w, "mem_player_head", (x) => ({ ...x, ageYears: 80 }));
+    w = applyPlayerCommand(w, S1, { type: "upgradeHome" });
+    const voteId = house(w).houseVotes[0].id;
+    const year = chronicleYearOf(w.minute);
+    const secret = findSecret((s) => hiddenRoll(s, lifecycleScope.elder(PLAYER_DYNASTY_ID, "mem_player_head", year)) < elderDeathChance({ ageYears: 81, traits: ["golden_hands"] }));
+    const after = stepYearLifecycle({ ...w, secret });
+    const s1Heir = seat(after, S1).memberId;
+    expect(s1Heir).not.toBe("mem_player_head");
+    // S1 already voted yes via its predecessor, so S1 cannot pass the vote alone!
+    const retryS1 = applyPlayerCommand(after, S1, { type: "castHouseVote", voteId, vote: "yes" });
+    expect(house(retryS1).houseVotes).toHaveLength(1);
+    // S2 casts the true second vote and passes it.
+    const settled = applyPlayerCommand(after, S2, { type: "castHouseVote", voteId, vote: "yes" });
+    expect(house(settled).houseVotes).toHaveLength(0);
+    expect(house(settled).homestead.level).toBe(2);
+    expect(totalWorldGold(settled)).toBe(totalWorldGold(w));
+  });
 });
 
 describe("mentor_heir and heirlooms", () => {

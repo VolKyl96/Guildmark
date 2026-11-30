@@ -203,18 +203,30 @@ function ensureSuccession(world: WorldState, dyn0: Dynasty, year: number, guild:
   return withPawns({ ...dyn, members }, [...headPawn, ...dyn.pawns.filter((p) => p.memberId !== head.id)]);
 }
 
-/** Seats whose member passed are rebound to an unbound living adult; `seatId`, `pocketGold` and `isHuman` stay intact. */
-function rebindSeats(seats: readonly TableSeat[], dyn: Dynasty): readonly TableSeat[] {
+/** Seats whose member passed are rebound to an unbound living adult; `seatId`, `pocketGold`, `isHuman` and open vote ballots follow the seat. */
+function rebindSeats(seats: readonly TableSeat[], dyn: Dynasty): { readonly seats: readonly TableSeat[]; readonly dyn: Dynasty } {
   const living = new Set(dyn.members.map((x) => x.id));
   const bound = new Set(seats.filter((s) => s.dynastyId === dyn.id && living.has(s.memberId)).map((s) => s.memberId));
   const order = [...dyn.members.filter((x) => isAdult(x) && x.isHead), ...dyn.members.filter((x) => isAdult(x) && !x.isHead)];
-  return seats.map((s) => {
+  const rebindMap = new Map<string, string>();
+  const nextSeats = seats.map((s) => {
     if (s.dynastyId !== dyn.id || living.has(s.memberId)) return s;
     const heir = order.find((x) => !bound.has(x.id));
     if (!heir) return s;
     bound.add(heir.id);
+    rebindMap.set(s.memberId, heir.id);
     return { ...s, memberId: heir.id };
   });
+  if (rebindMap.size === 0 || dyn.houseVotes.length === 0) return { seats: nextSeats, dyn };
+  const mapId = (id: string) => rebindMap.get(id) ?? id;
+  const uniq = (ids: readonly string[]) => [...new Set(ids.map(mapId))];
+  const houseVotes = dyn.houseVotes.map((v) => ({
+    ...v,
+    proposerMemberId: mapId(v.proposerMemberId),
+    yesMemberIds: uniq(v.yesMemberIds),
+    noMemberIds: uniq(v.noMemberIds),
+  }));
+  return { seats: nextSeats, dyn: { ...dyn, houseVotes } };
 }
 
 /** One new chronicle year for every house. Call when `yearOf(minute)` increases. */
@@ -229,7 +241,8 @@ export function stepYearLifecycle(world0: WorldState): WorldState {
     const passed = elderPassing(world, dyn, year);
     world = passed.world;
     dyn = ensureSuccession(world, passed.dyn, year, guild, headSpouseId);
-    world = { ...world, dynasties: world.dynasties.map((d) => (d.id === dyn.id ? dyn : d)), tableSeats: rebindSeats(world.tableSeats, dyn) };
+    const rebound = rebindSeats(world.tableSeats, dyn);
+    world = { ...world, dynasties: world.dynasties.map((d) => (d.id === dyn.id ? rebound.dyn : d)), tableSeats: rebound.seats };
   }
   return world;
 }
