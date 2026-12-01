@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  balanceFailures,
   canDynastyOperateKind,
   caravanDispatchQuote,
   createInitialWorld,
@@ -9,7 +8,6 @@ import {
   HOLTZ_DYNASTY_ID,
   KRONBURG_TOWN,
   ORIGIN_IDS,
-  runBalanceScenario,
   runBotTurn,
   stepDawnTithes,
   stepWorkshops,
@@ -97,19 +95,9 @@ describe("guild bots", () => {
     };
     const publicPart = (w: WorldState) =>
       JSON.stringify({ d: w.dynasties.map(({ secretBag: _s, ...d }) => d), w: w.workshops, c: w.caravans, t: w.townTreasuryGold });
-    for (const id of ["dyn_holtz", "dyn_bruno", "dyn_goldscale", "dyn_raven"]) {
+    for (const id of ["dyn_holtz", "dyn_bruno", "dyn_goldscale", "dyn_raven", "dyn_erasmus"]) {
       expect(publicPart(runBotTurn(masked, id))).toBe(publicPart(runBotTurn(base, id)));
     }
   });
 
-  it.each(["yeomen", "freeman"] as const)("keep a %s table thriving for 2 years with gold conserved to the coin", (playerOrigin) => {
-    const report = runBalanceScenario({ years: 2, playerOrigin, drivePlayerWithAi: true });
-    expect(report.totalGold).toBe(report.totalGold0);
-    expect(report.goldDriftMinute).toBeNull();
-    expect(balanceFailures(report)).toEqual([]);
-    // House Erasmus, the freeburgher bot, grows in worth and renown at every table.
-    const erasmus = report.houses.find((h) => h.id === "dyn_erasmus")!;
-    expect(erasmus.worth).toBeGreaterThan(erasmus.worth0);
-    expect(erasmus.renown).toBeGreaterThan(erasmus.renown0);
-  });
 });

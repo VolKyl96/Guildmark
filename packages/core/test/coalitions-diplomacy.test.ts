@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyPlayerCommand,
   archetypeFor,
+  balanceFailures,
   botMarriageAnswer,
   createInitialWorld,
   ensureHouseSeats,
@@ -17,6 +18,7 @@ import {
   PLAYER_DYNASTY_ID,
   plotDoorway,
   recordDiplomacy,
+  runBalanceScenario,
   runBotTurn,
   stepWorld,
   totalWorldGold,
@@ -74,6 +76,16 @@ describe("House Erasmus, the fifth rival", () => {
     expect(v.relations).toEqual(voted.relations);
     expect(v.coalitions.merchants).toEqual(voted.coalitions.merchants);
     expect(JSON.stringify(v)).not.toContain(String(w.secret));
+  });
+
+  it.each(["yeomen", "freeman"] as const)("keeps a %s table and House Erasmus thriving for 2 years, gold conserved to the coin", (playerOrigin) => {
+    const report = runBalanceScenario({ years: 2, playerOrigin, drivePlayerWithAi: true });
+    expect(report.totalGold).toBe(report.totalGold0);
+    expect(report.goldDriftMinute).toBeNull();
+    expect(balanceFailures(report)).toEqual([]);
+    const erasmus = report.houses.find((h) => h.id === ERASMUS_DYNASTY_ID)!;
+    expect(erasmus.worth).toBeGreaterThan(erasmus.worth0);
+    expect(erasmus.renown).toBeGreaterThan(erasmus.renown0);
   });
 });
 

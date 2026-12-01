@@ -212,10 +212,11 @@ function deeds(t: Turn): void {
       goDo(t, now, "plot_guildhall", "guild_exam");
       continue;
     }
-    // Street work keeps half the day's energy in hand, as a sensible burgher would.
-    if (t.a.streetWork.length === 0 || !isFreeHouse(t.world, t.id) || mem.energy * 2 <= mem.maxEnergy) continue;
+    // Street work sends one representative at a time and leans on private hired shifts when the town chest runs low.
+    if (t.a.streetWork.length === 0 || !isFreeHouse(t.world, t.id) || mem.energy * 3 <= mem.maxEnergy * 2) continue;
+    if (house(t).pawns.some((p) => p.activeTask)) break;
     const slot = Math.floor(t.world.minute / BOT_TURN_PERIOD_MINUTES) + house(t).pawns.indexOf(now);
-    const kind = t.a.streetWork[slot % t.a.streetWork.length];
+    const kind = t.world.townTreasuryGold < 500 ? "hired_shift" : t.a.streetWork[slot % t.a.streetWork.length];
     if (kind === "hired_shift") {
       const yard = t.world.workshops.filter((w) => w.ownerDynastyId !== t.id).sort((x, y) => dist(now.position, plotDoorway(x.plotId)) - dist(now.position, plotDoorway(y.plotId)))[0];
       if (yard) goDo(t, now, yard.plotId, kind, yard.id);

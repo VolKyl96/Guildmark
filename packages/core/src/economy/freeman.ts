@@ -3,6 +3,7 @@ import type { WorldState } from "../world/types";
 
 export type CivicRank = 0 | 1 | 2 | 3;
 export const CIVIC_RANKS: readonly CivicRank[] = [0, 1, 2, 3];
+export const MAX_SERVICE_POINTS = 300;
 
 export interface CivicRankDefinition {
   readonly rank: CivicRank;
@@ -51,7 +52,7 @@ export function grantServicePoints(world: WorldState, dynastyId: string, points:
     ...world,
     dynasties: world.dynasties.map((d) => {
       if (d.id !== dynastyId) return d;
-      const servicePoints = d.servicePoints + add;
+      const servicePoints = Math.min(MAX_SERVICE_POINTS, d.servicePoints + add);
       const civicRank = deriveCivicRank(servicePoints);
       let renown = d.renown;
       if (free) {
