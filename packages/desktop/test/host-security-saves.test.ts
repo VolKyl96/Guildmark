@@ -481,7 +481,7 @@ describe("Shared House co-op seats", () => {
           ? {
               ...d,
               gold: 800,
-              homestead: { level: 3, rooms: [{ id: "study", tier: 2 }], homeCondition: 84, winterCellarStocked: true },
+              homestead: { ...d.homestead, level: 3, rooms: [{ id: "study", tier: 2 }], homeCondition: 84, winterCellarStocked: true },
             }
           : d
       ),
@@ -558,5 +558,46 @@ describe("SavedWorldSchema with marriage charters", () => {
       const parsed = SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w)));
       expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues.slice(0, 3))).toBe(true);
     }
+  });
+});
+
+describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () => {
+  it("round-trips yards, leases, cellars, a tradition vote and the year theme; loads Sprint 02 homesteads", async () => {
+    const store = new SaveStore(path.join(tmp, "s03"));
+    const base = createInitialWorld({ secret: SECRET, playerHouseSeatCount: 2 });
+    let w: WorldState = {
+      ...base,
+      dynasties: base.dynasties.map((d) =>
+        d.id !== PLAYER_DYNASTY_ID
+          ? d
+          : {
+              ...d,
+              renown: 40,
+              homestead: { ...d.homestead, level: 2, yardUpgrades: ["watch_kennel"], leasedPlotIds: ["manor_mill_house"] },
+              cellarBatches: [{ id: "cellar:1:0", goodId: "ale", units: 4, laidAtMinute: 1, targetSeasons: 2, maturedSeasons: 1 }],
+              lastFreeCompanySeason: 3,
+            }
+      ),
+    };
+    // A shared house votes on a new tradition.
+    w = applyPlayerCommand(w, PLAYER_DYNASTY_ID, { type: "adoptTradition", traditionId: "warm_hearth" });
+    const me = w.dynasties.find((d) => d.id === PLAYER_DYNASTY_ID)!;
+    expect(me.houseVotes[0]?.action.kind).toBe("adoptTradition");
+    await store.save("s03", w);
+    expect((await store.loadSave("s03")).world).toEqual(w);
+
+    const { yearTheme: _t, ...noTheme } = w;
+    const s02 = {
+      ...noTheme,
+      dynasties: w.dynasties.map(({ cellarBatches: _c, homestead: { yardUpgrades: _y, leasedPlotIds: _l, ...home }, ...d }) => ({ ...d, homestead: home })),
+    };
+    expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(s02))).success).toBe(true);
+    const upgraded = ensureHouseSeats(s02 as unknown as WorldState);
+    expect(upgraded.dynasties[0].homestead.yardUpgrades).toEqual([]);
+    expect(upgraded.dynasties[0].cellarBatches).toEqual([]);
+    expect(upgraded.yearTheme).toBe(w.yearTheme);
+
+    const badCellar = { ...w, dynasties: w.dynasties.map((d) => ({ ...d, cellarBatches: [{ ...me.cellarBatches[0], goodId: "__proto__" }] })) };
+    expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(badCellar))).success).toBe(false);
   });
 });

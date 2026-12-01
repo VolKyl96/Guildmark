@@ -3,6 +3,7 @@ import { m, type Msg } from "../i18n/types";
 import { hiddenRoll } from "../rng/prng";
 import { MINUTES_PER_DAY, seasonOf } from "../time/clock";
 import type { Dynasty, WorldState } from "../world/types";
+import { THREE_FROSTS_WINTER_DECAY } from "../world/yearThemes";
 import { HEIRLOOM_BONUS, hasHeirloom } from "./heirlooms";
 import { addCondition, effectiveMaxEnergy, hasCategory, MAX_HEALTH, removeConditionsByCategory } from "./health";
 import type { DynastyMember } from "./traits";
@@ -36,9 +37,66 @@ export interface HomesteadState {
   /** 0..100: roof and hearth upkeep. */
   readonly homeCondition: number;
   readonly winterCellarStocked: boolean;
+  /** Courtyard upgrades; at most `level` of them. */
+  readonly yardUpgrades: readonly HomesteadYardId[];
+  /** Former manors let out for dawn rent. */
+  readonly leasedPlotIds: readonly string[];
 }
 
-export const DEFAULT_HOMESTEAD: HomesteadState = { level: 1, rooms: [], homeCondition: 100, winterCellarStocked: false };
+export const DEFAULT_HOMESTEAD: HomesteadState = {
+  level: 1,
+  rooms: [],
+  homeCondition: 100,
+  winterCellarStocked: false,
+  yardUpgrades: [],
+  leasedPlotIds: [],
+};
+
+export const HOMESTEAD_YARD_IDS = ["watch_kennel", "orchard_well", "heraldic_wall", "swift_stable"] as const;
+export type HomesteadYardId = (typeof HOMESTEAD_YARD_IDS)[number];
+
+export interface HomesteadYardDefinition {
+  readonly id: HomesteadYardId;
+  readonly name: Msg;
+  readonly desc: Msg;
+  readonly costGold: number;
+  readonly minHomeLevel: HomeLevel;
+}
+
+const yard = (id: HomesteadYardId, costGold: number, minHomeLevel: HomeLevel, name: Msg, desc: Msg): HomesteadYardDefinition => ({
+  id, name, desc, costGold, minHomeLevel,
+});
+
+export const HOMESTEAD_YARD_DEFS: Readonly<Record<HomesteadYardId, HomesteadYardDefinition>> = {
+  watch_kennel: yard("watch_kennel", 65, 1, m("Сторожова Псарня", "Watch Kennel"), m(
+    "Пожежі й морози вдвічі менше шкодять дворам дому; +1 слави щосезону.",
+    "Fire and frost do half the harm to the house's yards; +1 renown each season."
+  )),
+  orchard_well: yard("orchard_well", 75, 2, m("Садок і Криниця", "Orchard & Well"), m(
+    "Чиста вода береже від літньої недуги; +2 здоров'я щосвітанку.",
+    "Clean water wards off the flux; +2 health every dawn."
+  )),
+  heraldic_wall: yard("heraldic_wall", 110, 3, m("Огорожа з Гербом", "Heraldic Wall"), m(
+    "Дім зношується на чверть повільніше; +2 слави щосезону.",
+    "The house wears a quarter slower; +2 renown each season."
+  )),
+  swift_stable: yard("swift_stable", 130, 3, m("Конюшня Швидкого Виїзду", "Swift Stable"), m(
+    "Родина ходить містом на п'яту частину швидше.",
+    "The family moves through town a fifth faster."
+  )),
+};
+
+/** A built courtyard upgrade whose effect is live (the house is sound). */
+export function hasSoundYard(homestead: HomesteadState, id: HomesteadYardId): boolean {
+  return homestead.homeCondition >= SOUND_HOME_CONDITION && homestead.yardUpgrades.includes(id);
+}
+
+/** Price of building `id` now; `null` when built, the house is too small, or every yard place is taken. */
+export function nextYardCost(homestead: HomesteadState, id: HomesteadYardId): number | null {
+  const def = HOMESTEAD_YARD_DEFS[id];
+  if (homestead.yardUpgrades.includes(id) || homestead.level < def.minHomeLevel) return null;
+  return homestead.yardUpgrades.length >= homestead.level ? null : def.costGold;
+}
 
 /** Below this the house is worn: weaker dawns, no room bonuses. */
 export const SOUND_HOME_CONDITION = 70;
@@ -47,6 +105,9 @@ export const WORN_HOME_CHILL_CHANCE = 0.12;
 const SEASON_DECAY = 12;
 const WINTER_DECAY = 18;
 const CHILD_AGE_LIMIT = 16;
+const ORCHARD_DAWN_HEAL = 2;
+export const WARM_HEARTH_HEAL = 3;
+const WARM_HEARTH_DECAY_RELIEF = 3;
 
 function level(n: HomeLevel, name: Msg, maxRoomSlots: number, maxRoomTier: RoomTier, upgradeCostGold: number, upgradeRenown: number): HomeLevelDefinition {
   return { level: n, name, maxRoomSlots, maxRoomTier, upgradeCostGold, upgradeRenown };
@@ -148,8 +209,9 @@ export function restAtHome(member: DynastyMember, homestead: HomesteadState, min
   return withComfort(heal(rested, 12 + 4 * roomTier(homestead, "kitchen") + extraHeal), homestead, member.energy + 2);
 }
 
-export function supAtHome(member: DynastyMember, homestead: HomesteadState, minute: number): DynastyMember {
-  return heal(cherishMember(member, homestead, minute), 8 + 4 * roomTier(homestead, "kitchen"));
+/** `extraHeal`: the Warm Hearth tradition. */
+export function supAtHome(member: DynastyMember, homestead: HomesteadState, minute: number, extraHeal = 0): DynastyMember {
+  return heal(cherishMember(member, homestead, minute), 8 + 4 * roomTier(homestead, "kitchen") + extraHeal);
 }
 
 function mapMembers(world: WorldState, change: (m: DynastyMember, d: Dynasty) => DynastyMember): WorldState {
@@ -162,7 +224,12 @@ export function stepCellarDawn(world: WorldState): WorldState {
   return mapMembers(world, (x, d) => (d.homestead.winterCellarStocked ? cherishMember(x, d.homestead, world.minute) : x));
 }
 
-/** After `stepDawnHealth`: cold-house chill exposure and nursery care. */
+/** For `stepDawnHealth`: a sound orchard well keeps the flux away. */
+export function fluxShielded(d: Pick<Dynasty, "homestead">): boolean {
+  return hasSoundYard(d.homestead, "orchard_well");
+}
+
+/** After `stepDawnHealth`: cold-house chill exposure, nursery care and the orchard well. */
 export function stepHomeDawn(world: WorldState): WorldState {
   const winter = seasonOf(world.minute) === "winter";
   return mapMembers(world, (member, d) => {
@@ -179,27 +246,49 @@ export function stepHomeDawn(world: WorldState): WorldState {
       const sick = withComfort(chilled, home, chilled.maxEnergy);
       out = { ...sick, energy: sick.maxEnergy };
     }
+    if (hasSoundYard(home, "orchard_well")) out = heal(out, ORCHARD_DAWN_HEAL);
     return out.ageYears < CHILD_AGE_LIMIT ? heal(out, 4 * soundTier(home, "nursery")) : out;
   });
 }
 
-/** At each new season: wear, an emptied cellar in spring, room renown for sound houses, and heirloom renown. */
+/** Seasonal roof wear: base, the heraldic wall (x0.75), the warm hearth (-3), a three-frosts winter (+4 unless walled). */
+function seasonDecay(world: WorldState, d: Dynasty, winter: boolean): number {
+  const walled = hasSoundYard(d.homestead, "heraldic_wall");
+  let decay = winter ? WINTER_DECAY : SEASON_DECAY;
+  if (walled) decay = Math.round(decay * 0.75);
+  if (d.traditions.includes("warm_hearth")) decay -= WARM_HEARTH_DECAY_RELIEF;
+  if (winter && world.yearTheme === "three_frosts_winter" && !walled) decay += THREE_FROSTS_WINTER_DECAY;
+  return Math.max(0, decay);
+}
+
+/** Renown of a sound house's courtyard, and of a sealed word kept. */
+function yardAndPactRenown(world: WorldState, d: Dynasty): number {
+  const pactKept =
+    d.traditions.includes("sealed_word") &&
+    world.pacts.some((p) => p.status === "sealed" && (p.partyADynastyId === d.id || p.partyBDynastyId === d.id));
+  return (
+    (hasSoundYard(d.homestead, "watch_kennel") ? 1 : 0) + (hasSoundYard(d.homestead, "heraldic_wall") ? 2 : 0) + (pactKept ? 1 : 0)
+  );
+}
+
+/** At each new season: wear, an emptied cellar in spring, room, yard and pact renown for sound houses, and heirloom renown. */
 export function stepHomeSeason(world: WorldState): WorldState {
   const season = seasonOf(world.minute);
-  const decay = season === "winter" ? WINTER_DECAY : SEASON_DECAY;
   return {
     ...world,
     dynasties: world.dynasties.map((d) => {
       const homestead: HomesteadState = {
         ...d.homestead,
-        homeCondition: Math.max(0, Math.min(100, d.homestead.homeCondition - decay)),
+        homeCondition: Math.max(0, Math.min(100, d.homestead.homeCondition - seasonDecay(world, d, season === "winter"))),
         winterCellarStocked: season === "spring" ? false : d.homestead.winterCellarStocked,
       };
       const heirloomRenown =
         (hasHeirloom(d, "silver_fair_cup") ? HEIRLOOM_BONUS.cupSeasonRenown : 0) +
         (hasHeirloom(d, "elder_chain") ? HEIRLOOM_BONUS.chainSeasonRenown : 0);
       const renown =
-        heirloomRenown + homestead.rooms.reduce((sum, r) => sum + (SEASON_RENOWN[r.id] ?? 0) * soundTier(homestead, r.id), 0);
+        heirloomRenown +
+        yardAndPactRenown(world, { ...d, homestead }) +
+        homestead.rooms.reduce((sum, r) => sum + (SEASON_RENOWN[r.id] ?? 0) * soundTier(homestead, r.id), 0);
       return { ...d, homestead, renown: d.renown + renown };
     }),
   };

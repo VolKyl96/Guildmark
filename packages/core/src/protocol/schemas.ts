@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { ROOM_IDS } from "../dynasty/homestead";
+import { HOMESTEAD_YARD_IDS, ROOM_IDS } from "../dynasty/homestead";
+import { TRADITION_IDS } from "../dynasty/traditions";
+import { CELLAR_GOOD_IDS, MAX_CELLAR_UNITS } from "../economy/cellars";
+import { FREE_COMPANY_CONTRACT_IDS } from "../economy/freeCompany";
 import { MAX_DOWRY_GOLD } from "../dynasty/marriage";
 import { DISTANT_CITY_IDS, MAX_CARAVAN_UNITS } from "../economy/caravans";
 import { GOOD_IDS, type GoodId } from "../economy/goods";
@@ -55,6 +58,10 @@ export const SeasonSchema = z.enum(SEASONS);
 export const RoomIdSchema = z.enum(ROOM_IDS);
 export const DistantCityIdSchema = z.enum(DISTANT_CITY_IDS);
 export const FamilyRoleSchema = z.enum(["master", "factor", "envoy", "warden", "heir"]);
+export const TraditionIdSchema = z.enum(TRADITION_IDS);
+export const HomesteadYardIdSchema = z.enum(HOMESTEAD_YARD_IDS);
+export const FreeCompanyContractIdSchema = z.enum(FREE_COMPANY_CONTRACT_IDS);
+export const CellarGoodIdSchema = z.enum(CELLAR_GOOD_IDS);
 
 /** `memberId` picks one of the actor's own adult pawns (default: the seat's bound member). */
 export const MoveHeroCommandSchema = z
@@ -180,6 +187,26 @@ export const FosterApprenticeCommandSchema = z
   .object({ type: z.literal("fosterApprentice"), memberId: SafeIdSchema, mentorDynastyId: SafeIdSchema })
   .strict();
 
+export const AdoptTraditionCommandSchema = z
+  .object({ type: z.literal("adoptTradition"), traditionId: TraditionIdSchema })
+  .strict();
+export const BuildHomesteadYardCommandSchema = z
+  .object({ type: z.literal("buildHomesteadYard"), upgradeId: HomesteadYardIdSchema })
+  .strict();
+export const RelocateManorCommandSchema = z.object({ type: z.literal("relocateManor"), plotId: SafeIdSchema }).strict();
+export const DispatchFreeCompanyCommandSchema = z
+  .object({ type: z.literal("dispatchFreeCompany"), contractId: FreeCompanyContractIdSchema })
+  .strict();
+export const LayDownCellarCommandSchema = z
+  .object({
+    type: z.literal("layDownCellar"),
+    goodId: CellarGoodIdSchema,
+    units: z.number().finite().int().min(1).max(MAX_CELLAR_UNITS),
+    targetSeasons: z.union([z.literal(1), z.literal(2)]),
+  })
+  .strict();
+export const BroachCellarCommandSchema = z.object({ type: z.literal("broachCellar"), batchId: SafeIdSchema }).strict();
+
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
   SetPriceCommandSchema,
@@ -206,6 +233,12 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   RespondMarriageCommandSchema,
   CancelMarriageProposalCommandSchema,
   FosterApprenticeCommandSchema,
+  AdoptTraditionCommandSchema,
+  BuildHomesteadYardCommandSchema,
+  RelocateManorCommandSchema,
+  DispatchFreeCompanyCommandSchema,
+  LayDownCellarCommandSchema,
+  BroachCellarCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

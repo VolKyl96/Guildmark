@@ -1,6 +1,7 @@
 import type { Season } from "../time/clock";
 import type { TravelState, Vec2, WorkshopKind } from "../nav/types";
 import type { Dynasty } from "../world/types";
+import { yearThemeAttraction, type YearThemeId } from "../world/yearThemes";
 import type { Workshop, WorkshopPolicy } from "./workshops";
 
 export type CustomerStratum = "folk" | "burghers" | "patricians" | "caravans";
@@ -24,6 +25,8 @@ export interface TownCustomer {
 
 /** Winter fevers and chills draw townsfolk to the apothecary. */
 export const WINTER_APOTHECARY_BONUS = 1.5;
+/** `signature_wares` lifts the patricians' hard price ceiling at Guildmark IV–V. */
+export const SIGNATURE_PRICE_CEILING = 4;
 
 export interface StratumProfile {
   /** Price the stratum considers "fair" for a typical purchase. */
@@ -115,27 +118,35 @@ const NO_TERMS: AttractionBreakdown = {
 /** Why a customer of `stratum` standing `distancePx` away would (or would not) pick `shop`. */
 export function explainShopAttraction(
   shop: Workshop,
-  owner: Pick<Dynasty, "guildmarkRank" | "renown">,
+  owner: Pick<Dynasty, "guildmarkRank" | "renown"> & Partial<Pick<Dynasty, "traditions">>,
   stratum: CustomerStratum,
   distancePx: number,
-  season?: Season
+  season?: Season,
+  yearTheme?: YearThemeId
 ): ShopAttraction {
   const p = STRATUM_PROFILES[stratum];
   const never = (dominantReason: ShopAttraction["dominantReason"]): ShopAttraction => ({
     totalScore: -Infinity, visits: false, breakdown: NO_TERMS, dominantReason,
   });
+  const traditions = owner.traditions ?? [];
+  const signature = stratum === "patricians" && owner.guildmarkRank >= 4 && traditions.includes("signature_wares");
+  const fair = (stratum === "folk" || stratum === "burghers") && traditions.includes("fair_measure");
   if (shop.finishedStock <= 0) return never("stock");
-  if (!(shop.priceGold > 0) || shop.priceGold > p.maxPriceGold) return never("over_budget");
+  if (!(shop.priceGold > 0) || shop.priceGold > p.maxPriceGold + (signature ? SIGNATURE_PRICE_CEILING : 0)) {
+    return never("over_budget");
+  }
   if (!Number.isFinite(distancePx) || distancePx < 0) return never("distance");
 
   const qualityHint = shop.policy === "guildmark" ? 1 : shop.policy === "volume" ? -0.5 : 0;
   const breakdown: AttractionBreakdown = {
-    price: ((p.budgetGold - shop.priceGold) / p.budgetGold) * p.priceSensitivity,
-    guildmark: p.guildmarkWeight * (owner.guildmarkRank + qualityHint),
+    price: ((p.budgetGold - shop.priceGold) / p.budgetGold) * p.priceSensitivity + (fair ? 0.4 : 0),
+    guildmark: p.guildmarkWeight * (owner.guildmarkRank + qualityHint) + (signature ? 1.2 : 0),
     policy: p.policyAffinity[shop.policy],
     kind: p.kindAffinity[shop.kind] ?? 0,
     renown: owner.renown * 0.02,
-    season: season === "winter" && shop.kind === "apothecary" ? WINTER_APOTHECARY_BONUS : 0,
+    season:
+      (season === "winter" && shop.kind === "apothecary" ? WINTER_APOTHECARY_BONUS : 0) +
+      yearThemeAttraction(yearTheme, stratum, shop.kind, season),
     wearPenalty: shop.visualState === "worn" ? -1 : 0,
     distancePenalty: -distancePx / p.distanceTolerancePx,
   };

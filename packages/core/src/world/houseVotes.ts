@@ -1,4 +1,7 @@
-import { HOME_LEVEL_DEFS, nextRoomBuild, ROOM_DEFS, withRoom, type HomeLevel } from "../dynasty/homestead";
+import { HOME_LEVEL_DEFS, HOMESTEAD_YARD_DEFS, nextRoomBuild, nextYardCost, ROOM_DEFS, withRoom, type HomeLevel } from "../dynasty/homestead";
+import { canAdoptTradition } from "../dynasty/traditions";
+import { dist } from "../nav/spline";
+import { ACTIVITY_REACH_PX } from "./activities";
 import {
   HOUSE_VOTE_TTL_MINUTES,
   MAX_OPEN_HOUSE_VOTES,
@@ -14,11 +17,23 @@ import { HONOR_BROKEN_PACT_PENALTY, loseGuildmarkHonor } from "../economy/guildm
 import { canDynastyOperateKind, GUILD_ADULT_AGE, maxGuildRankForKind } from "../economy/guilds";
 import { getSlotOptionById } from "../economy/workshops";
 import { KRONBURG_TOWN } from "../towns/kronburg";
-import { makeWorkshop } from "./create";
+import { makeWorkshop, plotDoorway } from "./create";
 import { caravanDispatchQuote, launchCaravan } from "./stepCaravans";
 import type { Dynasty, WorldState } from "./types";
 
 export const FOUND_WORKSHOP_COST_GOLD = 120;
+export const RELOCATE_MANOR_COST_GOLD = 220;
+export const RELOCATE_MANOR_RENOWN = 10;
+export const RELOCATE_MIN_HOME_LEVEL = 2;
+
+/** A manor plot nobody lives in or lets out. */
+export function isVacantManor(world: WorldState, plotId: string): boolean {
+  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+  return (
+    plot?.kind === "manor" &&
+    !world.dynasties.some((d) => d.manorPlotId === plotId || d.homestead.leasedPlotIds.includes(plotId))
+  );
+}
 
 function replaceDynasty(world: WorldState, next: Dynasty): WorldState {
   return { ...world, dynasties: world.dynasties.map((d) => (d.id === next.id ? next : d)) };
@@ -67,6 +82,12 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       return proposeMarriageCost(world, dyn, action);
     case "acceptMarriage":
       return canAcceptMarriage(world, dyn.id, action.proposalId) ? 0 : null;
+    case "adoptTradition":
+      return canAdoptTradition(dyn, action.traditionId) ? 0 : null;
+    case "buildHomesteadYard":
+      return Object.hasOwn(HOMESTEAD_YARD_DEFS, action.upgradeId) ? nextYardCost(dyn.homestead, action.upgradeId) : null;
+    case "relocateManor":
+      return isVacantManor(world, action.plotId) && dyn.homestead.level >= RELOCATE_MIN_HOME_LEVEL ? RELOCATE_MANOR_COST_GOLD : null;
   }
 }
 
@@ -121,7 +142,26 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
     }
     case "acceptMarriage":
       return acceptMarriage(world, action.proposalId);
+    case "adoptTradition":
+      return replaceDynasty(world, { ...dyn, traditions: [...dyn.traditions, action.traditionId] });
+    case "buildHomesteadYard": {
+      const homestead = { ...dyn.homestead, yardUpgrades: [...dyn.homestead.yardUpgrades, action.upgradeId] };
+      return replaceDynasty(world, { ...dyn, homestead });
+    }
+    case "relocateManor":
+      return replaceDynasty(world, relocatedHouse(dyn, action.plotId));
   }
+}
+
+/** The family moves to `plotId`, lets out the old manor, and idle members at home walk in with it. */
+function relocatedHouse(dyn: Dynasty, plotId: string): Dynasty {
+  const oldDoor = plotDoorway(dyn.manorPlotId);
+  const newDoor = plotDoorway(plotId);
+  const pawns = dyn.pawns.map((p) =>
+    !p.travel && !p.activeTask && dist(p.position, oldDoor) <= ACTIVITY_REACH_PX ? { ...p, position: newDoor } : p
+  );
+  const homestead = { ...dyn.homestead, leasedPlotIds: [...dyn.homestead.leasedPlotIds, dyn.manorPlotId] };
+  return withPawns({ ...dyn, manorPlotId: plotId, homestead, renown: dyn.renown + RELOCATE_MANOR_RENOWN }, pawns);
 }
 
 /**
@@ -157,6 +197,8 @@ export function runHouseAction(
     action.kind === "electHouseHead" ||
     action.kind === "proposeMarriage" ||
     action.kind === "acceptMarriage" ||
+    action.kind === "adoptTradition" ||
+    action.kind === "relocateManor" ||
     cost >= VOTE_GOLD_THRESHOLD;
   if (!major || humanSeatCount(world, dyn.id) <= 1) return performHouseAction(world, dyn.id, action);
   if (dyn.houseVotes.length >= MAX_OPEN_HOUSE_VOTES) return world;

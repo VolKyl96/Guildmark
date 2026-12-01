@@ -7,7 +7,10 @@ import type { Vec2, WorkshopKind } from "../nav/types";
 import type { CaravanOrder } from "../world/stepCaravans";
 import type { Dynasty, MemberPawn, WorldState } from "../world/types";
 import { ensureWorldHealth } from "./health";
-import { DEFAULT_HOMESTEAD, type HomeLevel, type HomesteadState, type RoomId } from "./homestead";
+import { rollYearTheme, type YearThemeId } from "../world/yearThemes";
+import { chronicleYearOf } from "../time/clock";
+import { DEFAULT_HOMESTEAD, type HomeLevel, type HomesteadState, type HomesteadYardId, type RoomId } from "./homestead";
+import type { TraditionId } from "./traditions";
 import type { MarriageProposal, MarriageTerms } from "./marriage";
 import type { DynastyMember } from "./traits";
 
@@ -43,7 +46,10 @@ export type HouseVoteAction =
   | { readonly kind: "treasurySpend"; readonly amountGold: number; readonly reason: string }
   | { readonly kind: "electHouseHead"; readonly memberId: string }
   | ({ readonly kind: "proposeMarriage" } & MarriageTerms)
-  | { readonly kind: "acceptMarriage"; readonly proposalId: string };
+  | { readonly kind: "acceptMarriage"; readonly proposalId: string }
+  | { readonly kind: "adoptTradition"; readonly traditionId: TraditionId }
+  | { readonly kind: "buildHomesteadYard"; readonly upgradeId: HomesteadYardId }
+  | { readonly kind: "relocateManor"; readonly plotId: string };
 
 export interface HouseVoteProposal {
   readonly id: string;
@@ -151,8 +157,15 @@ function withCivicStanding(d: Dynasty): Dynasty {
   return { ...d, servicePoints, civicRank: deriveCivicRank(servicePoints) };
 }
 
+/** Sprint 02 homesteads gain empty courtyard and lease lists; Sprint 02 houses an empty cellar. */
 function withHomestead(d: Dynasty): Dynasty {
-  return (d as { homestead?: HomesteadState }).homestead ? d : { ...d, homestead: DEFAULT_HOMESTEAD };
+  const home = (d as { homestead?: Partial<HomesteadState> }).homestead;
+  const cellarBatches = (d as Partial<Pick<Dynasty, "cellarBatches">>).cellarBatches;
+  if (home?.yardUpgrades && home.leasedPlotIds && cellarBatches) return d;
+  const homestead: HomesteadState = home
+    ? { ...(home as HomesteadState), yardUpgrades: home.yardUpgrades ?? [], leasedPlotIds: home.leasedPlotIds ?? [] }
+    : DEFAULT_HOMESTEAD;
+  return { ...d, homestead, cellarBatches: cellarBatches ?? [] };
 }
 
 function withTrade(d: Dynasty): Dynasty {
@@ -177,7 +190,7 @@ function withMasterSlot(w: Workshop): Workshop {
   return w.slots.length === 4 ? w : { ...w, slots: [a, b, c, d] };
 }
 
-/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market, caravans and marriage proposals. */
+/** Fills older saves with pawns, empty votes, primary seats, civic standing, homesteads (yards, leases, cellars), the year theme, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market, caravans and marriage proposals. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
   const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map(withLineage).map((d0) => {
@@ -193,5 +206,7 @@ export function ensureHouseSeats(world: WorldState): WorldState {
   const market = (world as { market?: TownMarketState }).market ?? initialMarket();
   const caravans = (world as { caravans?: readonly CaravanExpedition[] }).caravans ?? [];
   const marriageProposals = (world as { marriageProposals?: readonly MarriageProposal[] }).marriageProposals ?? [];
-  return ensureWorldHealth({ ...world, dynasties, tableSeats, workshops, market, caravans, marriageProposals });
+  const yearTheme =
+    (world as { yearTheme?: YearThemeId }).yearTheme ?? rollYearTheme(world.secret, chronicleYearOf(world.minute));
+  return ensureWorldHealth({ ...world, dynasties, tableSeats, workshops, market, caravans, marriageProposals, yearTheme });
 }

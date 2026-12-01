@@ -1,6 +1,6 @@
 import { computeWorkshopMetrics } from "../economy/workshops";
 import { seatOfMember, setSeatPocket, withPawn } from "../dynasty/houseSeats";
-import { addCondition, hasCondition, nextDawnMinute, withConditions } from "../dynasty/health";
+import { spendEnergy, withConditions } from "../dynasty/health";
 import type { DynastyMember } from "../dynasty/traits";
 import type { GuildId } from "../economy/guilds";
 import { ACTIVITY_DEFS, completeActivity, isActivityKind, planActivity } from "./activities";
@@ -32,15 +32,6 @@ function replaceDynasty(world: WorldState, next: Dynasty): WorldState {
 
 function replaceMember(d: Dynasty, next: DynastyMember): Dynasty {
   return { ...d, members: d.members.map((mem) => (mem.id === next.id ? next : mem)) };
-}
-
-/** Spending the last point of energy leaves the member tired until dawn. */
-function spendEnergy(member: DynastyMember, cost: number, minute: number): DynastyMember {
-  if (cost === 0) return member;
-  const spent = { ...member, energy: member.energy - cost };
-  return spent.energy > 0 || hasCondition(spent, "tired")
-    ? spent
-    : addCondition(spent, "tired", minute, nextDawnMinute(minute) - minute);
 }
 
 /** Undoes `spendEnergy`, including the "tired" that this very deed caused. */

@@ -4,6 +4,7 @@ import type { HeirloomId } from "../dynasty/heirlooms";
 import type { MarriageProposal } from "../dynasty/marriage";
 import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CaravanExpedition } from "../economy/caravans";
+import type { AgedCellarBatch } from "../economy/cellars";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { GuildId, OriginId } from "../economy/guilds";
@@ -12,6 +13,7 @@ import type { Workshop } from "../economy/workshops";
 import type { Msg } from "../i18n/types";
 import type { DistrictId, TravelState, Vec2 } from "../nav/types";
 import type { Season } from "../time/clock";
+import type { YearThemeId } from "./yearThemes";
 
 /** Sprint 01 deeds: no travel requirement. */
 export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth"] as const;
@@ -79,6 +81,10 @@ export interface Dynasty {
   /** Merchant Wheel-of-Seasons orders and the goods they hold; secret to the house. */
   readonly seasonalOrders: readonly SeasonalOrder[];
   readonly merchantStock: MerchantStock;
+  /** Sealed ageing cellar batches; secret to the house. */
+  readonly cellarBatches: readonly AgedCellarBatch[];
+  /** Absolute season index of the last Free Company contract. */
+  readonly lastFreeCompanySeason?: number;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
   /** Departed members, oldest first (capped; see `dynasty/lifecycle.ts`). */
@@ -151,6 +157,8 @@ export interface WorldState {
   readonly marriageProposals: readonly MarriageProposal[];
   readonly recentSales: readonly WorldSaleEvent[];
   readonly unrevealedDisaster: UnrevealedDisaster;
+  /** Public theme of the current chronicle year (rolled from `secret` at each new year). */
+  readonly yearTheme: YearThemeId;
 }
 
 /**

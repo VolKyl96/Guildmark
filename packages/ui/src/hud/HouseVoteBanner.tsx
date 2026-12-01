@@ -2,10 +2,12 @@ import {
   DISTANT_CITIES,
   getSlotOptionById,
   HOME_LEVEL_DEFS,
+  HOMESTEAD_YARD_DEFS,
   KRONBURG_TOWN,
   resolveMsg,
   ROOM_DEFS,
   t,
+  TRADITION_DEFINITIONS,
   voteMajority,
   type HouseVoteAction,
   type Locale,
@@ -55,6 +57,14 @@ function describe(action: HouseVoteAction, view: PlayerWorldView, locale: Locale
         : action.kind === "acceptMarriage" ? action.proposalId : "";
       return t(action.kind === "proposeMarriage" ? "vote.proposeMarriage" : "vote.acceptMarriage", locale, { name: pair });
     }
+    case "adoptTradition":
+      return t("vote.adoptTradition", locale, { name: resolveMsg(TRADITION_DEFINITIONS[action.traditionId].name, locale) });
+    case "buildHomesteadYard":
+      return t("vote.buildYard", locale, { name: resolveMsg(HOMESTEAD_YARD_DEFS[action.upgradeId].name, locale) });
+    case "relocateManor":
+      return t("vote.relocateManor", locale, {
+        name: named(KRONBURG_TOWN.plots.find((p) => p.id === action.plotId)?.name, action.plotId),
+      });
   }
 }
 

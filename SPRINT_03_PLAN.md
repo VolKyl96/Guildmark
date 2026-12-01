@@ -54,13 +54,13 @@
 - `src/protocol/schemas.ts`, `src/view/viewFor.ts`, `src/i18n/uk.ts`, `src/i18n/en.ts`
 - `test/traditions-estate-cellars.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Розгорнути **Дерево 9 Традицій Дому** у 3 гілках (`adoptTradition` за порогами Слави й попереднім вузлом гілки) та підключити їхні системні ефекти (ріст Клейма, фірмова націнка патриціїв `signature_wares`, швидша витримка льохів, повільніший знос даху, бонус Слави громади).
-- [ ] **Крок 2:** Додати **4 Подвірні Об'єкти Садиби (`HomesteadYardId`: `watch_kennel`, `orchard_well`, `heraldic_wall`, `swift_stable`)** та **Переїзд на Верхню Терасу з Орендою Старого Житла (`relocateManor`)**:
+- [x] **Крок 1:** Розгорнути **Дерево 9 Традицій Дому** у 3 гілках (`adoptTradition` за порогами Слави й попереднім вузлом гілки) та підключити їхні системні ефекти (ріст Клейма, фірмова націнка патриціїв `signature_wares`, швидша витримка льохів, повільніший знос даху, бонус Слави громади).
+- [x] **Крок 2:** Додати **4 Подвірні Об'єкти Садиби (`HomesteadYardId`: `watch_kennel`, `orchard_well`, `heraldic_wall`, `swift_stable`)** та **Переїзд на Верхню Терасу з Орендою Старого Житла (`relocateManor`)**:
   - Додати вільну ділянку садиби Верхнього Міста `manor_upper_patrician` у `kronburgPlots.ts` (`validateTown` зелений!).
   - Здані в оренду попередні садиби (`homestead.leasedPlotIds`) щосвітанку приносять чинш зі скарбниці міста, а `swift_stable` прискорює ходьбу пішаків родини на `+20%`.
-- [ ] **Крок 3:** Реалізувати **Вільну Сезонну Артель (`Free Company`)** для `isFreeHouse` із `civicRank >= 2` (сезонні громадські підряди на мапі з оплатою зі скарбниці міста), **Печатні Льохи Витримки (`AgedCellarBatch` на 1–2 сезони з подвійною ціною визрілого товару)** та **Щорічні Теми Світу (`YearThemeId`)**, що детерміновано змінюють ринковий попит і каравани кожного року.
-- [ ] **Крок 4:** Інваріантні тести `test/traditions-estate-cellars.test.ts` (дерево традицій, переїзд садиби + світанкова оренда, витримка бочок у льоху, контракти Вільної Артелі, збереження `totalWorldGold`).
-- [ ] **Крок 5:** Коміт `feat(core): add 9-node Tradition Tree, homestead yard upgrades, manor relocation & lease, Free Company, aged cellars, and Year Themes`.
+- [x] **Крок 3:** Реалізувати **Вільну Сезонну Артель (`Free Company`)** для `isFreeHouse` із `civicRank >= 2` (сезонні громадські підряди на мапі з оплатою зі скарбниці міста), **Печатні Льохи Витримки (`AgedCellarBatch` на 1–2 сезони з подвійною ціною визрілого товару)** та **Щорічні Теми Світу (`YearThemeId`)**, що детерміновано змінюють ринковий попит і каравани кожного року.
+- [x] **Крок 4:** Інваріантні тести `test/traditions-estate-cellars.test.ts` (дерево традицій, переїзд садиби + світанкова оренда, витримка бочок у льоху, контракти Вільної Артелі, збереження `totalWorldGold`).
+- [x] **Крок 5:** Коміт `feat(core): add 9-node Tradition Tree, homestead yard upgrades, manor relocation & lease, Free Company, aged cellars, and Year Themes`.
 
 ---
 

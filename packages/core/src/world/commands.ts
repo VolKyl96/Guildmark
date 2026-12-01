@@ -2,6 +2,8 @@ import type { HomeLevel } from "../dynasty/homestead";
 import { fosterApprentice } from "../dynasty/fostering";
 import { resolveActor, withPawn, type HouseVoteAction } from "../dynasty/houseSeats";
 import { canAcceptMarriage, withdrawMarriageProposal } from "../dynasty/marriage";
+import { broachCellar, layDownCellar } from "../economy/cellars";
+import { dispatchFreeCompany, freeCompanyMember } from "../economy/freeCompany";
 import { canTradeSeasonally, withSeasonalOrder, withoutSeasonalOrder } from "../economy/market";
 import type { SlotIndex, Workshop } from "../economy/workshops";
 import { findWalkRoute, startTravel } from "../nav/pathfinder";
@@ -110,6 +112,21 @@ export function applyPlayerCommand(
       const mp = world.marriageProposals.find((x) => x.id === cmd.proposalId);
       return mp && mp.proposerDynastyId === actor.id ? withdrawMarriageProposal(world, mp.id) : world;
     }
+    case "adoptTradition":
+      return house({ kind: "adoptTradition", traditionId: cmd.traditionId });
+    case "buildHomesteadYard":
+      return house({ kind: "buildHomesteadYard", upgradeId: cmd.upgradeId });
+    case "relocateManor":
+      return house({ kind: "relocateManor", plotId: cmd.plotId });
+    case "dispatchFreeCompany": {
+      const partners = actor.members.map((x) => x.id).filter(heldByPartner);
+      const memberId = freeCompanyMember(actor, seatMemberId, partners);
+      return memberId ? dispatchFreeCompany(world, actor, memberId, cmd.contractId) : world;
+    }
+    case "layDownCellar":
+      return layDownCellar(world, actor, cmd.goodId, cmd.units, cmd.targetSeasons);
+    case "broachCellar":
+      return broachCellar(world, actor, cmd.batchId);
     case "fosterApprentice":
       return fosterApprentice(world, actor, cmd.memberId, cmd.mentorDynastyId);
     case "repairHome":

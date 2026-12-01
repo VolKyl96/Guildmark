@@ -1,7 +1,7 @@
 import { m, type Msg } from "../i18n/types";
 import { hiddenRoll } from "../rng/prng";
 import { DAY_START_MINUTE, MINUTES_PER_DAY, seasonOf, type Season } from "../time/clock";
-import type { WorldState } from "../world/types";
+import type { Dynasty, WorldState } from "../world/types";
 import type { DynastyMember } from "./traits";
 
 export const MAX_HEALTH = 100;
@@ -122,6 +122,15 @@ export function nextDawnMinute(minute: number): number {
   return (Math.floor((minute - DAY_START_MINUTE) / MINUTES_PER_DAY) + 1) * MINUTES_PER_DAY + DAY_START_MINUTE;
 }
 
+/** Spending the last point of energy leaves the member tired until dawn. */
+export function spendEnergy(member: DynastyMember, cost: number, minute: number): DynastyMember {
+  if (cost === 0) return member;
+  const spent = { ...member, energy: member.energy - cost };
+  return spent.energy > 0 || hasCondition(spent, "tired")
+    ? spent
+    : addCondition(spent, "tired", minute, nextDawnMinute(minute) - minute);
+}
+
 /** One seeded natural-recovery roll for each of the member's illnesses and injuries. */
 export function rollNaturalRecovery(member: DynastyMember, secret: number, scope: string): DynastyMember {
   const left = member.conditions.filter((c) => {
@@ -132,7 +141,7 @@ export function rollNaturalRecovery(member: DynastyMember, secret: number, scope
   return left.length === member.conditions.length ? member : withConditions(member, left);
 }
 
-function dawnMember(world: WorldState, dynastyId: string, member0: DynastyMember, comfort: number): DynastyMember {
+function dawnMember(world: WorldState, dynastyId: string, member0: DynastyMember, comfort: number, fluxShield: boolean): DynastyMember {
   let member = withConditions(
     member0,
     member0.conditions.filter((c) => c.expiresAtMinute === null || world.minute < c.expiresAtMinute)
@@ -150,7 +159,8 @@ function dawnMember(world: WorldState, dynastyId: string, member0: DynastyMember
     // The scope ignores traits and boons: protection only lowers the threshold.
     const risk = SEASON_ILLNESS[seasonOf(world.minute)];
     const shielded = member.traits.includes("iron_will") || hasCondition(member, "cherished") || hasCondition(member, "rested");
-    if (hiddenRoll(world.secret, `health:sick:${scope}`) < risk.chance * (shielded ? 0.5 : 1)) {
+    const roll = hiddenRoll(world.secret, `health:sick:${scope}`);
+    if (!(risk.id === "flux" && fluxShield) && roll < risk.chance * (shielded ? 0.5 : 1)) {
       member = addCondition(member, risk.id, world.minute);
     }
   }
@@ -162,12 +172,17 @@ function dawnMember(world: WorldState, dynastyId: string, member0: DynastyMember
 }
 
 /** The 06:00 health and energy cycle for every family member. Moves no gold. */
-export function stepDawnHealth(world: WorldState, homeComfortOfDynasty?: (dynastyId: string) => number): WorldState {
+export function stepDawnHealth(
+  world: WorldState,
+  homeComfortOfDynasty?: (dynastyId: string) => number,
+  fluxShieldOf?: (d: Dynasty) => boolean
+): WorldState {
   return {
     ...world,
     dynasties: world.dynasties.map((d) => {
       const comfort = homeComfortOfDynasty?.(d.id) ?? 1;
-      return { ...d, members: d.members.map((mem) => dawnMember(world, d.id, mem, comfort)) };
+      const shield = fluxShieldOf?.(d) ?? false;
+      return { ...d, members: d.members.map((mem) => dawnMember(world, d.id, mem, comfort, shield)) };
     }),
   };
 }

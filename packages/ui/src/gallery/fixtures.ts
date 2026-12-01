@@ -60,7 +60,7 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
         ? {
             ...d,
             gold: 360,
-            homestead: { level: 2, rooms: [{ id: "kitchen", tier: 1 }], homeCondition: 78, winterCellarStocked: false },
+            homestead: { level: 2, rooms: [{ id: "kitchen", tier: 1 }], homeCondition: 78, winterCellarStocked: false, yardUpgrades: [], leasedPlotIds: [] },
           }
         : d
     ),

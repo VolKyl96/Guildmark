@@ -4,6 +4,8 @@ import type { HeirloomId } from "../dynasty/heirlooms";
 import type { MarriageProposal } from "../dynasty/marriage";
 import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CaravanExpedition } from "../economy/caravans";
+import type { AgedCellarBatch } from "../economy/cellars";
+import type { YearThemeId } from "../world/yearThemes";
 import type { TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { OriginId } from "../economy/guilds";
@@ -50,6 +52,10 @@ export interface DynastyView {
   /** ONLY for the viewer's own house; `null` for rivals and spectators. */
   readonly seasonalOrders: readonly SeasonalOrder[] | null;
   readonly merchantStock: MerchantStock | null;
+  /** Sealed cellar batches ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly cellarBatches: readonly AgedCellarBatch[] | null;
+  /** Public: the town sees which free company marched this season. */
+  readonly lastFreeCompanySeason?: number;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
   /** Public lineage: departed members of the house. */
@@ -107,6 +113,7 @@ export interface PlayerWorldView {
   readonly marriageProposals: readonly MarriageProposal[];
   readonly recentSales: readonly WorldSaleEvent[];
   readonly revealedDisaster: UnrevealedDisaster | null;
+  readonly yearTheme: YearThemeId;
 }
 
 function viewVec(v: Vec2): Vec2 {
@@ -216,6 +223,12 @@ function viewAction(a: HouseVoteAction): HouseVoteAction {
       };
     case "acceptMarriage":
       return { kind: a.kind, proposalId: a.proposalId };
+    case "adoptTradition":
+      return { kind: a.kind, traditionId: a.traditionId };
+    case "buildHomesteadYard":
+      return { kind: a.kind, upgradeId: a.upgradeId };
+    case "relocateManor":
+      return { kind: a.kind, plotId: a.plotId };
   }
 }
 
@@ -245,6 +258,8 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
       rooms: d.homestead.rooms.map((r) => ({ id: r.id, tier: r.tier })),
       homeCondition: d.homestead.homeCondition,
       winterCellarStocked: d.homestead.winterCellarStocked,
+      yardUpgrades: [...d.homestead.yardUpgrades],
+      leasedPlotIds: [...d.homestead.leasedPlotIds],
     },
     gold: d.gold,
     renown: d.renown,
@@ -256,6 +271,17 @@ function viewDynasty(d: Dynasty, viewerDynastyId: string | null): DynastyView {
       ? d.seasonalOrders.map((o) => ({ goodId: o.goodId, buySeason: o.buySeason, sellSeason: o.sellSeason, targetUnits: o.targetUnits }))
       : null,
     merchantStock: own ? viewGoods(d.merchantStock) : null,
+    cellarBatches: own
+      ? d.cellarBatches.map((b) => ({
+          id: b.id,
+          goodId: b.goodId,
+          units: b.units,
+          laidAtMinute: b.laidAtMinute,
+          targetSeasons: b.targetSeasons,
+          maturedSeasons: b.maturedSeasons,
+        }))
+      : null,
+    ...(d.lastFreeCompanySeason !== undefined ? { lastFreeCompanySeason: d.lastFreeCompanySeason } : {}),
     traditions: [...d.traditions],
     members: d.members.map(viewMember),
     ancestors: d.ancestors.map(viewAncestor),
@@ -420,5 +446,6 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
           revealed: true,
         }
       : null,
+    yearTheme: world.yearTheme,
   };
 }

@@ -5,6 +5,7 @@ export const MAX_GUILDMARK_RANK = 5;
 export const GUILDMARK_HONOR_PER_RANK = 100;
 export const HONOR_PER_SALE = 4;
 export const HONOR_PER_MASTER_SALE = 8;
+export const HONOR_MASTER_LINEAGE_BONUS = 2;
 export const HONOR_WORN_SALE_PENALTY = 5;
 export const HONOR_BROKEN_PACT_PENALTY = 25;
 export const HONOR_AFTER_DEMOTION = 60;
@@ -37,5 +38,6 @@ export function recordSaleGuildmarkProgress(dynasty: Dynasty, workshop: Workshop
   if (workshop.wear >= WORN_THRESHOLD) return loseGuildmarkHonor(dynasty, HONOR_WORN_SALE_PENALTY);
   if (workshop.policy !== "guildmark" && metrics.qualityStamp < GUILDMARK_STAMP_THRESHOLD) return dynasty;
   const masterLed = dynasty.members.some((x) => x.role === "master" && x.assignedWorkshopId === workshop.id);
-  return gainHonor(dynasty, masterLed ? HONOR_PER_MASTER_SALE : HONOR_PER_SALE);
+  const lineage = dynasty.traditions.includes("master_lineage") ? HONOR_MASTER_LINEAGE_BONUS : 0;
+  return gainHonor(dynasty, (masterLed ? HONOR_PER_MASTER_SALE : HONOR_PER_SALE) + lineage);
 }

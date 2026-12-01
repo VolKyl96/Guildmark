@@ -3,6 +3,13 @@ import path from "node:path";
 import { z } from "zod";
 import {
   CARAVAN_PHASES,
+  CellarGoodIdSchema,
+  HOMESTEAD_YARD_IDS,
+  HomesteadYardIdSchema,
+  MAX_CELLAR_UNITS,
+  MAX_MATURED_SEASONS,
+  TraditionIdSchema,
+  YEAR_THEME_IDS,
   DistantCityIdSchema,
   MAX_CARAVAN_UNITS,
   CONDITION_IDS,
@@ -127,7 +134,22 @@ const SavedHomestead = z.object({
     .max(4),
   homeCondition: z.number().finite().int().min(0).max(100),
   winterCellarStocked: z.boolean(),
+  // Sprint 03 courtyard and leases; optional so Sprint 02 saves still load (`ensureHouseSeats` backfills them).
+  yardUpgrades: z.array(HomesteadYardIdSchema).max(HOMESTEAD_YARD_IDS.length).optional(),
+  leasedPlotIds: z.array(SafeIdSchema).max(16).optional(),
 });
+
+/** The tick loop prices broached batches by good, so unknown goods must not load. */
+const SavedCellarBatch = z
+  .object({
+    id: SafeIdSchema,
+    goodId: CellarGoodIdSchema,
+    units: z.number().finite().int().min(1).max(MAX_CELLAR_UNITS),
+    laidAtMinute: MinuteValue,
+    targetSeasons: z.union([z.literal(1), z.literal(2)]),
+    maturedSeasons: z.number().finite().int().min(0).max(MAX_MATURED_SEASONS),
+  })
+  .strict();
 
 const GoodUnits = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const goodShape = <T extends z.ZodTypeAny>(value: T) =>
@@ -216,6 +238,9 @@ const SavedVoteAction = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("acceptMarriage"), proposalId: SafeIdSchema }).strict(),
+  z.object({ kind: z.literal("adoptTradition"), traditionId: TraditionIdSchema }).strict(),
+  z.object({ kind: z.literal("buildHomesteadYard"), upgradeId: HomesteadYardIdSchema }).strict(),
+  z.object({ kind: z.literal("relocateManor"), plotId: SafeIdSchema }).strict(),
 ]);
 
 const SavedMarriageProposal = z
@@ -274,6 +299,9 @@ export const SavedWorldSchema = z
           houseVotes: z.array(SavedHouseVote).max(MAX_OPEN_HOUSE_VOTES).optional(),
           // Optional so older saves still load (`ensureHouseSeats` backfills it).
           homestead: SavedHomestead.optional(),
+          // Sprint 03; optional so older saves still load.
+          cellarBatches: z.array(SavedCellarBatch).max(3).optional(),
+          lastFreeCompanySeason: MinuteValue.optional(),
           pawns: z.array(SavedPawn).max(MAX_ENTITIES).optional(),
           // Optional so older saves still load (`ensureHouseSeats` backfills them).
           ancestors: z.array(SavedAncestor).max(MAX_ANCESTORS).optional(),
@@ -295,6 +323,8 @@ export const SavedWorldSchema = z
     marriageProposals: z.array(SavedMarriageProposal).max(MAX_OPEN_MARRIAGE_PROPOSALS * 16).optional(),
     recentSales: z.array(IdObject).max(MAX_ENTITIES),
     unrevealedDisaster: z.object({ id: z.string().min(1).max(64), revealed: z.boolean() }).passthrough(),
+    // Optional so older saves still load (`ensureHouseSeats` rolls it).
+    yearTheme: z.enum(YEAR_THEME_IDS).optional(),
   })
   .strict();
 

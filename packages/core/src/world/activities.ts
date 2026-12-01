@@ -1,7 +1,9 @@
 import { addCondition, hasCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
 import { HEIRLOOM_BONUS, hasHeirloom } from "../dynasty/heirlooms";
 import { mentorPupil, teachYouth } from "../dynasty/mentorship";
-import { restAtHome, roomTier, studyTradeXp, supAtHome } from "../dynasty/homestead";
+import { restAtHome, roomTier, studyTradeXp, supAtHome, WARM_HEARTH_HEAL } from "../dynasty/homestead";
+import { CIVIC_PILLAR_RENOWN } from "../economy/freeCompany";
+import { PILGRIM_PRAYER_RENOWN } from "./yearThemes";
 import type { DynastyMember } from "../dynasty/traits";
 import { grantServicePoints, isFreeHouse } from "../economy/freeman";
 import { GUILD_ADULT_AGE, GUILD_RANK_DEFS, type GuildId, type GuildRank } from "../economy/guilds";
@@ -231,6 +233,8 @@ export function completeActivity(
   const fee = task.escrowGold;
   const rank = dyn.civicRank;
   const serve = (w: WorldState, points: number) => grantServicePoints(w, dynastyId, points);
+  const pillar = dyn.traditions.includes("civic_pillar") ? CIVIC_PILLAR_RENOWN : 0;
+  const hearth = dyn.traditions.includes("warm_hearth") ? WARM_HEARTH_HEAL : 0;
   const boon = (w: WorldState, id: "blessed" | "cherished") =>
     patchMember(w, dynastyId, memberId, (x) => addCondition(x, id, w.minute, MINUTES_PER_DAY));
 
@@ -238,11 +242,11 @@ export function completeActivity(
     case "hired_shift":
       return completeShift(toTreasury(world, fee), dynastyId, memberId, task);
     case "town_errand": {
-      const bonus = isFreeHouse(world, dynastyId) ? 2 : 0;
+      const bonus = (isFreeHouse(world, dynastyId) ? 2 : 0) + pillar;
       return addRenown(serve(payFromTreasury(world, dynastyId, 14 + rank * 3 + bannerBonus(dyn)), 15), dynastyId, bonus);
     }
     case "watch_patrol":
-      return addRenown(serve(payFromTreasury(world, dynastyId, 18 + rank * 4 + bannerBonus(dyn)), 18), dynastyId, 2);
+      return addRenown(serve(payFromTreasury(world, dynastyId, 18 + rank * 4 + bannerBonus(dyn)), 18), dynastyId, 2 + pillar);
     case "forage_herbs": {
       const shop = world.workshops.filter((w) => w.kind === "apothecary" && w.rawStock < w.maxRawStock).sort(byId)[0];
       const stocked = shop ? patchWorkshop(world, shop.id, (w) => ({ ...w, rawStock: w.rawStock + 1 })) : world;
@@ -267,7 +271,7 @@ export function completeActivity(
     case "visit_physician":
       return completePhysician(world, dynastyId, memberId, task);
     case "cathedral_prayer":
-      return addRenown(boon(toTreasury(world, fee), "blessed"), dynastyId, 2);
+      return addRenown(boon(toTreasury(world, fee), "blessed"), dynastyId, 2 + (world.yearTheme === "pilgrim_jubilee" ? PILGRIM_PRAYER_RENOWN : 0));
     case "tavern_toast": {
       const inn = world.workshops.find((w) => w.plotId === "plot_crossroads_inn" && w.kind === "tavern");
       const paid =
@@ -278,12 +282,12 @@ export function completeActivity(
     }
     case "home_rest":
       return patchMember(world, dynastyId, memberId, (x) =>
-        restAtHome(x, dyn.homestead, world.minute, hasHeirloom(dyn, "herbal_codex") ? HEIRLOOM_BONUS.codexRestHeal : 0)
+        restAtHome(x, dyn.homestead, world.minute, (hasHeirloom(dyn, "herbal_codex") ? HEIRLOOM_BONUS.codexRestHeal : 0) + hearth)
       );
     case "family_supper":
       return patchDynasty(toTreasury(world, fee), dynastyId, (d) => ({
         ...d,
-        members: d.members.map((x) => supAtHome(x, d.homestead, world.minute)),
+        members: d.members.map((x) => supAtHome(x, d.homestead, world.minute, hearth)),
       }));
     case "mentor_heir":
       return patchDynasty(world, dynastyId, (d) => teachYouth(d, member, world.secret, world.minute));

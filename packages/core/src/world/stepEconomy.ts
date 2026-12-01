@@ -14,6 +14,7 @@ import type { WorkshopKind } from "../nav/types";
 import { byId, hiddenRoll } from "../rng/prng";
 import { isWorkshopShiftMinute, seasonOf, type Season } from "../time/clock";
 import { plotToPlotRoute } from "./routes";
+import { GRAND_FAIR_CARAVAN_STIPEND_GOLD } from "./yearThemes";
 import { RECENT_SALES_CAP, type Dynasty, type WorldSaleEvent, type WorldState } from "./types";
 
 /** Mutable per-minute ledger; every transfer debits and credits the same integer. */
@@ -42,7 +43,8 @@ export function payDawnStipends(world: WorldState): WorldState {
   const customers = world.customers.map((c) => {
     const p = STRATUM_PROFILES[c.stratum];
     const room = Math.max(0, p.maxPriceGold * 3 - c.purseGold);
-    const amount = Math.min(p.dawnStipendGold, room, treasury);
+    const fair = c.stratum === "caravans" && world.yearTheme === "grand_fair_year" ? GRAND_FAIR_CARAVAN_STIPEND_GOLD : 0;
+    const amount = Math.min(p.dawnStipendGold + fair, room, treasury);
     if (amount <= 0) return c;
     treasury -= amount;
     return { ...c, purseGold: c.purseGold + amount };
@@ -86,6 +88,7 @@ const NO_WHOLESALE_KINDS: ReadonlySet<WorkshopKind> = new Set<WorkshopKind>(["tr
 export function stepWorkshops(world: WorldState): WorldState {
   const shift = isWorkshopShiftMinute(world.minute);
   const season = seasonOf(world.minute);
+  const bountiful = world.yearTheme === "bountiful_harvest";
   const ledger = openLedger(world);
   const owners = new Map<string, Dynasty>(world.dynasties.map((d) => [d.id, d]));
   // Mutable: a transfer changes both yards within the same minute.
@@ -128,6 +131,7 @@ export function stepWorkshops(world: WorldState): WorldState {
     }
     if (ws.rawStock >= 1 && ws.finishedStock < ws.maxFinishedStock) {
       const metrics = computeWorkshopMetrics(ws, owner);
+      const harvest = bountiful && (ws.kind === "farmstead" || ws.kind === "pasture") ? 1 : 0;
       let progress = ws.progressMinutes + 1;
       let raw = ws.rawStock;
       let finished = ws.finishedStock;
@@ -136,7 +140,7 @@ export function stepWorkshops(world: WorldState): WorldState {
         progress -= metrics.batchMinutes;
         const spared = hiddenRoll(world.secret, `save:${ws.id}:${world.minute}`) < metrics.inputSaveChance;
         if (!spared) raw -= 1;
-        finished = Math.min(ws.maxFinishedStock, finished + metrics.outputUnits);
+        finished = Math.min(ws.maxFinishedStock, finished + metrics.outputUnits + harvest);
         wear = Math.min(MAX_WEAR, wear + metrics.wearPerBatch);
       }
       ws = { ...ws, progressMinutes: progress, rawStock: raw, finishedStock: finished, wear };
@@ -199,7 +203,7 @@ function chooseShop(
     if (!owner) continue;
     const route = plotToPlotRoute(c.homePlotId, shop.plotId);
     const whim = hiddenRoll(world.secret, `cust:whim:${c.id}:${shop.kind}:${world.minute}`) * CUSTOMER_WHIM_SCORE;
-    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season) + whim;
+    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season, world.yearTheme) + whim;
     if (s > bestScore) {
       bestScore = s;
       best = shop;

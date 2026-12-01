@@ -16,9 +16,10 @@ import { computeWorkshopMetrics, deriveYardVisualState, type Workshop } from "..
 import { m, type Msg } from "../i18n/types";
 import type { Vec2, WorkshopKind } from "../nav/types";
 import { hashSeed32, hiddenRoll } from "../rng/prng";
-import { DAY_START_MINUTE } from "../time/clock";
+import { chronicleYearOf, DAY_START_MINUTE } from "../time/clock";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { rollSeasonDisaster } from "./disaster";
+import { rollYearTheme } from "./yearThemes";
 import type { Dynasty, Pact, WorldState } from "./types";
 
 export interface CreateWorldOptions {
@@ -285,6 +286,7 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
     guildmarkHonor: 0,
     seasonalOrders: [],
     merchantStock: {},
+    cellarBatches: [],
     homestead: DEFAULT_HOMESTEAD,
     ancestors: [],
     heirlooms: [],
@@ -357,5 +359,6 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     marriageProposals: [],
     recentSales: [],
     unrevealedDisaster: rollSeasonDisaster(secret, 0),
+    yearTheme: rollYearTheme(secret, chronicleYearOf(DAY_START_MINUTE)),
   };
 }

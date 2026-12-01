@@ -3,6 +3,7 @@ import { HEIRLOOM_BONUS, hasHeirloom } from "../dynasty/heirlooms";
 import type { Msg } from "../i18n/types";
 import type { WorkshopKind } from "../nav/types";
 import { isWorkshopShiftMinute } from "../time/clock";
+import { KRONBURG_TOWN } from "../towns/kronburg";
 import type { Dynasty } from "../world/types";
 import { guildOfWorkshop } from "./guilds";
 import { getSlotOptionById, type YardSlotOption } from "./slotCatalog";
@@ -139,7 +140,10 @@ export function computeWorkshopMetrics(
   const hasTrait = (t: string) => assigned.some((mem) => mem.traits.some((x) => x === t));
   const traitQuality = hasTrait("golden_hands") ? 1 : 0;
   const traitPrice = hasTrait("keen_merchant") ? 1.1 : 1;
-  const traditionQuality = ownerDynasty.traditions.includes("steel_stamp") ? 0.5 : 0;
+  const traditionQuality = ownerDynasty.traditions.includes("steel_stamp") ? 1 : 0;
+  const brook =
+    ownerDynasty.traditions.includes("brook_guild") &&
+    KRONBURG_TOWN.plots.find((p) => p.id === workshop.plotId)?.district === "mill_valley";
   const heirloomQuality =
     (hasHeirloom(ownerDynasty, "guildmark_matrix") ? HEIRLOOM_BONUS.matrixQuality : 0) +
     (hasHeirloom(ownerDynasty, "first_master_hammer") && guildOfWorkshop(workshop.kind) === "craftsmen"
@@ -181,7 +185,7 @@ export function computeWorkshopMetrics(
     qualityStamp,
     suggestedFairPriceGold,
     inputSaveChance: clamp(save, 0, 0.5),
-    wearPerBatch: hasTrait("iron_will") ? 0.5 : 1,
+    wearPerBatch: (hasTrait("iron_will") ? 0.5 : 1) * (brook ? 0.85 : 1),
   };
 }
 

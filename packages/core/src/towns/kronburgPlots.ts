@@ -65,6 +65,16 @@ export const KRONBURG_PLOTS: readonly PlotSpot[] = [
     yardSlots: yardAnchors(430, 525, 24, 14),
   },
   {
+    id: "manor_upper_patrician",
+    name: m("Вільна Патриціанська Садиба", "Vacant Patrician Manor"),
+    kind: "manor",
+    district: "upper_terrace",
+    center: { x: 300, y: 321 },
+    size: { w: 110, h: 82 },
+    doorway: { x: 420, y: 335 },
+    yardSlots: yardAnchors(300, 341, 24, 14),
+  },
+  {
     id: "manor_upper_east",
     name: m("Садиба Ратманів", "Aldermen's Terrace Manor"),
     kind: "manor",
