@@ -3,6 +3,7 @@ import type { OriginId } from "../economy/guilds";
 import type { SeasonalOrder } from "../economy/market";
 import type { WorkshopPolicy } from "../economy/workshops";
 import { m, type Msg } from "../i18n/types";
+import type { GuildStatuteId } from "../politics/coalitions";
 import type { WorkshopKind } from "../nav/types";
 import type { ActivityKind, Dynasty } from "../world/types";
 
@@ -28,11 +29,14 @@ export interface BotArchetype {
   readonly expandKind?: WorkshopKind;
   /** Rotating paid street work of idle adults (the free house lives on it). */
   readonly streetWork: readonly ActivityKind[];
+  /** Statute it enacts while sitting as a guild Alderman. */
+  readonly preferredStatute?: GuildStatuteId;
 }
 
 export const BOT_ARCHETYPES: Readonly<Record<BotArchetypeId, BotArchetype>> = {
   land_baron: {
     id: "land_baron",
+    preferredStatute: "joint_supply",
     policies: { farmstead: "volume", pasture: "volume", mine: "standard", bakery: "standard" },
     name: m("Земельний Барон", "Land Baron"),
     goldReserve: 60,
@@ -45,6 +49,7 @@ export const BOT_ARCHETYPES: Readonly<Record<BotArchetypeId, BotArchetype>> = {
   },
   proud_craftsman: {
     id: "proud_craftsman",
+    preferredStatute: "hallmark_feast",
     policies: { smithy: "guildmark", weavery: "guildmark", brewery: "volume" },
     name: m("Гордий Цеховик", "Proud Craftsman"),
     goldReserve: 80,
@@ -57,6 +62,7 @@ export const BOT_ARCHETYPES: Readonly<Record<BotArchetypeId, BotArchetype>> = {
   },
   merchant_speculator: {
     id: "merchant_speculator",
+    preferredStatute: "competitor_quota",
     policies: { trading_house: "standard", tavern: "standard" },
     name: m("Купець-Спекулянт", "Merchant Speculator"),
     goldReserve: 60,
@@ -72,6 +78,7 @@ export const BOT_ARCHETYPES: Readonly<Record<BotArchetypeId, BotArchetype>> = {
   },
   apothecary_weaver: {
     id: "apothecary_weaver",
+    preferredStatute: "open_craft",
     policies: { apothecary: "guildmark" },
     name: m("Господиня Аптеки", "Apothecary Matron"),
     goldReserve: 70,
@@ -104,6 +111,7 @@ const HOUSE_ARCHETYPES: Readonly<Record<string, BotArchetypeId>> = {
   dyn_bruno: "proud_craftsman",
   dyn_goldscale: "merchant_speculator",
   dyn_raven: "apothecary_weaver",
+  dyn_erasmus: "freeburgher",
 };
 
 const ORIGIN_ARCHETYPES: Readonly<Record<OriginId, BotArchetypeId>> = {

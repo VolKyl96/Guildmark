@@ -7,6 +7,7 @@ import { MAX_DOWRY_GOLD } from "../dynasty/marriage";
 import { DISTANT_CITY_IDS, MAX_CARAVAN_UNITS } from "../economy/caravans";
 import { GOOD_IDS, type GoodId } from "../economy/goods";
 import { MAX_ORDER_UNITS } from "../economy/market";
+import { GUILD_STATUTE_IDS } from "../politics/coalitions";
 import { SEASONS } from "../time/clock";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { HERO_TASK_KINDS } from "../world/types";
@@ -206,6 +207,13 @@ export const LayDownCellarCommandSchema = z
   })
   .strict();
 export const BroachCellarCommandSchema = z.object({ type: z.literal("broachCellar"), batchId: SafeIdSchema }).strict();
+export const GuildStatuteIdSchema = z.enum(GUILD_STATUTE_IDS);
+export const CastGuildVoteCommandSchema = z
+  .object({ type: z.literal("castGuildVote"), guildId: GuildIdSchema, candidateDynastyId: SafeIdSchema })
+  .strict();
+export const EnactGuildStatuteCommandSchema = z
+  .object({ type: z.literal("enactGuildStatute"), guildId: GuildIdSchema, statute: GuildStatuteIdSchema })
+  .strict();
 
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
@@ -239,6 +247,8 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   DispatchFreeCompanyCommandSchema,
   LayDownCellarCommandSchema,
   BroachCellarCommandSchema,
+  CastGuildVoteCommandSchema,
+  EnactGuildStatuteCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

@@ -19,6 +19,8 @@ import { hashSeed32, hiddenRoll } from "../rng/prng";
 import { chronicleYearOf, DAY_START_MINUTE } from "../time/clock";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { rollSeasonDisaster } from "./disaster";
+import { initialCoalitions } from "../politics/coalitions";
+import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { rollYearTheme } from "./yearThemes";
 import type { Dynasty, Pact, WorldState } from "./types";
 
@@ -36,7 +38,8 @@ export interface CreateWorldOptions {
 
 export const PLAYER_DYNASTY_ID = "dyn_player";
 export const HOLTZ_DYNASTY_ID = "dyn_holtz";
-export const INITIAL_TREASURY_GOLD = 2400;
+export const ERASMUS_DYNASTY_ID = "dyn_erasmus";
+export const INITIAL_TREASURY_GOLD = 2640;
 
 export function plotDoorway(plotId: string): Vec2 {
   const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
@@ -164,6 +167,22 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: 
       members: [
         { id: "mem_holtz_head", name: "Konrad Holtz", sex: "m", ageYears: 49, role: "master", traits: ["iron_will"], isHead: true, spouseMemberId: "mem_holtz_wife", ...standing("yeomen", 2), assignedWorkshopId: "wk_east_pasture" },
         { id: "mem_holtz_wife", name: "Hedwig Holtz", sex: "f", ageYears: 44, role: "warden", traits: ["golden_hands"], isHead: false, spouseMemberId: "mem_holtz_head", ...standing("yeomen", 1), assignedWorkshopId: "wk_ne_mine" },
+      ],
+    },
+    {
+      id: ERASMUS_DYNASTY_ID,
+      houseName: "Erasmus",
+      heraldry: { primaryHex: "#6b2d1f", accentHex: "#e0c47a", sigil: "scales" },
+      origin: "freeman",
+      manorPlotId: "manor_suburb_tribune",
+      gold: ORIGIN_DEFS.freeman.startingGold,
+      renown: ORIGIN_DEFS.freeman.startingRenown,
+      guildmarkRank: 1,
+      traditions: ["fair_measure"],
+      isBot: true,
+      members: [
+        { id: "mem_erasmus_head", name: "Erasmus", sex: "m", ageYears: 45, role: "envoy", traits: ["sharp_tongue", "iron_will"], isHead: true, guild: null, guildRank: 0, tradeXp: 0 },
+        { id: "mem_erasmus_niece", name: "Clara Erasmus", sex: "f", ageYears: 21, role: "warden", traits: ["keen_merchant"], isHead: false, guild: null, guildRank: 0, tradeXp: 0 },
       ],
     },
   ];
@@ -339,7 +358,7 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     },
   ];
 
-  return {
+  const world: WorldState = {
     id: options.worldId ?? "world_kronburg",
     townId: "kronburg",
     minute: DAY_START_MINUTE,
@@ -360,5 +379,17 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     recentSales: [],
     unrevealedDisaster: rollSeasonDisaster(secret, 0),
     yearTheme: rollYearTheme(secret, chronicleYearOf(DAY_START_MINUTE)),
+    relations: [],
+    coalitions: initialCoalitions(dynasties),
   };
+  return withRelationsFromPacts(world, pacts);
+}
+
+/** Initial pacts open each pair's memory with a `sealed_pact` (stamped at the pact's minute). */
+function withRelationsFromPacts(world: WorldState, pacts: readonly Pact[]): WorldState {
+  const sealed = pacts.reduce(
+    (w, p) => recordDiplomacy({ ...w, minute: p.sealedAtMinute }, p.partyADynastyId, p.partyBDynastyId, "sealed_pact", DIPLOMACY_DELTAS.sealed_pact),
+    world
+  );
+  return { ...sealed, minute: world.minute };
 }

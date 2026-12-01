@@ -42,7 +42,7 @@ describe("Shared House seats", () => {
       expect(house(w).hero).toBe(house(w).pawns[0]);
     }
     expect(totals.size).toBe(1);
-    expect(coop(3).tableSeats.filter((s) => !s.isHuman).map((s) => s.seatId)).toEqual(["dyn_goldscale", "dyn_bruno", "dyn_raven", "dyn_holtz"]);
+    expect(coop(3).tableSeats.filter((s) => !s.isHuman).map((s) => s.seatId)).toEqual(["dyn_goldscale", "dyn_bruno", "dyn_raven", "dyn_holtz", "dyn_erasmus"]);
   });
 
   it("lets 3 partners walk and run deeds on their own pawns without interfering, conserving gold", () => {

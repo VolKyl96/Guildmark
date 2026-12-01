@@ -2,6 +2,7 @@
 import { m, type Msg } from "../i18n/types";
 import { hiddenRoll } from "../rng/prng";
 import { MINUTES_PER_DAY, seasonOf } from "../time/clock";
+import { hallmarkFeastRenown } from "../politics/coalitions";
 import type { Dynasty, WorldState } from "../world/types";
 import { THREE_FROSTS_WINTER_DECAY } from "../world/yearThemes";
 import { HEIRLOOM_BONUS, hasHeirloom } from "./heirlooms";
@@ -271,7 +272,7 @@ function yardAndPactRenown(world: WorldState, d: Dynasty): number {
   );
 }
 
-/** At each new season: wear, an emptied cellar in spring, room, yard and pact renown for sound houses, and heirloom renown. */
+/** At each new season: wear, an emptied cellar in spring, room, yard and pact renown for sound houses, heirloom renown, and Hallmark Feast renown for Aldermen. */
 export function stepHomeSeason(world: WorldState): WorldState {
   const season = seasonOf(world.minute);
   return {
@@ -287,6 +288,7 @@ export function stepHomeSeason(world: WorldState): WorldState {
         (hasHeirloom(d, "elder_chain") ? HEIRLOOM_BONUS.chainSeasonRenown : 0);
       const renown =
         heirloomRenown +
+        hallmarkFeastRenown(world, d.id) +
         yardAndPactRenown(world, { ...d, homestead }) +
         homestead.rooms.reduce((sum, r) => sum + (SEASON_RENOWN[r.id] ?? 0) * soundTier(homestead, r.id), 0);
       return { ...d, homestead, renown: d.renown + renown };

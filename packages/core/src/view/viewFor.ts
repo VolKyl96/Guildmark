@@ -6,6 +6,10 @@ import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from
 import type { CaravanExpedition } from "../economy/caravans";
 import type { AgedCellarBatch } from "../economy/cellars";
 import type { YearThemeId } from "../world/yearThemes";
+import { GUILD_IDS, type GuildId } from "../economy/guilds";
+import type { GuildCoalitionState, GuildCoalitions } from "../politics/coalitions";
+import type { HouseRelation } from "../politics/diplomacy";
+import { isSafeKey } from "../protocol/schemas";
 import type { TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { OriginId } from "../economy/guilds";
@@ -114,6 +118,8 @@ export interface PlayerWorldView {
   readonly recentSales: readonly WorldSaleEvent[];
   readonly revealedDisaster: UnrevealedDisaster | null;
   readonly yearTheme: YearThemeId;
+  readonly relations: readonly HouseRelation[];
+  readonly coalitions: GuildCoalitions;
 }
 
 function viewVec(v: Vec2): Vec2 {
@@ -362,6 +368,29 @@ function viewCustomer(c: TownCustomer): TownCustomer {
   };
 }
 
+function viewRelation(r: HouseRelation): HouseRelation {
+  return {
+    houseAId: r.houseAId,
+    houseBId: r.houseBId,
+    trust: r.trust,
+    memories: r.memories.map((x) => ({ kind: x.kind, delta: x.delta, minute: x.minute })),
+  };
+}
+
+function viewCoalition(c: GuildCoalitionState): GuildCoalitionState {
+  const votes: Record<string, string> = {};
+  for (const voter of Object.keys(c.votes)) {
+    if (Object.hasOwn(c.votes, voter) && isSafeKey(voter)) votes[voter] = c.votes[voter];
+  }
+  return { guildId: c.guildId, aldermanDynastyId: c.aldermanDynastyId, statute: c.statute, votes };
+}
+
+function viewCoalitions(cs: GuildCoalitions): GuildCoalitions {
+  const out = {} as Record<GuildId, GuildCoalitionState>;
+  for (const g of GUILD_IDS) if (Object.hasOwn(cs, g)) out[g] = viewCoalition(cs[g]);
+  return out;
+}
+
 function viewPact(p: Pact): Pact {
   return {
     id: p.id,
@@ -447,5 +476,7 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
         }
       : null,
     yearTheme: world.yearTheme,
+    relations: world.relations.map(viewRelation),
+    coalitions: viewCoalitions(world.coalitions),
   };
 }

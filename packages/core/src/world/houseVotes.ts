@@ -14,8 +14,10 @@ import {
 } from "../dynasty/houseSeats";
 import { acceptMarriage, canAcceptMarriage, openMarriageProposal, proposeMarriageCost } from "../dynasty/marriage";
 import { HONOR_BROKEN_PACT_PENALTY, loseGuildmarkHonor } from "../economy/guildmark";
-import { canDynastyOperateKind, GUILD_ADULT_AGE, maxGuildRankForKind } from "../economy/guilds";
+import { canDynastyOperateKind, GUILD_ADULT_AGE, guildOfWorkshop, maxGuildRankForKind } from "../economy/guilds";
 import { getSlotOptionById } from "../economy/workshops";
+import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
+import type { WorkshopKind } from "../nav/types";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { makeWorkshop, plotDoorway } from "./create";
 import { caravanDispatchQuote, launchCaravan } from "./stepCaravans";
@@ -25,6 +27,20 @@ export const FOUND_WORKSHOP_COST_GOLD = 120;
 export const RELOCATE_MANOR_COST_GOLD = 220;
 export const RELOCATE_MANOR_RENOWN = 10;
 export const RELOCATE_MIN_HOME_LEVEL = 2;
+
+/**
+ * Founding fee for `kind`: doubled under a `competitor_quota` statute when the craft already trades
+ * in town and `dyn` is not that guild's Alderman. Takes the world or a player view.
+ */
+export function workshopFoundingCost(
+  world: Pick<WorldState, "workshops" | "coalitions">,
+  dyn: Pick<Dynasty, "id">,
+  kind: WorkshopKind
+): number {
+  const c = world.coalitions?.[guildOfWorkshop(kind)];
+  const quota = c?.statute === "competitor_quota" && c.aldermanDynastyId !== dyn.id && world.workshops.some((w) => w.kind === kind);
+  return quota ? FOUND_WORKSHOP_COST_GOLD * 2 : FOUND_WORKSHOP_COST_GOLD;
+}
 
 /** A manor plot nobody lives in or lets out. */
 export function isVacantManor(world: WorldState, plotId: string): boolean {
@@ -46,7 +62,7 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       const plot = KRONBURG_TOWN.plots.find((p) => p.id === action.plotId);
       if (!plot || world.workshops.some((w) => w.plotId === plot.id)) return null;
       if (plot.kind !== "workshop" && plot.defaultWorkshopType !== action.workshopKind) return null;
-      return canDynastyOperateKind(dyn, action.workshopKind) ? FOUND_WORKSHOP_COST_GOLD : null;
+      return canDynastyOperateKind(dyn, action.workshopKind) ? workshopFoundingCost(world, dyn, action.workshopKind) : null;
     }
     case "equipSlot": {
       const ws = world.workshops.find((w) => w.id === action.workshopId);
@@ -116,7 +132,9 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
           : p
       );
       const shamed = loseGuildmarkHonor(dyn, HONOR_BROKEN_PACT_PENALTY);
-      return replaceDynasty({ ...world, pacts }, { ...shamed, renown: Math.max(0, dyn.renown - 5) });
+      const pact = world.pacts.find((p) => p.id === action.pactId)!;
+      const out = replaceDynasty({ ...world, pacts }, { ...shamed, renown: Math.max(0, dyn.renown - 5) });
+      return recordDiplomacy(out, pact.partyADynastyId, pact.partyBDynastyId, "broken_pact", DIPLOMACY_DELTAS.broken_pact);
     }
     case "upgradeHome": {
       const homestead = { ...dyn.homestead, level: action.targetLevel as HomeLevel };

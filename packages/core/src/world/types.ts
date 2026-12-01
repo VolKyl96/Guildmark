@@ -13,6 +13,8 @@ import type { Workshop } from "../economy/workshops";
 import type { Msg } from "../i18n/types";
 import type { DistrictId, TravelState, Vec2 } from "../nav/types";
 import type { Season } from "../time/clock";
+import type { GuildCoalitions } from "../politics/coalitions";
+import type { HouseRelation } from "../politics/diplomacy";
 import type { YearThemeId } from "./yearThemes";
 
 /** Sprint 01 deeds: no travel requirement. */
@@ -159,6 +161,10 @@ export interface WorldState {
   readonly unrevealedDisaster: UnrevealedDisaster;
   /** Public theme of the current chronicle year (rolled from `secret` at each new year). */
   readonly yearTheme: YearThemeId;
+  /** Diplomatic memory between house pairs (public). */
+  readonly relations: readonly HouseRelation[];
+  /** Guild coalitions: Aldermen, votes and statutes (public). */
+  readonly coalitions: GuildCoalitions;
 }
 
 /**

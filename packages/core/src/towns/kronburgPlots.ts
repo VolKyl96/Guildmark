@@ -176,6 +176,16 @@ export const KRONBURG_PLOTS: readonly PlotSpot[] = [
     yardSlots: yardAnchors(1215, 1085, 24, 14),
   },
   {
+    id: "manor_suburb_tribune",
+    name: m("Двір Трибуна біля Мосту", "Bridgeway Tribune's House"),
+    kind: "manor",
+    district: "market_suburb",
+    center: { x: 995, y: 1055 },
+    size: { w: 114, h: 84 },
+    doorway: { x: 1090, y: 1070 },
+    yardSlots: yardAnchors(995, 1075, 24, 14),
+  },
+  {
     id: "ws_market_trading",
     name: m("Великий Торговий Дім", "Grand Trading House"),
     kind: "workshop",

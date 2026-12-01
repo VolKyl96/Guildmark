@@ -1,5 +1,6 @@
 import type { Season } from "../time/clock";
 import type { TravelState, Vec2, WorkshopKind } from "../nav/types";
+import { OPEN_CRAFT_BURGHER_ATTRACTION, type GuildStatuteId } from "../politics/coalitions";
 import type { Dynasty } from "../world/types";
 import { yearThemeAttraction, type YearThemeId } from "../world/yearThemes";
 import type { Workshop, WorkshopPolicy } from "./workshops";
@@ -122,7 +123,9 @@ export function explainShopAttraction(
   stratum: CustomerStratum,
   distancePx: number,
   season?: Season,
-  yearTheme?: YearThemeId
+  yearTheme?: YearThemeId,
+  /** Statute of the shop's guild. */
+  statute?: GuildStatuteId
 ): ShopAttraction {
   const p = STRATUM_PROFILES[stratum];
   const never = (dominantReason: ShopAttraction["dominantReason"]): ShopAttraction => ({
@@ -142,7 +145,7 @@ export function explainShopAttraction(
     price: ((p.budgetGold - shop.priceGold) / p.budgetGold) * p.priceSensitivity + (fair ? 0.4 : 0),
     guildmark: p.guildmarkWeight * (owner.guildmarkRank + qualityHint) + (signature ? 1.2 : 0),
     policy: p.policyAffinity[shop.policy],
-    kind: p.kindAffinity[shop.kind] ?? 0,
+    kind: (p.kindAffinity[shop.kind] ?? 0) + (statute === "open_craft" && stratum === "burghers" ? OPEN_CRAFT_BURGHER_ATTRACTION : 0),
     renown: owner.renown * 0.02,
     season:
       (season === "winter" && shop.kind === "apothecary" ? WINTER_APOTHECARY_BONUS : 0) +

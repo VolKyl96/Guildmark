@@ -8,6 +8,8 @@ import { canTradeSeasonally, withSeasonalOrder, withoutSeasonalOrder } from "../
 import type { SlotIndex, Workshop } from "../economy/workshops";
 import { findWalkRoute, startTravel } from "../nav/pathfinder";
 import { AnyCommandSchema, HOST_COMMAND_TYPES, type AnyCommand } from "../protocol/schemas";
+import { castGuildVote, enactGuildStatute } from "../politics/coalitions";
+import { DIPLOMACY_DELTAS, recordDiplomacyDaily } from "../politics/diplomacy";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { healMember, homeRest } from "./healing";
 import { repairHome, stockWinterCellar } from "./homeCommands";
@@ -72,7 +74,16 @@ export function applyPlayerCommand(
     }
     case "setPrice": {
       const ws = ownWorkshop(cmd.workshopId);
-      return ws ? replaceWorkshop(world, { ...ws, priceGold: cmd.priceGold }) : world;
+      if (!ws) return world;
+      let out = replaceWorkshop(world, { ...ws, priceGold: cmd.priceGold });
+      if (cmd.priceGold >= ws.priceGold) return out;
+      // Dumping under three quarters of a rival's counter of the same craft is remembered.
+      for (const rival of world.workshops) {
+        if (rival.kind !== ws.kind || rival.ownerDynastyId === actor.id) continue;
+        if (cmd.priceGold > Math.floor(rival.priceGold * 0.75)) continue;
+        out = recordDiplomacyDaily(out, actor.id, rival.ownerDynastyId, "price_undercut", DIPLOMACY_DELTAS.price_undercut);
+      }
+      return out;
     }
     case "setPolicy": {
       const ws = ownWorkshop(cmd.workshopId);
@@ -133,6 +144,10 @@ export function applyPlayerCommand(
       return repairHome(world, actor, seatMemberId);
     case "stockWinterCellar":
       return stockWinterCellar(world, actor, seatMemberId);
+    case "castGuildVote":
+      return castGuildVote(world, actor, cmd.guildId, cmd.candidateDynastyId);
+    case "enactGuildStatute":
+      return enactGuildStatute(world, actor, cmd.guildId, cmd.statute);
     case "castHouseVote":
       return seat?.isHuman ? castHouseVote(world, actor.id, seatMemberId, cmd.voteId, cmd.vote) : world;
     case "startHeroTask": {

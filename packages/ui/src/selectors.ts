@@ -4,6 +4,7 @@ import {
   plotDoorway,
   explainShopAttraction,
   seasonOf,
+  statuteFor,
   type CustomerStratum,
   type DynastyView,
   type Locale,
@@ -44,7 +45,7 @@ export function stratumDraw(view: PlayerWorldView, shop: Workshop, owner: Dynast
         return Math.hypot(home.x - door.x, home.y - door.y);
       });
     const distance = walks.length > 0 ? walks.reduce((a, b) => a + b, 0) / walks.length : FALLBACK_DISTANCE_PX;
-    const why = explainShopAttraction(shop, owner, stratum, distance, seasonOf(view.minute), view.yearTheme);
+    const why = explainShopAttraction(shop, owner, stratum, distance, seasonOf(view.minute), view.yearTheme, statuteFor(view, shop.kind));
     const { totalScore: score, dominantReason: reason } = why;
     if (!Number.isFinite(score)) return { stratum, pull: 0, visits: false, reason };
     const pull = (score - SCORE_FLOOR) / (SCORE_CEILING - SCORE_FLOOR);

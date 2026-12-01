@@ -13,6 +13,7 @@ import { advanceTravel, startTravel } from "../nav/pathfinder";
 import type { WorkshopKind } from "../nav/types";
 import { byId, hiddenRoll } from "../rng/prng";
 import { isWorkshopShiftMinute, seasonOf, type Season } from "../time/clock";
+import { HALLMARK_FEAST_HONOR, JOINT_SUPPLY_INPUT_SAVE, statuteFor } from "../politics/coalitions";
 import { plotToPlotRoute } from "./routes";
 import { GRAND_FAIR_CARAVAN_STIPEND_GOLD } from "./yearThemes";
 import { RECENT_SALES_CAP, type Dynasty, type WorldSaleEvent, type WorldState } from "./types";
@@ -138,7 +139,8 @@ export function stepWorkshops(world: WorldState): WorldState {
       let wear = ws.wear;
       if (progress >= metrics.batchMinutes) {
         progress -= metrics.batchMinutes;
-        const spared = hiddenRoll(world.secret, `save:${ws.id}:${world.minute}`) < metrics.inputSaveChance;
+        const jointSupply = statuteFor(world, ws.kind) === "joint_supply" ? JOINT_SUPPLY_INPUT_SAVE : 0;
+        const spared = hiddenRoll(world.secret, `save:${ws.id}:${world.minute}`) < Math.min(0.5, metrics.inputSaveChance + jointSupply);
         if (!spared) raw -= 1;
         finished = Math.min(ws.maxFinishedStock, finished + metrics.outputUnits + harvest);
         wear = Math.min(MAX_WEAR, wear + metrics.wearPerBatch);
@@ -203,7 +205,7 @@ function chooseShop(
     if (!owner) continue;
     const route = plotToPlotRoute(c.homePlotId, shop.plotId);
     const whim = hiddenRoll(world.secret, `cust:whim:${c.id}:${shop.kind}:${world.minute}`) * CUSTOMER_WHIM_SCORE;
-    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season, world.yearTheme) + whim;
+    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season, world.yearTheme, statuteFor(world, shop.kind)) + whim;
     if (s > bestScore) {
       bestScore = s;
       best = shop;
@@ -240,7 +242,8 @@ export function stepCustomers(world: WorldState): WorldState {
         const price = shop.priceGold;
         purse -= price;
         const owner = owners.get(shop.ownerDynastyId)!;
-        owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner)));
+        const feast = statuteFor(world, shop.kind) === "hallmark_feast" ? HALLMARK_FEAST_HONOR : 0;
+        owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner), feast));
         ledger.dynastyGold.set(shop.ownerDynastyId, ledger.dynastyGold.get(shop.ownerDynastyId)! + price);
         shopMap.set(shop.id, {
           ...shop,

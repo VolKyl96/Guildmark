@@ -4,19 +4,23 @@
  */
 import { hasCategory } from "../dynasty/health";
 import { HOME_LEVEL_DEFS, nextRoomBuild } from "../dynasty/homestead";
+import { canAdoptTradition, TRADITION_IDS } from "../dynasty/traditions";
 import { DISTANT_CITIES, DISTANT_CITY_IDS, MAX_CARAVAN_UNITS } from "../economy/caravans";
+import { canDispatchFreeCompany, FREE_COMPANY_CONTRACT_IDS, freeCompanyRewardGold } from "../economy/freeCompany";
 import { isFreeHouse } from "../economy/freeman";
-import { GUILD_ADULT_AGE, GUILD_RANK_DEFS, type GuildRank } from "../economy/guilds";
+import { GUILD_ADULT_AGE, GUILD_IDS, GUILD_RANK_DEFS, type GuildRank } from "../economy/guilds";
 import { canTradeSeasonally } from "../economy/market";
 import { computeWorkshopMetrics, getSlotOptionsFor, type SlotIndex, type Workshop } from "../economy/workshops";
 import { dist } from "../nav/spline";
+import { guildVotingWeight } from "../politics/coalitions";
+import { trustBetween } from "../politics/diplomacy";
 import type { ClientCommand } from "../protocol/schemas";
 import { DAY_START_MINUTE, minuteOfDay, seasonOf } from "../time/clock";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { ACTIVITY_REACH_PX } from "../world/activities";
 import { applyPlayerCommand } from "../world/commands";
 import { plotDoorway } from "../world/create";
-import { FOUND_WORKSHOP_COST_GOLD } from "../world/houseVotes";
+import { workshopFoundingCost } from "../world/houseVotes";
 import { caravanDispatchQuote, type CaravanOrder } from "../world/stepCaravans";
 import type { ActivityKind, Dynasty, MemberPawn, WorldState } from "../world/types";
 import { archetypeFor, type BotArchetype } from "./archetypes";
@@ -30,6 +34,8 @@ const SICK_HEALTH = 60;
 /** Stand a little inside the activity reach so floating-point paths still count. */
 const ARRIVE_PX = ACTIVITY_REACH_PX - 20;
 const REPAIR_HEARTH_GOLD = 12;
+/** Trust a bot needs before it backs a guildmate for Alderman. */
+const BACK_ALLY_TRUST = 35;
 
 /** Waking-hours schedule; houses are staggered by their table index (no secret involved). */
 export function isBotTurn(minute: number, houseIndex: number): boolean {
@@ -142,9 +148,36 @@ function trade(t: Turn): void {
 
 function expand(t: Turn): void {
   const kind = t.a.expandKind;
-  if (!kind || spendable(t) < FOUND_WORKSHOP_COST_GOLD + t.a.goldReserve * 2) return;
+  if (!kind || spendable(t) < workshopFoundingCost(t.world, house(t), kind) + t.a.goldReserve * 2) return;
   const plot = KRONBURG_TOWN.plots.find((p) => p.kind === "workshop" && !t.world.workshops.some((w) => w.plotId === p.id));
   if (plot) act(t, { type: "foundWorkshop", plotId: plot.id, kind });
+}
+
+/** House traditions as soon as renown allows, and the season's best-paid Free Company contract. */
+function civic(t: Turn): void {
+  for (const traditionId of TRADITION_IDS) {
+    if (canAdoptTradition(house(t), traditionId)) act(t, { type: "adoptTradition", traditionId });
+  }
+  if (!canDispatchFreeCompany(t.world, house(t))) return;
+  const pay = (id: (typeof FREE_COMPANY_CONTRACT_IDS)[number]) => freeCompanyRewardGold(t.world, id);
+  const contractId = [...FREE_COMPANY_CONTRACT_IDS].sort((x, y) => pay(y) - pay(x))[0];
+  act(t, { type: "dispatchFreeCompany", contractId });
+}
+
+/** Back the most renowned trusted guildmate who outshines the house, else itself; an Alderman enacts its statute. */
+function guilds(t: Turn): void {
+  for (const guildId of GUILD_IDS) {
+    const me = house(t);
+    if (guildVotingWeight(me, guildId) <= 0) continue;
+    const ally = t.world.dynasties
+      .filter((d) => d.id !== me.id && d.renown > me.renown && guildVotingWeight(d, guildId) > 0)
+      .filter((d) => trustBetween(t.world, me.id, d.id) >= BACK_ALLY_TRUST)
+      .sort((x, y) => y.renown - x.renown || (x.id < y.id ? -1 : 1))[0];
+    act(t, { type: "castGuildVote", guildId, candidateDynastyId: ally?.id ?? me.id });
+    const statute = t.a.preferredStatute;
+    const c = t.world.coalitions[guildId];
+    if (statute && c.aldermanDynastyId === me.id && c.statute !== statute) act(t, { type: "enactGuildStatute", guildId, statute });
+  }
 }
 
 /** At the place: start the deed. Elsewhere: walk there (the next turn starts it). */
@@ -200,6 +233,8 @@ export function runBotTurn(world: WorldState, dynastyId: string, archetype?: Bot
   yards(t);
   trade(t);
   expand(t);
+  civic(t);
+  guilds(t);
   deeds(t);
   return t.world;
 }

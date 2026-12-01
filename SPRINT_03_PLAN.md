@@ -72,15 +72,15 @@
 - `src/bots/archetypes.ts`, `src/bots/stepBots.ts`, `src/towns/kronburgPlots.ts`, `src/world/create.ts`, `src/world/commands.ts`, `src/world/step.ts`
 - `test/coalitions-diplomacy.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Ввести 5-й авторський Дім у Кронбурзі — **Еразм Справедливий (`dyn_erasmus`, Вільний Народний Трибун, `origin: "freeman"`)** з власною садибою `manor_suburb_tribune`, щоб за столом діяли всі **5 легендарних характерів** (*Гольц, Бруно, Золота Вага, Вдова Рейвен, Еразм*).
-- [ ] **Крок 2:** Створити `src/politics/diplomacy.ts`:
+- [x] **Крок 1:** Ввести 5-й авторський Дім у Кронбурзі — **Еразм Справедливий (`dyn_erasmus`, Вільний Народний Трибун, `origin: "freeman"`)** з власною садибою `manor_suburb_tribune`, щоб за столом діяли всі **5 легендарних характерів** (*Гольц, Бруно, Золота Вага, Вдова Рейвен, Еразм*).
+- [x] **Крок 2:** Створити `src/politics/diplomacy.ts`:
   - Симетрична/спрямована таблиця `HouseRelation` (`trust: -100..100`, останні події `memories` — допомога найманою зміною, шлюб, спільний цех, ціновий демпінг чи розірваний пакт).
   - Автоматична реакція ботів на шлюбні пропозиції гравця та власне сватання/розвиток поколінь ботів у `stepBots.ts`!
-- [ ] **Крок 3:** Створити `src/politics/coalitions.ts`:
+- [x] **Крок 3:** Створити `src/politics/coalitions.ts`:
   - У кожній із 3 Гільдій (`yeomen`, `craftsmen`, `merchants`) діє `GuildCoalition` з обраним **Цехмістром (`aldermanDynastyId`)**, голосами членів гільдії (`castGuildVote`) та чинним **Цеховим Статутом (`GuildStatute`: `"open_craft" | "competitor_quota" | "joint_supply" | "hallmark_feast"`)**.
   - При `"competitor_quota"` заснування дублюючої крамниці в кварталі не-Цехмістром коштує підвищений цеховий збір у скарбницю міста.
-- [ ] **Крок 4:** Оновити 2-річну симуляцію `pnpm balance:sim` і тести `test/coalitions-diplomacy.test.ts` (усі 5 ботів живуть крізь роки, пам'ятають образи й дружбу, голосують у Цехових Коаліціях, `totalWorldGold` незмінний).
-- [ ] **Крок 5:** Коміт `feat(core): add 5th bot House Erasmus, diplomatic memory, and Guild Coalitions with alderman statutes`.
+- [x] **Крок 4:** Оновити 2-річну симуляцію `pnpm balance:sim` і тести `test/coalitions-diplomacy.test.ts` (усі 5 ботів живуть крізь роки, пам'ятають образи й дружбу, голосують у Цехових Коаліціях, `totalWorldGold` незмінний).
+- [x] **Крок 5:** Коміт `feat(core): add 5th bot House Erasmus, diplomatic memory, and Guild Coalitions with alderman statutes`.
 
 ---
 

@@ -1,11 +1,11 @@
 import {
   canDynastyOperateKind,
-  FOUND_WORKSHOP_COST_GOLD,
   guildOfWorkshop,
   KRONBURG_TOWN,
   resolveMsg,
   t,
   WORKSHOP_GUILD,
+  workshopFoundingCost,
   type WorkshopKind,
 } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
@@ -25,9 +25,11 @@ export function PlotFoundingModal() {
   const plotId = useSelector((s) => s.selectedPlotId);
   const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
   const me = viewerOf(view);
-  if (!plot || !me) return null;
+  if (!plot || !me || !view) return null;
   const kinds = buildableKinds(plot.id, ALL_KINDS);
-  const poor = me.gold < FOUND_WORKSHOP_COST_GOLD;
+  // A guild quota statute may double the fee for some crafts.
+  const cost = (kind: WorkshopKind) => workshopFoundingCost(view, me, kind);
+  const poor = kinds.length > 0 && kinds.every((kind) => me.gold < cost(kind));
   const lacking = kinds.some((kind) => !canDynastyOperateKind(me, kind));
 
   return (
@@ -50,12 +52,12 @@ export function PlotFoundingModal() {
             </div>
             <CodexButton
               variant="primary"
-              disabled={poor || !canDynastyOperateKind(me, kind)}
+              disabled={me.gold < cost(kind) || !canDynastyOperateKind(me, kind)}
               onClick={() => {
                 if (store.dispatchCommand({ type: "foundWorkshop", plotId: plot.id, kind })) playFoley("seal");
               }}
             >
-              {t("found.build", locale, { cost: FOUND_WORKSHOP_COST_GOLD })}
+              {t("found.build", locale, { cost: cost(kind) })}
             </CodexButton>
           </li>
         ))}

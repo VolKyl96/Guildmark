@@ -3,6 +3,7 @@
  * an allied house (sealed pact) or a house with a parlour, learning that master's guild craft.
  */
 import { GUILD_ADULT_AGE, GUILD_RANK_DEFS } from "../economy/guilds";
+import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import type { Dynasty, WorldState } from "../world/types";
 import { roomTier } from "./homestead";
 import { FOSTER_APPRENTICE_COST_GOLD, hasSealedPactBetween } from "./marriage";
@@ -31,7 +32,7 @@ export function fosterApprentice(world: WorldState, actor: Dynasty, memberId: st
     guildRank: member.ageYears >= GUILD_ADULT_AGE ? (1 as const) : (0 as const),
     tradeXp: Math.max(member.tradeXp, GUILD_RANK_DEFS[1].requiredTradeXp),
   };
-  return {
+  const paid: WorldState = {
     ...world,
     dynasties: world.dynasties.map((d) => {
       if (d.id === actor.id) {
@@ -44,4 +45,5 @@ export function fosterApprentice(world: WorldState, actor: Dynasty, memberId: st
       return d.id === mentor.id ? { ...d, gold: d.gold + FOSTER_APPRENTICE_COST_GOLD } : d;
     }),
   };
+  return recordDiplomacy(paid, actor.id, mentor.id, "foster_bond", DIPLOMACY_DELTAS.foster_bond);
 }

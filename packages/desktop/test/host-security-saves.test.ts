@@ -600,4 +600,19 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
     const badCellar = { ...w, dynasties: w.dynasties.map((d) => ({ ...d, cellarBatches: [{ ...me.cellarBatches[0], goodId: "__proto__" }] })) };
     expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(badCellar))).success).toBe(false);
   });
+
+  it("validates diplomacy and guild coalitions; older saves without them still load", () => {
+    const w = applyPlayerCommand(createInitialWorld({ secret: SECRET }), "dyn_goldscale", {
+      type: "castGuildVote", guildId: "merchants", candidateDynastyId: "dyn_raven",
+    });
+    const ok = (x: unknown) => SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(x))).success;
+    expect(ok(w)).toBe(true);
+    const { relations: _r, coalitions: _c, ...legacy } = w;
+    expect(ok(legacy)).toBe(true);
+    expect(ok({ ...w, relations: [{ ...w.relations[0], trust: 101 }] })).toBe(false);
+    // The yeomen coalition has no votes yet; a raw `__proto__` voter key must be refused.
+    const poisoned = JSON.stringify(w).replace('"votes":{}', '"votes":{"__proto__":"dyn_raven"}');
+    expect(poisoned).toContain('"__proto__"');
+    expect(SavedWorldSchema.safeParse(JSON.parse(poisoned)).success).toBe(false);
+  });
 });

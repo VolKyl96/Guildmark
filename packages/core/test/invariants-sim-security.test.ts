@@ -47,7 +47,7 @@ describe("Kronburg world simulation & strict gold conservation", () => {
   it("creates a rich playable world at Day 1 06:00", () => {
     const w = world0();
     expect(w.minute).toBe(360);
-    expect(w.dynasties).toHaveLength(5);
+    expect(w.dynasties).toHaveLength(6);
     expect(w.workshops).toHaveLength(10);
     expect(w.customers).toHaveLength(16);
     expect(new Set(w.customers.map((c) => c.stratum))).toEqual(new Set(CUSTOMER_STRATA));

@@ -25,6 +25,8 @@ export * from "./economy/guildmark";
 export * from "./economy/caravans";
 export * from "./economy/cellars";
 export * from "./economy/freeCompany";
+export * from "./politics/diplomacy";
+export * from "./politics/coalitions";
 export * from "./world/types";
 export * from "./world/disaster";
 export * from "./world/yearThemes";

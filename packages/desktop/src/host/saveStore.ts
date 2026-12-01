@@ -4,6 +4,10 @@ import { z } from "zod";
 import {
   CARAVAN_PHASES,
   CellarGoodIdSchema,
+  DIPLOMACY_MEMORY_KINDS,
+  GuildStatuteIdSchema,
+  MAX_DIPLOMACY_MEMORIES,
+  MAX_TRUST,
   HOMESTEAD_YARD_IDS,
   HomesteadYardIdSchema,
   MAX_CELLAR_UNITS,
@@ -271,6 +275,35 @@ const SavedHouseVote = z
   })
   .strict();
 
+const SavedRelation = z
+  .object({
+    houseAId: SafeIdSchema,
+    houseBId: SafeIdSchema,
+    trust: z.number().finite().int().min(-MAX_TRUST).max(MAX_TRUST),
+    memories: z
+      .array(
+        z
+          .object({
+            kind: z.enum(DIPLOMACY_MEMORY_KINDS),
+            delta: z.number().finite().int().min(-2 * MAX_TRUST).max(2 * MAX_TRUST),
+            minute: MinuteValue,
+          })
+          .strict()
+      )
+      .max(MAX_DIPLOMACY_MEMORIES),
+  })
+  .strict();
+
+const SavedCoalition = (guildId: "yeomen" | "craftsmen" | "merchants") =>
+  z
+    .object({
+      guildId: z.literal(guildId),
+      aldermanDynastyId: SafeIdSchema.nullable(),
+      statute: GuildStatuteIdSchema,
+      votes: z.record(SafeIdSchema, SafeIdSchema).refine((v) => Object.keys(v).length <= 16, "too many votes"),
+    })
+    .strict();
+
 /** Bounded structural validation of a persisted `WorldState`. */
 export const SavedWorldSchema = z
   .object({
@@ -325,6 +358,12 @@ export const SavedWorldSchema = z
     unrevealedDisaster: z.object({ id: z.string().min(1).max(64), revealed: z.boolean() }).passthrough(),
     // Optional so older saves still load (`ensureHouseSeats` rolls it).
     yearTheme: z.enum(YEAR_THEME_IDS).optional(),
+    // Sprint 03 diplomacy and guild coalitions; optional so older saves still load (`ensureHouseSeats` backfills them).
+    relations: z.array(SavedRelation).max(120).optional(),
+    coalitions: z
+      .object({ yeomen: SavedCoalition("yeomen"), craftsmen: SavedCoalition("craftsmen"), merchants: SavedCoalition("merchants") })
+      .strict()
+      .optional(),
   })
   .strict();
 

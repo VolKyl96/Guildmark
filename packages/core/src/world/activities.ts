@@ -8,6 +8,7 @@ import type { DynastyMember } from "../dynasty/traits";
 import { grantServicePoints, isFreeHouse } from "../economy/freeman";
 import { GUILD_ADULT_AGE, GUILD_RANK_DEFS, type GuildId, type GuildRank } from "../economy/guilds";
 import { computeWorkshopMetrics, type Workshop } from "../economy/workshops";
+import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { pointInPolygon } from "../nav/polygon";
 import { dist } from "../nav/spline";
 import type { Vec2 } from "../nav/types";
@@ -239,8 +240,11 @@ export function completeActivity(
     patchMember(w, dynastyId, memberId, (x) => addCondition(x, id, w.minute, MINUTES_PER_DAY));
 
   switch (kind) {
-    case "hired_shift":
-      return completeShift(toTreasury(world, fee), dynastyId, memberId, task);
+    case "hired_shift": {
+      const owner = world.workshops.find((w) => w.id === task.targetWorkshopId)?.ownerDynastyId;
+      const done = completeShift(toTreasury(world, fee), dynastyId, memberId, task);
+      return owner ? recordDiplomacy(done, dynastyId, owner, "hired_help", DIPLOMACY_DELTAS.hired_help) : done;
+    }
     case "town_errand": {
       const bonus = (isFreeHouse(world, dynastyId) ? 2 : 0) + pillar;
       return addRenown(serve(payFromTreasury(world, dynastyId, 14 + rank * 3 + bannerBonus(dyn)), 15), dynastyId, bonus);

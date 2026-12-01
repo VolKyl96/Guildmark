@@ -34,10 +34,16 @@ export function loseGuildmarkHonor(d: Dynasty, amount: number): Dynasty {
 }
 
 /** Applies one counter sale of `workshop` (its state at the moment of sale) to its owner. */
-export function recordSaleGuildmarkProgress(dynasty: Dynasty, workshop: Workshop, metrics: WorkshopMetrics): Dynasty {
+export function recordSaleGuildmarkProgress(
+  dynasty: Dynasty,
+  workshop: Workshop,
+  metrics: WorkshopMetrics,
+  /** Extra honor on qualifying sales (a guild Hallmark Feast). */
+  bonusHonor = 0
+): Dynasty {
   if (workshop.wear >= WORN_THRESHOLD) return loseGuildmarkHonor(dynasty, HONOR_WORN_SALE_PENALTY);
   if (workshop.policy !== "guildmark" && metrics.qualityStamp < GUILDMARK_STAMP_THRESHOLD) return dynasty;
   const masterLed = dynasty.members.some((x) => x.role === "master" && x.assignedWorkshopId === workshop.id);
   const lineage = dynasty.traditions.includes("master_lineage") ? HONOR_MASTER_LINEAGE_BONUS : 0;
-  return gainHonor(dynasty, (masterLed ? HONOR_PER_MASTER_SALE : HONOR_PER_SALE) + lineage);
+  return gainHonor(dynasty, (masterLed ? HONOR_PER_MASTER_SALE : HONOR_PER_SALE) + lineage + bonusHonor);
 }

@@ -107,5 +107,9 @@ describe("guild bots", () => {
     expect(report.totalGold).toBe(report.totalGold0);
     expect(report.goldDriftMinute).toBeNull();
     expect(balanceFailures(report)).toEqual([]);
+    // House Erasmus, the freeburgher bot, grows in worth and renown at every table.
+    const erasmus = report.houses.find((h) => h.id === "dyn_erasmus")!;
+    expect(erasmus.worth).toBeGreaterThan(erasmus.worth0);
+    expect(erasmus.renown).toBeGreaterThan(erasmus.renown0);
   });
 });

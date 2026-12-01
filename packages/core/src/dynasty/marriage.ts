@@ -3,6 +3,7 @@
  * (part of `totalWorldGold`) until the other house seals it, rejects it, or it lapses.
  * Sealing moves the departing betrothed — with their guild craft — into the receiving house.
  */
+import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { m } from "../i18n/types";
 import { plotDoorway } from "../world/create";
 import type { Dynasty, Pact, WorldState } from "../world/types";
@@ -220,7 +221,7 @@ export function acceptMarriage(world: WorldState, proposalId: string): WorldStat
       return { ...d, gold: d.gold + dowry, renown: d.renown + MARRIAGE_RENOWN };
     }),
   };
-  return out;
+  return recordDiplomacy(out, mp.proposerDynastyId, mp.targetDynastyId, "marriage_bond", DIPLOMACY_DELTAS.marriage_bond);
 }
 
 export function hasSealedPactBetween(world: WorldState, a: string, b: string): boolean {
