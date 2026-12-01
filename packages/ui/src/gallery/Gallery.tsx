@@ -131,6 +131,14 @@ export function Gallery() {
         {provide(fixtures.caravans, <DynastyBook />)}
       </Stand>
 
+      <Stand title="gallery.lineage" locale={locale}>
+        {provide(fixtures.lineage, <DynastyBook />)}
+      </Stand>
+
+      <Stand title="gallery.coalitions" locale={locale}>
+        {provide(fixtures.coalitions, <DynastyBook />)}
+      </Stand>
+
       <Stand title="gallery.book" locale={locale}>
         {provide(fixtures.pacts, <DynastyBook />)}
       </Stand>

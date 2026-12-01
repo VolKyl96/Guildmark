@@ -1,4 +1,4 @@
-import { chronicleYearOf, dayOf, houseTitle, t, timeOfDayLabel, type WorldPace } from "@guildmark/core";
+import { chronicleYearOf, dayOf, houseTitle, resolveMsg, t, timeOfDayLabel, YEAR_THEME_DEFS, type WorldPace } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, LocaleToggle } from "../kit/Buttons";
 import { SeasonWheel } from "../kit/SeasonWheel";
@@ -18,6 +18,7 @@ export function TopBar() {
   const locale = useSelector((s) => s.locale);
   const minute = useSelector((s) => s.worldView.minute);
   const pace = useSelector((s) => s.worldView.pace);
+  const yearTheme = useSelector((s) => s.worldView.yearTheme);
   const gold = useSelector((s) => viewerOf(s.worldView)?.gold ?? 0);
   const renown = useSelector((s) => viewerOf(s.worldView)?.renown ?? 0);
   const rank = useSelector((s) => viewerOf(s.worldView)?.guildmarkRank ?? 0);
@@ -67,6 +68,9 @@ export function TopBar() {
             {t("hud.year", locale, { year: chronicleYearOf(minute) })} · {t("hud.day", locale, { day: dayOf(minute) })}
           </div>
           <div class="gm-aux gm-num">{timeOfDayLabel(minute, locale)}</div>
+          <div class="gm-aux" data-year-theme={yearTheme} title={t("year.theme", locale)}>
+            {resolveMsg(YEAR_THEME_DEFS[yearTheme].name, locale)}
+          </div>
         </div>
       </div>
       <div class="gm-segment" role="group" aria-label={t("hud.speed", locale)}>

@@ -73,6 +73,7 @@ export function LedgerDock() {
       </Cluster>
       <Cluster title={t("hud.cluster.town", locale)}>
         <CodexButton onClick={book("pacts")}>{t("dock.pacts", locale)}</CodexButton>
+        <CodexButton onClick={book("coalitions")}>{t("book.tab.coalitions", locale)}</CodexButton>
         {desktop && (
           <>
             <CodexButton onClick={onSave}>{t(dockNotice === "saved" ? "dock.saved" : "dock.save", locale)}</CodexButton>

@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { options } from "preact";
 import { render } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { createInitialWorld, PLAYER_DYNASTY_ID, type Locale } from "@guildmark/core";
+import { createInitialWorld, PLAYER_DYNASTY_ID, t, type Locale } from "@guildmark/core";
+import { activeKinsman, deedStatus, plotWindow } from "../src/play";
 import { Gallery } from "../src/gallery/Gallery";
 import { PanelErrorBoundary } from "../src/kit/ErrorBoundary";
 import { WaxSeal } from "../src/kit/WaxSeal";
@@ -179,6 +180,38 @@ describe("Guard 3: rendered surfaces", () => {
     expect(html).toContain('data-city="kaiserstadt"');
     expect(html).not.toContain("gm-panel-error");
     expect(html).not.toMatch(/Дім Дім|House House|NaN|Infinity/);
+  });
+
+  it.each(LOCALES)("Gallery renders every Sprint 03 surface cleanly (%s)", (locale) => {
+    const html = render(
+      <StoreContext.Provider value={fixtureStore(locale)}>
+        <Gallery />
+      </StoreContext.Provider>
+    );
+    const count = (attr: string) => new Set(html.match(new RegExp(`${attr}="[^"]+"`, "g"))).size;
+    expect(count("data-tradition")).toBe(9);
+    expect(count("data-yard-upgrade")).toBe(4);
+    expect(count("data-coalition")).toBe(3);
+    expect(count("data-relation")).toBe(5);
+    expect(count("data-contract")).toBe(3);
+    for (const attr of ["data-member", "data-heirloom", "data-ancestor", "data-cellar-batch", "data-year-theme", "data-proposal", "data-lease"]) {
+      expect(html, attr).toContain(`${attr}=`);
+    }
+    // The open charter is Aged Vellum flanked by two pledge seals.
+    const charter = /<article class="vellum-doc gm-pact" data-proposal="[^"]+">([\s\S]*?)<\/article>/.exec(html)![1];
+    expect(charter.match(/class="gm-wax-seal" style="width:96px;height:96px;min-width:96px;flex:0 0 96px"/g)).toHaveLength(2);
+    expect(html).not.toContain("gm-panel-error");
+    expect(html).not.toMatch(/Дім Дім|House House|NaN|Infinity/);
+  });
+
+  it.each(LOCALES)("Sprint 03 rules: vacant manors open the homestead, mentoring needs a youth (%s)", (locale) => {
+    const view = createAppStore({ locale, world: createInitialWorld() }).getState().worldView;
+    expect(plotWindow(view, "manor_upper_patrician")).toBe("homestead");
+    expect(plotWindow(view, "manor_upper_east")).toBeNull();
+    const who = activeKinsman(view, null)!;
+    const grown = { ...who, me: { ...who.me, members: who.me.members.map((m) => ({ ...m, ageYears: Math.max(m.ageYears, 16) })) } };
+    expect(deedStatus(view, grown, "mentor_heir", {}, locale).blocker).toBe(t("act.no_youth", locale));
+    expect(deedStatus(view, who, "mentor_heir", {}, locale).blocker).not.toBe(t("act.no_youth", locale));
   });
 
   it("PanelErrorBoundary isolates a throwing child", () => {

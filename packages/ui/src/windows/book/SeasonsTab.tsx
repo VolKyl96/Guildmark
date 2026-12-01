@@ -1,7 +1,8 @@
-import { formatClockHHMM, resolveMsg, t } from "@guildmark/core";
+import { formatClockHHMM, resolveMsg, t, YEAR_THEME_DEFS } from "@guildmark/core";
 import { Rubric } from "../../kit/Buttons";
 import { SeasonWheel } from "../../kit/SeasonWheel";
 import { useSelector } from "../../store/store";
+import { AgedCellars } from "./AgedCellars";
 import { MarketTable } from "./MarketTable";
 import { SeasonOrders } from "./SeasonOrders";
 
@@ -9,9 +10,14 @@ export function SeasonsTab() {
   const locale = useSelector((s) => s.locale);
   const view = useSelector((s) => s.worldView);
   const sales = [...view.recentSales].reverse();
+  const theme = YEAR_THEME_DEFS[view.yearTheme];
 
   return (
     <>
+    <div class="gm-note" data-year-theme={view.yearTheme}>
+      <Rubric>{`${t("year.theme", locale)}: ${resolveMsg(theme.name, locale)}`}</Rubric>
+      {resolveMsg(theme.desc, locale)}
+    </div>
     <div class="gm-seasons">
       <SeasonWheel minute={view.minute} locale={locale} size={220} legend />
       <div>
@@ -39,6 +45,7 @@ export function SeasonsTab() {
     </div>
     <MarketTable />
     <SeasonOrders />
+    <AgedCellars />
     </>
   );
 }

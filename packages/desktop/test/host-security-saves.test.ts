@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, stepWorld, type WorldState } from "@guildmark/core";
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
-import { SavedWorldSchema, SaveStore } from "../src/host/saveStore";
+import { SAVE_SCHEMA_VERSION, SavedWorldSchema, SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
 import { parseInviteUri, RemoteTable } from "../src/main/remoteTable";
 
@@ -505,9 +505,9 @@ describe("Shared House co-op seats", () => {
       4
     );
     const meta = await store.save("s02_v2", w);
-    expect(meta.schemaVersion).toBe(2);
+    expect(meta.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     const loaded = await store.loadSave("s02_v2");
-    expect(loaded.meta.schemaVersion).toBe(2);
+    expect(loaded.meta.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(loaded.world).toEqual(w);
 
     const badVote = {
@@ -599,6 +599,52 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
 
     const badCellar = { ...w, dynasties: w.dynasties.map((d) => ({ ...d, cellarBatches: [{ ...me.cellarBatches[0], goodId: "__proto__" }] })) };
     expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(badCellar))).success).toBe(false);
+  });
+
+  it("saves and reloads a full Sprint 03 v3 chronicle; v1 and v2 meta headers still load", async () => {
+    const store = new SaveStore(path.join(tmp, "v3full"));
+    const base = createInitialWorld({ secret: SECRET });
+    let w: WorldState = {
+      ...base,
+      dynasties: base.dynasties.map((d) =>
+        d.id !== PLAYER_DYNASTY_ID
+          ? d
+          : {
+              ...d,
+              renown: 30,
+              traditions: ["steel_stamp"],
+              heirlooms: ["elder_chain"],
+              ancestors: [
+                { id: "anc_player_grandsire", name: "Ostap", sex: "m", diedAtYear: 1418, ageAtDeath: 71, role: "master", guild: "craftsmen", guildRank: 3, traits: ["golden_hands"], wasHead: true },
+              ],
+              manorPlotId: "manor_upper_patrician",
+              homestead: { ...d.homestead, level: 2, yardUpgrades: ["watch_kennel"], leasedPlotIds: ["manor_mill_house"] },
+              cellarBatches: [{ id: "cellar:1:0", goodId: "cloth", units: 3, laidAtMinute: 1, targetSeasons: 1, maturedSeasons: 0 }],
+              members: d.members.map((m) => (m.id === "mem_player_heir" ? { ...m, ageYears: 18 } : m)),
+            }
+      ),
+    };
+    w = applyPlayerCommand(w, PLAYER_DYNASTY_ID, {
+      type: "proposeMarriage", targetDynastyId: "dyn_bruno", proposerMemberId: "mem_player_heir",
+      targetMemberId: "mem_bruno_daughter", receivingDynastyId: PLAYER_DYNASTY_ID, dowryGold: 40,
+    });
+    w = applyPlayerCommand(w, "dyn_goldscale", { type: "castGuildVote", guildId: "merchants", candidateDynastyId: "dyn_raven" });
+    expect(w.marriageProposals).toHaveLength(1);
+    expect(w.relations.length).toBeGreaterThan(0);
+
+    const meta = await store.save("s03_v3", w);
+    expect(meta.schemaVersion).toBe(3);
+    const loaded = await store.loadSave("s03_v3");
+    expect(loaded.meta.schemaVersion).toBe(3);
+    expect(loaded.world).toEqual(w);
+
+    const metaFile = path.join(store.dir, "s03_v3.meta.json");
+    const { schemaVersion: _v, ...v1Meta } = meta;
+    for (const [header, version] of [[{ ...meta, schemaVersion: 2 }, 2], [v1Meta, undefined]] as const) {
+      await fsp.writeFile(metaFile, JSON.stringify(header));
+      expect((await store.loadSave("s03_v3")).meta.schemaVersion).toBe(version);
+      expect((await store.listSaves()).map((s) => s.slot)).toEqual(["s03_v3"]);
+    }
   });
 
   it("validates diplomacy and guild coalitions; older saves without them still load", () => {

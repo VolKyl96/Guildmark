@@ -5,6 +5,7 @@ import {
   GUILD_RANK_DEFS,
   hasCondition,
   KRONBURG_TOWN,
+  mentorPupil,
   PARLOUR_SUPPER_GOLD,
   planActivity,
   roomTier,
@@ -73,6 +74,15 @@ export function buildableKinds(plotId: string, allKinds: readonly WorkshopKind[]
   return plot.defaultWorkshopType ? [plot.defaultWorkshopType] : [];
 }
 
+/** A manor plot no house lives in or lets out (the view twin of core `isVacantManor`). */
+export function isVacantManor(view: PlayerWorldView, plotId: string): boolean {
+  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+  return (
+    plot?.kind === "manor" &&
+    !view.dynasties.some((d) => d.manorPlotId === plotId || d.homestead.leasedPlotIds.includes(plotId))
+  );
+}
+
 export type PlotWindow = "homestead" | "founding" | "landmark";
 
 /** Which window a plot without a selected workshop opens. */
@@ -81,6 +91,7 @@ export function plotWindow(view: PlayerWorldView, plotId: string | null): PlotWi
   if (viewerOf(view)?.manorPlotId === plotId) return "homestead";
   const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
   if (!plot) return null;
+  if (plot.kind === "manor") return isVacantManor(view, plotId) ? "homestead" : null;
   if (plot.kind === "workshop" || plot.defaultWorkshopType) return "founding";
   return Object.hasOwn(PLOT_ACTIVITIES, plotId) ? "landmark" : null;
 }
@@ -111,6 +122,7 @@ export function deedStatus(
   if (pawn.activeTask) return blocked(t("act.busy", locale));
   if (kind === "home_rest" && hasCondition(member, "rested")) return blocked(t("act.rested", locale));
   if (lessons && member.ageYears < GUILD_ADULT_AGE) return blocked(t("act.child", locale));
+  if (kind === "mentor_heir" && mentorPupil(me.members) === null) return blocked(t("act.no_youth", locale));
   if (kind === "guild_schooling" && member.guild === request.targetGuild && member.guildRank >= 1) {
     return blocked(t("act.known", locale));
   }

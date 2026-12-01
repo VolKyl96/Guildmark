@@ -109,11 +109,11 @@
 - `packages/ui/src/gallery/fixtures.ts`, `packages/ui/src/gallery/Gallery.tsx`, `packages/ui/test/ui-guards.test.tsx`
 - `packages/desktop/src/host/saveStore.ts`, `packages/desktop/test/host-security-saves.test.ts`
 
-- [ ] **Крок 1:** Перетворити `LineageTab.tsx` на ілюстрований розворот **Гобелена Роду** (`TapestryTree.tsx` з поколіннями, подружжями, дітьми, предками й реліквіями + `TraditionTree.tsx` із 3 гілками навколо Родового Вогнища + кнопка сватання).
-- [ ] **Крок 2:** Створити `MarriageCharterModal.tsx` на світлому пергаменті `.vellum-doc` із **двома векторними печатками `WaxSeal`** обох Домів, вибором наречених, наочним бейджем «Цеховий Міст» і ползунком Приданого.
-- [ ] **Крок 3:** Розширити `HomesteadWindow.tsx` (4 подвірні об'єкти, наставництво дітей `"mentor_heir"`, переїзд у Верхнє Місто з орендою старого житла), додати Печатні Льохи й банер **Теми Року** у `SeasonsTab.tsx` / `TopBar.tsx` та вкладку **Коаліції й Двори (`CoalitionsTab.tsx`)** у Книзі Роду (голосування за Цехмістра, відносини з 5 Домами й підряди Вільної Артелі).
-- [ ] **Крок 4:** Оновити `SAVE_SCHEMA_VERSION = 3` у `packages/desktop/src/host/saveStore.ts` (зі зворотною сумісністю v1/v2 сейвів!), додати нові фікстури у `#gallery` (`UK + EN`, `>= 12px`, `Zero CLS`) і покрити тестами.
-- [ ] **Крок 5:** Коміт `feat(ui,desktop): add Family Tapestry, two-seal Marriage Charters, Tradition Tree, Guild Coalitions, and SaveStore v3`.
+- [x] **Крок 1:** Перетворити `LineageTab.tsx` на ілюстрований розворот **Гобелена Роду** (`TapestryTree.tsx` з поколіннями, подружжями, дітьми, предками й реліквіями + `TraditionTree.tsx` із 3 гілками навколо Родового Вогнища + кнопка сватання).
+- [x] **Крок 2:** Створити `MarriageCharterModal.tsx` на світлому пергаменті `.vellum-doc` із **двома векторними печатками `WaxSeal`** обох Домів, вибором наречених, наочним бейджем «Цеховий Міст» і ползунком Приданого.
+- [x] **Крок 3:** Розширити `HomesteadWindow.tsx` (4 подвірні об'єкти, наставництво дітей `"mentor_heir"`, переїзд у Верхнє Місто з орендою старого житла), додати Печатні Льохи й банер **Теми Року** у `SeasonsTab.tsx` / `TopBar.tsx` та вкладку **Коаліції й Двори (`CoalitionsTab.tsx`)** у Книзі Роду (голосування за Цехмістра, відносини з 5 Домами й підряди Вільної Артелі).
+- [x] **Крок 4:** Оновити `SAVE_SCHEMA_VERSION = 3` у `packages/desktop/src/host/saveStore.ts` (зі зворотною сумісністю v1/v2 сейвів!), додати нові фікстури у `#gallery` (`UK + EN`, `>= 12px`, `Zero CLS`) і покрити тестами.
+- [x] **Крок 5:** Коміт `feat(ui,desktop): add Family Tapestry, two-seal Marriage Charters, Tradition Tree, Guild Coalitions, and SaveStore v3`.
 
 ---
 

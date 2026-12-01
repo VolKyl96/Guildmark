@@ -19,6 +19,7 @@ import { canPay } from "../play";
 import { viewerOf } from "../selectors";
 import { useSelector, useStore } from "../store/store";
 import { ActivityList } from "./ActivityList";
+import { HomesteadEstate } from "./HomesteadEstate";
 
 /** Rival rooms share a row. */
 const ROOM_ROWS: readonly (readonly RoomId[])[] = [
@@ -122,6 +123,8 @@ export function HomesteadWindow() {
           })}
         </div>
       ))}
+
+      <HomesteadEstate view={view} me={me} locale={locale} send={send} />
 
       <Rubric>{t("act.title", locale)}</Rubric>
       <ActivityList plotId={me.manorPlotId} kinds={["home_rest", "family_supper", "mentor_heir"]} />

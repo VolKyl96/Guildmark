@@ -45,8 +45,8 @@ import {
   type WorldState,
 } from "@guildmark/core";
 
-/** 1 = Sprint 01 (the field is absent), 2 = Sprint 02. `ensureHouseSeats` upgrades v1 worlds on load. */
-export const SAVE_SCHEMA_VERSION = 2;
+/** 1 = Sprint 01 (the field is absent), 2 = Sprint 02, 3 = Sprint 03. `ensureHouseSeats` upgrades older worlds on load. */
+export const SAVE_SCHEMA_VERSION = 3;
 
 /** Windows device names that must never become a file stem. */
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;

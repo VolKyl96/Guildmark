@@ -1,7 +1,7 @@
 import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Season, WorldState } from "@guildmark/core";
 
 export type Screen = "lobby" | "game" | "gallery";
-export type BookTab = "lineage" | "seasons" | "caravans" | "pacts";
+export type BookTab = "lineage" | "seasons" | "caravans" | "coalitions" | "pacts";
 
 export interface StartGamePayload {
   readonly houseName: string;

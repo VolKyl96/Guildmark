@@ -32,6 +32,8 @@ export interface GalleryStores {
   readonly seasons: AppStore;
   readonly caravans: AppStore;
   readonly pacts: AppStore;
+  readonly lineage: AppStore;
+  readonly coalitions: AppStore;
 }
 
 /** Isolated standalone stores; their clocks never start, and none touch the live table. */
@@ -60,13 +62,22 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
         ? {
             ...d,
             gold: 360,
-            homestead: { level: 2, rooms: [{ id: "kitchen", tier: 1 }], homeCondition: 78, winterCellarStocked: false, yardUpgrades: [], leasedPlotIds: [] },
+            // Moved up to the Upper Terrace; the old mill house is let out.
+            manorPlotId: "manor_upper_patrician",
+            homestead: {
+              level: 2,
+              rooms: [{ id: "kitchen", tier: 1 }],
+              homeCondition: 78,
+              winterCellarStocked: false,
+              yardUpgrades: ["watch_kennel"],
+              leasedPlotIds: ["manor_mill_house"],
+            },
           }
         : d
     ),
   };
   const homestead = make(homeWorld);
-  homestead.selectPlot("manor_mill_house");
+  homestead.selectPlot("manor_upper_patrician");
 
   const landmark = make(createInitialWorld({ playerOrigin: "freeman" }));
   landmark.selectPlot("plot_guildhall");
@@ -105,7 +116,14 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
   const merchReady: WorldState = {
     ...merch0,
     dynasties: merch0.dynasties.map((d) =>
-      d.id === PLAYER_DYNASTY_ID ? { ...d, gold: 600, guildmarkRank: 2 } : d
+      d.id === PLAYER_DYNASTY_ID
+        ? {
+            ...d,
+            gold: 600,
+            guildmarkRank: 2,
+            cellarBatches: [{ id: "cellar:1:0", goodId: "ale", units: 4, laidAtMinute: 1, targetSeasons: 2, maturedSeasons: 1 }],
+          }
+        : d
     ),
     workshops: merch0.workshops.map((w) =>
       w.id === "wk_market_trading" ? { ...w, ownerDynastyId: PLAYER_DYNASTY_ID } : w
@@ -139,6 +157,60 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
   const pacts = make(applyPlayerCommand(base, PLAYER_DYNASTY_ID, { type: "breakPact", pactId: "pact_iron_supply" }));
   pacts.openBook("pacts");
 
+  // Sprint 03 lineage: an ancestor, two heirlooms, a tradition, and an open charter to House Bruno.
+  const lineageWorld: WorldState = {
+    ...base,
+    dynasties: base.dynasties.map((d) =>
+      d.id !== PLAYER_DYNASTY_ID
+        ? d
+        : {
+            ...d,
+            renown: 26,
+            traditions: ["steel_stamp"],
+            heirlooms: ["first_master_hammer", "elder_chain"],
+            ancestors: [
+              { id: "anc_player_grandsire", name: "Ostap", sex: "m", diedAtYear: 1418, ageAtDeath: 71, role: "master", guild: "craftsmen", guildRank: 3, traits: ["golden_hands"], wasHead: true },
+            ],
+            members: d.members.map((m) => (m.id === "mem_player_heir" ? { ...m, ageYears: 18 } : m)),
+          }
+    ),
+  };
+  const lineage = make(
+    applyPlayerCommand(lineageWorld, PLAYER_DYNASTY_ID, {
+      type: "proposeMarriage",
+      targetDynastyId: "dyn_bruno",
+      proposerMemberId: "mem_player_heir",
+      targetMemberId: "mem_bruno_daughter",
+      receivingDynastyId: PLAYER_DYNASTY_ID,
+      dowryGold: 30,
+    })
+  );
+  lineage.openBook("lineage");
+
+  // A free house of civic rank II that backs Holtz among the yeomen and chairs the craftsmen.
+  const free0 = createInitialWorld({ playerOrigin: "freeman" });
+  const freeRanked: WorldState = {
+    ...free0,
+    dynasties: free0.dynasties.map((d) =>
+      d.id !== PLAYER_DYNASTY_ID
+        ? d
+        : {
+            ...d,
+            servicePoints: 120,
+            civicRank: 2,
+            members: d.members.map((m) =>
+              m.isHead ? { ...m, guild: "craftsmen", guildRank: 2 } : m.id === "mem_player_wife" ? { ...m, guild: "yeomen", guildRank: 1 } : m
+            ),
+          }
+    ),
+  };
+  const voted = applyPlayerCommand(freeRanked, PLAYER_DYNASTY_ID, { type: "castGuildVote", guildId: "yeomen", candidateDynastyId: "dyn_holtz" });
+  const coalitions = make({
+    ...voted,
+    coalitions: { ...voted.coalitions, craftsmen: { ...voted.coalitions.craftsmen, aldermanDynastyId: PLAYER_DYNASTY_ID } },
+  });
+  coalitions.openBook("coalitions");
+
   return {
     hud: make(base),
     vote,
@@ -152,5 +224,7 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
     seasons,
     caravans,
     pacts,
+    lineage,
+    coalitions,
   };
 }
