@@ -172,7 +172,7 @@ function houseSeeds(playerHouseName: string, playerOrigin: OriginId, seatCount: 
     {
       id: ERASMUS_DYNASTY_ID,
       houseName: "Erasmus",
-      heraldry: { primaryHex: "#6b2d1f", accentHex: "#e0c47a", sigil: "scales" },
+      heraldry: { primaryHex: "#6b2d1f", accentHex: "#e0c47a", sigil: "scroll" },
       origin: "freeman",
       manorPlotId: "manor_suburb_tribune",
       gold: ORIGIN_DEFS.freeman.startingGold,

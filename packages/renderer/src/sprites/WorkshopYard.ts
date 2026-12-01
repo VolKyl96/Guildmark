@@ -3,7 +3,6 @@ import {
   SOUND_HOME_CONDITION,
   type DynastyHeraldry,
   type DynastyView,
-  type HomesteadState,
   type Locale,
   type PlotSpot,
   type Season,
@@ -13,7 +12,8 @@ import {
 import { Container, Graphics, Text } from "pixi.js";
 import { GOLD_LEAF, INK, PARCHMENT, SEASON_PALETTES } from "../paint";
 import { drawShield } from "./heraldry";
-import { drawBuilding, type BuildingAnchors } from "./silhouettes";
+import { drawLeaseSign, drawManorYardUpgrade } from "./manorProps";
+import { drawBuilding, type BuildingAnchors, type ManorOccupancy } from "./silhouettes";
 import { CoinPopup, createWaterwheel, drawStatusEmblem, SmokePlume } from "./yardEffects";
 import { drawCounterWares, drawCourtyard, drawTavernTables, drawYardSlot } from "./yardProps";
 
@@ -48,7 +48,8 @@ export class WorkshopYard {
   private heraldryKey = "";
   private propsKey = "";
   private buildKey = "";
-  private homestead: HomesteadState | null = null;
+  private house: DynastyView | null = null;
+  private occupancy: ManorOccupancy = "home";
   private homeSmoking = false;
   private season: Season | null = null;
   private clock = 0;
@@ -117,12 +118,14 @@ export class WorkshopYard {
     this.setOwner(owner);
   }
 
-  /** Manor plots: the household's gate shield, home tier, upkeep and hearth smoke. */
-  setManor(house: DynastyView | null, hearthSmoking: boolean): void {
-    this.homestead = house?.homestead ?? null;
-    this.homeSmoking = house !== null && hearthSmoking;
+  /** Manor plots: `house` is the resident household, the landlord when leased, or null when vacant. */
+  setManor(house: DynastyView | null, occupancy: ManorOccupancy, hearthSmoking: boolean): void {
+    this.house = house;
+    this.occupancy = occupancy;
+    this.homeSmoking = occupancy === "home" && hearthSmoking;
     this.redraw();
     this.setSmoke();
+    this.setYardUpgrades();
     this.setOwner(house?.heraldry ?? null);
   }
 
@@ -172,21 +175,35 @@ export class WorkshopYard {
   private redraw(): void {
     if (!this.season) return;
     const kind = this.workshop?.kind ?? (this.plot.kind === "workshop" ? null : (this.plot.defaultWorkshopType ?? null));
-    const level = this.homestead?.level ?? 1;
-    const condition = this.homestead?.homeCondition ?? 100;
-    const buildKey = `${this.season}|${kind}|${level}|${condition < SOUND_HOME_CONDITION}`;
+    // A tenant cottage ignores the landlord's own home tier and upkeep.
+    const home = this.occupancy === "home" ? this.house?.homestead : undefined;
+    const level = home?.level ?? (this.occupancy === "leased" ? 2 : 1);
+    const condition = home?.homeCondition ?? 100;
+    const buildKey = `${this.season}|${kind}|${level}|${condition < SOUND_HOME_CONDITION}|${this.occupancy}`;
     if (buildKey === this.buildKey) return;
     this.buildKey = buildKey;
     const snow = SEASON_PALETTES[this.season].roofSnow;
     this.ground.clear();
-    drawCourtyard(this.ground, this.plot, snow, this.plot.kind === "workshop" && kind === null);
+    const unbuilt = (this.plot.kind === "workshop" && kind === null) || this.occupancy === "vacant";
+    drawCourtyard(this.ground, this.plot, snow, unbuilt);
     if (this.plot.kind === "tavern") drawTavernTables(this.ground, this.plot);
-    this.anchors = drawBuilding(this.building.clear(), this.plot, snow, level, condition, kind);
+    this.anchors = drawBuilding(this.building.clear(), this.plot, snow, level, condition, kind, this.occupancy);
     this.setSmoke();
   }
 
+  /** Only a resident household furnishes the courtyard. */
+  private setYardUpgrades(): void {
+    const house = this.occupancy === "home" ? this.house : null;
+    const ids = house?.homestead.yardUpgrades ?? [];
+    const propsKey = house ? `${ids.join(",")}|${house.heraldry.primaryHex}|${house.heraldry.accentHex}` : "";
+    if (propsKey === this.propsKey) return;
+    this.propsKey = propsKey;
+    this.slots.clear();
+    ids.forEach((id, i) => drawManorYardUpgrade(this.slots, this.plot.yardSlots[i], id, house?.heraldry ?? null));
+  }
+
   private setOwner(owner: DynastyHeraldry | null): void {
-    const heraldryKey = owner ? `${owner.primaryHex}|${owner.accentHex}|${owner.sigil}` : "";
+    const heraldryKey = owner ? `${owner.primaryHex}|${owner.accentHex}|${owner.sigil}|${this.occupancy}` : "";
     if (heraldryKey !== this.heraldryKey) {
       this.heraldryKey = heraldryKey;
       this.shield.clear();
@@ -227,5 +244,6 @@ export class WorkshopYard {
     gate.position.set(x, y - 30);
     for (const dx of [-18, 18]) gate.rect(dx - 2.5, -6, 5, 34).fill(0x5a3d24).stroke({ width: 1, color: INK });
     gate.moveTo(-20, -15).lineTo(20, -15).stroke({ width: 4, color: 0x5a3d24 });
+    if (this.occupancy === "leased") drawLeaseSign(gate);
   }
 }

@@ -91,10 +91,10 @@
 - `src/layers/WorldSortedLayer.ts`
 - `test/camera-renderer.test.ts`
 
-- [ ] **Крок 1:** Намалювати на садибних ділянках у `homes.ts` / `WorkshopYard.ts` 4 видимі об'єкти двору (`watch_kennel` — будка й сторожовий пес, `orchard_well` — квітучий садок і кам'яна криниця, `heraldic_wall` — мурована огорожа зі щитом роду, `swift_stable` — навіс конюшні з конем).
-- [ ] **Крок 2:** Відображати візуальний знак зданої в оренду попередньої оселі (`leasedPlotIds`), вільну патриціанську ділянку Верхнього Міста для переїзду та геральдику 5-го роду Еразма (`scales`/`book` палітра).
-- [ ] **Крок 3:** Оновити `camera-renderer.test.ts` (0 імпортів Preact, коректне Y-сортування всіх нових садиб і дворів).
-- [ ] **Крок 4:** Коміт `feat(renderer): render homestead courtyard upgrades, leased houses, and House Erasmus`.
+- [x] **Крок 1:** Намалювати на садибних ділянках у `homes.ts` / `WorkshopYard.ts` 4 видимі об'єкти двору (`watch_kennel` — будка й сторожовий пес, `orchard_well` — квітучий садок і кам'яна криниця, `heraldic_wall` — мурована огорожа зі щитом роду, `swift_stable` — навіс конюшні з конем).
+- [x] **Крок 2:** Відображати візуальний знак зданої в оренду попередньої оселі (`leasedPlotIds`), вільну патриціанську ділянку Верхнього Міста для переїзду та геральдику 5-го роду Еразма (`scales`/`book` палітра).
+- [x] **Крок 3:** Оновити `camera-renderer.test.ts` (0 імпортів Preact, коректне Y-сортування всіх нових садиб і дворів).
+- [x] **Крок 4:** Коміт `feat(renderer): render homestead courtyard upgrades, leased houses, and House Erasmus`.
 
 ---
 

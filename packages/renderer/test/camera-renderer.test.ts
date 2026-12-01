@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   createInitialWorld,
   findWalkRoute,
+  HOMESTEAD_YARD_IDS,
   KRONBURG_TOWN,
   startTravel,
   viewFor,
   YARD_SLOT_OPTIONS,
+  type HeraldrySigil,
   type HomeLevel,
   type WorkshopKind,
 } from "@guildmark/core";
@@ -18,6 +20,8 @@ import type { Graphics } from "pixi.js";
 import { Camera2D, CameraTransform } from "../src/Camera2D";
 import { SaleTracker } from "../src/SaleTracker";
 import { TickClock } from "../src/TickClock";
+import { drawShield } from "../src/sprites/heraldry";
+import { drawLeaseSign, drawManorYardUpgrade } from "../src/sprites/manorProps";
 import { pawnTarget } from "../src/sprites/pawnMotion";
 import { roadCaravans, wheelTurn } from "../src/sprites/caravanMotion";
 import { drawBuilding } from "../src/sprites/silhouettes";
@@ -277,6 +281,39 @@ describe("homestead and enterprise silhouettes", () => {
   });
 });
 
+describe("manor estates and heraldry", () => {
+  const manor = plotOfKind("manor");
+  const crest = { primaryHex: "#6b2d1f", accentHex: "#e0c47a", sigil: "scroll" as const };
+
+  it("draws four distinct courtyard upgrades without wiping the shared yard layer", () => {
+    const art = HOMESTEAD_YARD_IDS.map((id) => sketch((g) => drawManorYardUpgrade(g, { x: 0, y: 0 }, id, crest)));
+    expect(new Set(art).size).toBe(4);
+    for (const a of art) {
+      expect(a).not.toBe("");
+      expect(a).not.toContain("clear[");
+    }
+    const wall = (h: typeof crest | null) => sketch((g) => drawManorYardUpgrade(g, { x: 0, y: 0 }, "heraldic_wall", h));
+    expect(wall(null)).not.toBe(wall(crest));
+  });
+
+  it("gives every sigil its own shield, one per rival house", () => {
+    const sigils: HeraldrySigil[] = ["anvil", "scales", "wheatsheaf", "raven", "scroll"];
+    expect(new Set(sigils.map((sigil) => sketch((g) => drawShield({ ...crest, sigil }, g)))).size).toBe(5);
+    const rivals = createInitialWorld({ secret: 1 }).dynasties.filter((d) => d.isBot);
+    expect(new Set(rivals.map((d) => d.heraldry.sigil)).size).toBe(5);
+  });
+
+  it("stakes out a vacant manor and hangs a sign on a leased one", () => {
+    const art = (occupancy: "home" | "vacant") => sketch((g) => drawBuilding(g, manor, 0, 2, 100, null, occupancy));
+    expect(art("vacant")).toBe("");
+    expect(art("home")).not.toBe("");
+    const anchors = drawBuilding({} as Graphics, manor, 0, 2, 100, null, "vacant");
+    expect(anchors).toMatchObject({ windows: [], chimney: null });
+    expect(sketch((g) => drawCourtyard(g, manor, 0, true))).not.toBe(sketch((g) => drawCourtyard(g, manor, 0, false)));
+    expect(sketch((g) => drawLeaseSign(g))).not.toBe("");
+  });
+});
+
 describe("family pawns and caravans", () => {
   const world = createInitialWorld({ secret: 1 });
   const view = viewFor(world, world.dynasties[0].id);
@@ -340,6 +377,7 @@ describe("package boundaries", () => {
   it("renderer sources import no Preact or UI code", () => {
     expect(files.length).toBeGreaterThanOrEqual(10);
     expect(files.some((f) => f.endsWith("CaravanCart.ts"))).toBe(true);
+    expect(files.some((f) => f.endsWith("manorProps.ts"))).toBe(true);
     expect(imports.filter((s) => /^(preact|@preact\/|@guildmark\/ui)/.test(s) || s.includes("/ui/"))).toEqual([]);
   });
 

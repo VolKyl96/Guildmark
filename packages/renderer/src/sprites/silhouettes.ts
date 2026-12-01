@@ -5,6 +5,9 @@ import { block, door, gableRoof, outline, PLASTER, SLATE, spire, STONE, TILE, wi
 import { drawGuildHouse } from "./guildHouses";
 import { drawHome } from "./homes";
 
+/** How a patrician manor plot is currently held. */
+export type ManorOccupancy = "home" | "leased" | "vacant";
+
 /** World-space anchors a building exposes to smoke, lights and highlights. */
 export interface BuildingAnchors {
   readonly baseY: number;
@@ -59,7 +62,8 @@ function civic(g: Graphics, plot: PlotSpot, baseY: number, windows: Vec2[], snow
 
 /**
  * Draws the silhouette for a plot into `g` using world coordinates. Manors follow the
- * homestead state; other plots follow `workshopKind`, where `null` leaves the plot unbuilt.
+ * homestead state unless `vacant`;
+ * other plots follow `workshopKind`, where `null` leaves the plot unbuilt.
  */
 export function drawBuilding(
   g: Graphics,
@@ -67,12 +71,13 @@ export function drawBuilding(
   roofSnow: number,
   homeLevel: HomeLevel = 1,
   homeCondition = 100,
-  workshopKind: WorkshopKind | null = plot.kind === "workshop" ? null : (plot.defaultWorkshopType ?? null)
+  workshopKind: WorkshopKind | null = plot.kind === "workshop" ? null : (plot.defaultWorkshopType ?? null),
+  occupancy: ManorOccupancy = "home"
 ): BuildingAnchors {
   const baseY = plot.center.y + 8;
   const windows: Vec2[] = [];
   let chimney: Vec2 | null = null;
-  const built = plot.kind === "civic" || plot.kind === "manor" || workshopKind !== null;
+  const built = plot.kind === "civic" || (plot.kind === "manor" ? occupancy !== "vacant" : workshopKind !== null);
   if (!built) return { baseY, windows, chimney };
   g.ellipse(plot.center.x + 8, baseY + 2, plot.size.w * 0.42, 9).fill({ color: INK, alpha: 0.22 });
   if (plot.kind === "civic") civic(g, plot, baseY, windows, roofSnow);

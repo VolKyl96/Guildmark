@@ -1,4 +1,4 @@
-import { KRONBURG_TOWN, type Locale, type PlayerWorldView, type Season, type Vec2 } from "@guildmark/core";
+import { KRONBURG_TOWN, type DynastyView, type Locale, type PlayerWorldView, type Season, type Vec2 } from "@guildmark/core";
 import { Container } from "pixi.js";
 import { CaravanCart } from "../sprites/CaravanCart";
 import { roadCaravans } from "../sprites/caravanMotion";
@@ -45,10 +45,16 @@ export class WorldSortedLayer extends Container {
     const heraldry = new Map(view.dynasties.map((d) => [d.id, d.heraldry]));
     const byPlot = new Map(view.workshops.map((w) => [w.plotId, w]));
     const households = new Map(view.dynasties.map((d) => [d.manorPlotId, d]));
+    const leasedBy = new Map<string, DynastyView>(
+      view.dynasties.flatMap((d) => d.homestead.leasedPlotIds.map((id) => [id, d] as const))
+    );
     for (const [plotId, yard] of this.yards) {
       if (yard.plot.kind === "manor") {
-        const house = households.get(plotId) ?? null;
-        yard.setManor(house, house !== null && isHearthSmoking(house, view.minute));
+        const house = households.get(plotId);
+        const landlord = leasedBy.get(plotId);
+        if (house) yard.setManor(house, "home", isHearthSmoking(house, view.minute));
+        else if (landlord) yard.setManor(landlord, "leased", false);
+        else yard.setManor(null, "vacant", false);
         continue;
       }
       const workshop = byPlot.get(plotId) ?? null;

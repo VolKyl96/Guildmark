@@ -39,6 +39,13 @@ export function drawShield(heraldry: DynastyHeraldry, g: Graphics = new Graphics
       g.poly([-5, -1, -10, 5, -3, 3]).fill(accent);
       g.moveTo(-1, 3).lineTo(-2, 8).moveTo(2, 3).lineTo(2, 8).stroke({ width: 1.2, color: accent });
       break;
+    case "scroll":
+      g.rect(-6, -5, 12, 10).fill(accent);
+      for (const y of [-6, 6]) g.roundRect(-8, y - 2, 16, 4, 2).fill(accent).stroke({ width: 1, color: INK });
+      // Quill laid diagonally across the parchment.
+      g.moveTo(-6, 8).lineTo(7, -9).stroke({ width: 1.5, color: INK });
+      g.poly([3, -4, 10, -11, 7, -2]).fill(accent).stroke({ width: 0.8, color: INK });
+      break;
   }
   g.moveTo(-11, -13.5).lineTo(11, -13.5).stroke({ width: 1, color: INK });
   return g;

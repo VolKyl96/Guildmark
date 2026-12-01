@@ -6,7 +6,7 @@ export * from "./traditions";
 
 export type TraitId = "golden_hands" | "keen_merchant" | "iron_will" | "sharp_tongue" | "night_fox";
 export type FamilyRole = "master" | "factor" | "envoy" | "warden" | "heir";
-export type HeraldrySigil = "anvil" | "scales" | "wheatsheaf" | "raven";
+export type HeraldrySigil = "anvil" | "scales" | "wheatsheaf" | "raven" | "scroll";
 
 export const TRAIT_IDS: readonly TraitId[] = [
   "golden_hands",

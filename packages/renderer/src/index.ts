@@ -13,5 +13,6 @@ export { WorldSortedLayer } from "./layers/WorldSortedLayer";
 export { NightLightLayer } from "./layers/NightLightLayer";
 export { WeatherLayer } from "./layers/WeatherLayer";
 export { WorkshopYard } from "./sprites/WorkshopYard";
+export type { ManorOccupancy } from "./sprites/silhouettes";
 export { CaravanCart } from "./sprites/CaravanCart";
 export { CitizenPawn, type PawnKind, type PawnSnapshot, type TaskProgress } from "./sprites/CitizenPawn";
