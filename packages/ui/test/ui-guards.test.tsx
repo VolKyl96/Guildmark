@@ -6,6 +6,7 @@ import { render } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { createInitialWorld, PLAYER_DYNASTY_ID, t, type Locale } from "@guildmark/core";
 import { activeKinsman, deedStatus, plotWindow } from "../src/play";
+import { TownEditor } from "../src/editor/TownEditor";
 import { Gallery } from "../src/gallery/Gallery";
 import { PanelErrorBoundary } from "../src/kit/ErrorBoundary";
 import { WaxSeal } from "../src/kit/WaxSeal";
@@ -202,6 +203,33 @@ describe("Guard 3: rendered surfaces", () => {
     expect(charter.match(/class="gm-wax-seal" style="width:96px;height:96px;min-width:96px;flex:0 0 96px"/g)).toHaveLength(2);
     expect(html).not.toContain("gm-panel-error");
     expect(html).not.toMatch(/Дім Дім|House House|NaN|Infinity/);
+  });
+
+  it.each(LOCALES)("TownEditor renders tools, heatmap and manor fairness (%s)", (locale) => {
+    const html = render(
+      <StoreContext.Provider value={fixtureStore(locale)}>
+        <TownEditor />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain('data-window="editor"');
+    expect(html).toContain('data-tool="add_spline"');
+    expect(html).toContain('data-heatmap="true"');
+    expect(html).toContain("data-manor-fairness=");
+    expect(html).toMatch(/data-heat="(0|1)\.\d\d"/);
+    expect(html).toContain(t("lobby.editor", locale));
+    expect(fontViolations(html)).toEqual([]);
+    expect(html).not.toMatch(/NaN|Infinity/);
+  });
+
+  it.each(LOCALES)("Gallery hosts the town editor stand (%s)", (locale) => {
+    const html = render(
+      <StoreContext.Provider value={fixtureStore(locale)}>
+        <Gallery />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain('data-window="editor"');
+    expect(html).toContain(t("gallery.editor", locale));
+    expect(html).not.toContain("gm-panel-error");
   });
 
   it.each(LOCALES)("Sprint 03 rules: vacant manors open the homestead, mentoring needs a youth (%s)", (locale) => {

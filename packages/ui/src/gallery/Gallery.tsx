@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo } from "preact/hooks";
 import { MINUTES_PER_DAY, t, type I18nKey, type Locale } from "@guildmark/core";
+import { TownEditor } from "../editor/TownEditor";
 import { HeroCard } from "../hud/HeroCard";
 import { HouseVoteBanner } from "../hud/HouseVoteBanner";
 import { LedgerDock } from "../hud/LedgerDock";
@@ -141,6 +142,10 @@ export function Gallery() {
 
       <Stand title="gallery.book" locale={locale}>
         {provide(fixtures.pacts, <DynastyBook />)}
+      </Stand>
+
+      <Stand title="gallery.editor" locale={locale}>
+        <TownEditor />
       </Stand>
     </main>
   );

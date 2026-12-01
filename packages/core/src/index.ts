@@ -6,6 +6,7 @@ export * from "./i18n/index";
 export * from "./nav/index";
 export * from "./towns/kronburg";
 export * from "./towns/validate";
+export * from "./towns/fairness";
 export * from "./dynasty/traits";
 export * from "./dynasty/houseSeats";
 export * from "./dynasty/health";

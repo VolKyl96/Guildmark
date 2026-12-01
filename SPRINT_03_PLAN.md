@@ -128,10 +128,10 @@
 - `packages/ui/src/gallery/fixtures.ts`, `packages/ui/src/gallery/Gallery.tsx`, `packages/ui/test/ui-guards.test.tsx`
 - `packages/core/test/town-fairness.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Створити `packages/core/src/towns/fairness.ts`:
+- [x] **Крок 1:** Створити `packages/core/src/towns/fairness.ts`:
   - Чиста функція `analyzeTownFairness(graph)` — обчислює через `findWalkRoute` час ходу від кожної ділянки `manor` до ключових точок міста (Магістрат, Дім Цехів, Ринкова площа, Струмок), індекс рівності стартових садиб (`0..100`) та частоту навантаження кожного `WaySpline`!
-- [ ] **Крок 2:** Створити візуальний редактор `#editor` (`TownEditor.tsx`, `EditorCanvas.tsx`, `EditorInspector.tsx`) і підключити маршрут `#editor` у `App.tsx`:
+- [x] **Крок 2:** Створити візуальний редактор `#editor` (`TownEditor.tsx`, `EditorCanvas.tsx`, `EditorInspector.tsx`) і підключити маршрут `#editor` у `App.tsx`:
   - Інтерактивне полотно мапи (панорамування/зум, клік і перетягування вузлів/дверей/точок сплайнів, додавання `WaySpline`, `PlazaZone`, `PlotSpot`, `TriggerGate`).
   - Перемикач шару **Теплової Мапи Трафіку й Справедливості Садиб**, живий список попереджень `validateTown(draftGraph)` та кнопка копіювання/експорту JSON графа міста.
-- [ ] **Крок 3:** Додати фікстуру редактора `#editor` у `#gallery`, покрити тестами `town-fairness.test.ts` + `ui-guards.test.tsx` і оновити чекбокси в `ROADMAP.md` та `SPRINT_03_PLAN.md`.
-- [ ] **Крок 4:** Фінальний гейт (`pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm balance:sim`) і коміт `feat(core,ui): build interactive #editor with spline/plaza/plot tools and fairness traffic heatmap`.
+- [x] **Крок 3:** Додати фікстуру редактора `#editor` у `#gallery`, покрити тестами `town-fairness.test.ts` + `ui-guards.test.tsx` і оновити чекбокси в `ROADMAP.md` та `SPRINT_03_PLAN.md`.
+- [x] **Крок 4:** Фінальний гейт (`pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm balance:sim`) і коміт `feat(core,ui): build interactive #editor with spline/plaza/plot tools and fairness traffic heatmap`.

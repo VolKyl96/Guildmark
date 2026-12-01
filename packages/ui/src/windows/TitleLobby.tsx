@@ -140,9 +140,14 @@ export function TitleLobby() {
           </p>
         )}
 
-        <CodexButton variant="ghost" onClick={() => store.setScreen("gallery")}>
-          {t("lobby.gallery", locale)}
-        </CodexButton>
+        <div class="gm-row">
+          <CodexButton variant="ghost" onClick={() => store.setScreen("gallery")}>
+            {t("lobby.gallery", locale)}
+          </CodexButton>
+          <CodexButton variant="ghost" data-editor onClick={() => store.setScreen("editor")}>
+            {t("lobby.editor", locale)}
+          </CodexButton>
+        </div>
       </div>
     </main>
   );

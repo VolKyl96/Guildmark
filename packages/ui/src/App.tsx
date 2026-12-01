@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { StageEngine } from "@guildmark/renderer";
+import { TownEditor } from "./editor/TownEditor";
 import { Gallery } from "./gallery/Gallery";
 import { HeroCard } from "./hud/HeroCard";
 import { HouseVoteBanner } from "./hud/HouseVoteBanner";
@@ -11,6 +12,7 @@ import { useGameHotkeys } from "./hud/useGameHotkeys";
 import { PanelErrorBoundary } from "./kit/ErrorBoundary";
 import { plotWindow } from "./play";
 import { useSelector, useStore } from "./store/store";
+import type { Screen } from "./store/types";
 import { DynastyBook } from "./windows/DynastyBook";
 import { HomesteadWindow } from "./windows/HomesteadWindow";
 import { LandmarkActivityModal } from "./windows/LandmarkActivityModal";
@@ -18,33 +20,38 @@ import { PlotFoundingModal } from "./windows/PlotFoundingModal";
 import { TitleLobby } from "./windows/TitleLobby";
 import { WorkshopInspector } from "./windows/WorkshopInspector";
 
-const GALLERY_HASH = "#gallery";
+/** Screens reachable by URL hash; leaving them clears the hash. */
+const HASH_SCREENS: Readonly<Record<string, Screen>> = { "#gallery": "gallery", "#editor": "editor" };
+const hashScreen = (): Screen | undefined => (Object.hasOwn(HASH_SCREENS, location.hash) ? HASH_SCREENS[location.hash] : undefined);
+const screenHash = (screen: Screen) => Object.keys(HASH_SCREENS).find((hash) => HASH_SCREENS[hash] === screen);
 
 const PLOT_WINDOWS = { homestead: HomesteadWindow, founding: PlotFoundingModal, landmark: LandmarkActivityModal };
 
-/** Keeps the `#gallery` route, document language and Escape key in step with the store. */
+/** Keeps the `#gallery` / `#editor` routes, document language and Escape key in step with the store. */
 function useShellBindings(): void {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
 
   useEffect(() => {
     const fromHash = () => {
-      if (location.hash === GALLERY_HASH) store.setScreen("gallery");
-      else if (store.getState().screen === "gallery") store.setScreen("lobby");
+      const target = hashScreen();
+      if (target) store.setScreen(target);
+      else if (screenHash(store.getState().screen)) store.setScreen("lobby");
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.code === "Escape") store.closeOverlays();
     };
     // The URL wins on first load.
-    if (location.hash === GALLERY_HASH) fromHash();
+    if (hashScreen()) fromHash();
     let previous = store.getState().screen;
     const unsubscribe = store.subscribe(() => {
       const next = store.getState().screen;
       if (next === previous) return;
       previous = next;
-      if (next === "gallery") {
-        if (location.hash !== GALLERY_HASH) location.hash = GALLERY_HASH;
-      } else if (location.hash === GALLERY_HASH) {
+      const hash = screenHash(next);
+      if (hash) {
+        if (location.hash !== hash) location.hash = hash;
+      } else if (hashScreen()) {
         history.replaceState(null, "", location.pathname + location.search);
       }
     });
@@ -108,6 +115,13 @@ export function App() {
   const locale = useSelector((s) => s.locale);
 
   if (screen === "game") return <GameScreen />;
+  if (screen === "editor") {
+    return (
+      <PanelErrorBoundary key="editor" locale={locale} onClose={() => store.setScreen("lobby")}>
+        <TownEditor />
+      </PanelErrorBoundary>
+    );
+  }
   if (screen === "gallery") {
     return (
       <PanelErrorBoundary key="gallery" locale={locale} onClose={() => store.setScreen("lobby")}>
