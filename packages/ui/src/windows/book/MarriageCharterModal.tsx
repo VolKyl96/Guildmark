@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { GUILD_ADULT_AGE, MAX_DOWRY_GOLD, t, type DynastyMember, type DynastyView, type Locale } from "@guildmark/core";
+import { GUILD_ADULT_AGE, MAX_DOWRY_GOLD, MAX_HOUSE_MEMBERS, t, type DynastyMember, type DynastyView, type Locale } from "@guildmark/core";
 import { playFoley } from "../../audio/foley";
 import { CodexButton, Rubric } from "../../kit/Buttons";
 import { Choice } from "../../kit/Choice";
@@ -50,15 +50,31 @@ export function MarriageCharterModal() {
     if (store.dispatchCommand({ type: "respondMarriage", proposalId, accept })) playFoley(accept ? "seal" : "parchment");
   };
 
-  const ours = me.members.filter(unwedAdult);
+  const promised = new Set(view.marriageProposals.flatMap((mp) => [mp.proposerMemberId, mp.targetMemberId]));
+  const seated = new Set(view.tableSeats.map((s) => s.memberId));
+  const freeAdult = (x: DynastyMember) => unwedAdult(x) && !promised.has(x.id);
+  const ours = me.members.filter(freeAdult);
   const our = ours.find((x) => x.id === ourId) ?? ours[0];
   const theirs: (readonly [DynastyView, DynastyMember])[] = our
     ? view.dynasties
         .filter((d) => d.id !== me.id)
-        .flatMap((d) => d.members.filter((x) => unwedAdult(x) && x.sex !== our.sex).map((x) => [d, x] as const))
+        .flatMap((d) => d.members.filter((x) => freeAdult(x) && x.sex !== our.sex).map((x) => [d, x] as const))
     : [];
   const keyOf = ([d, x]: readonly [DynastyView, DynastyMember]) => `${d.id}|${x.id}`;
   const their = theirs.find((p) => keyOf(p) === theirKey) ?? theirs[0];
+  const [receiving, departing, leaving] = their
+    ? toUs
+      ? [me, their[0], their[1]]
+      : [their[0], me, our]
+    : [null, null, null];
+  const matchLegal =
+    !!receiving &&
+    !!departing &&
+    !!leaving &&
+    !leaving.isHead &&
+    !seated.has(leaving.id) &&
+    departing.pawns.length >= 2 &&
+    receiving.members.length < MAX_HOUSE_MEMBERS;
   const incoming = their && toUs ? their[1] : null;
   const bridge = incoming?.guild != null && !me.members.some((x) => x.guild === incoming.guild) ? incoming.guild : null;
 
@@ -137,7 +153,7 @@ export function MarriageCharterModal() {
             <div class="gm-pact-actions">
               <CodexButton
                 variant="primary"
-                disabled={me.gold < dowry}
+                disabled={!matchLegal || me.gold < dowry}
                 onClick={() => {
                   const command = {
                     type: "proposeMarriage",
