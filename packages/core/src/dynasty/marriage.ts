@@ -3,6 +3,7 @@
  * (part of `totalWorldGold`) until the other house seals it, rejects it, or it lapses.
  * Sealing moves the departing betrothed — with their guild craft — into the receiving house.
  */
+import { hasVendetta } from "../politics/syndicateIds";
 import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { m } from "../i18n/types";
 import { plotDoorway } from "../world/create";
@@ -65,7 +66,7 @@ const isAdult = (mem: DynastyMember) => mem.ageYears >= GUILD_ADULT_AGE;
  */
 export function canMarry(world: WorldState, match: Match, excludeProposalId?: string): Betrothal | null {
   const { proposerDynastyId: pId, targetDynastyId: tId, receivingDynastyId: rId } = match;
-  if (pId === tId || (rId !== pId && rId !== tId)) return null;
+  if (pId === tId || (rId !== pId && rId !== tId) || hasVendetta(world, pId, tId)) return null;
   const proposer = world.dynasties.find((d) => d.id === pId);
   const target = world.dynasties.find((d) => d.id === tId);
   const pm = proposer?.members.find((x) => x.id === match.proposerMemberId);

@@ -47,6 +47,8 @@ export interface Workshop {
   readonly visualState: YardVisualState;
   readonly lastSaleMinute: number | null;
   readonly lastSaleAmountGold: number;
+  /** Host-only: rival house whose Guildmark this yard secretly counterfeits (`forge_guildmark`). */
+  readonly counterfeitTargetDynastyId?: string;
 }
 
 export interface WorkshopKindProfile {

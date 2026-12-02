@@ -1,7 +1,9 @@
 import { humanSeatCount, seatOfMember, setSeatPocket, VOTE_GOLD_THRESHOLD } from "../dynasty/houseSeats";
 import {
   addCondition,
+  cureAtClinic,
   hasCategory,
+  hasCondition,
   MAX_HEALTH,
   nextDawnMinute,
   removeConditionsByCategory,
@@ -12,6 +14,7 @@ import type { Workshop } from "../economy/workshops";
 import { dist } from "../nav/spline";
 import { byId } from "../rng/prng";
 import { MINUTES_PER_DAY, seasonOf } from "../time/clock";
+import { sealPhysicianEvidence } from "../politics/court";
 import { plotDoorway } from "./create";
 import { RECENT_SALES_CAP, type Dynasty, type WorldState } from "./types";
 
@@ -88,8 +91,10 @@ export function healMember(
       ].slice(-RECENT_SALES_CAP),
     };
   }
-  const cured = removeConditionsByCategory(patient, ["illness", "injury", "fatigue"]);
-  return replaceMember(out, actor.id, { ...cured, health: Math.min(MAX_HEALTH, cured.health + CLINIC_HEAL_HEALTH) });
+  // Only an apothecary's physician lifts poison, and issues a sealed `physician_seal` naming the poisoner.
+  const cured = cureAtClinic(patient, ["illness", "injury", "fatigue"], shop !== null);
+  out = replaceMember(out, actor.id, { ...cured, health: Math.min(MAX_HEALTH, cured.health + CLINIC_HEAL_HEALTH) });
+  return shop && hasCondition(patient, "poisoned") ? sealPhysicianEvidence(out, actor.id, patient.id) : out;
 }
 
 /**

@@ -1,9 +1,8 @@
 import {
-  getSampledSplines,
+  computeWatchPatrolsForView,
   KRONBURG_TOWN,
-  polylineLength,
-  slicePolylineByArc,
   type AmbientLightState,
+  type DistrictId,
   type PlotSpot,
   type Vec2,
 } from "@guildmark/core";
@@ -20,9 +19,6 @@ const VEIL_BLEED_PX = 2400;
 const MAX_VEIL_ALPHA = 0.92;
 
 const ALWAYS_LIT = new Set(["plot_magistrat", "plot_cathedral", "plot_guildhall", "plot_crossroads_inn"]);
-/** Cosmetic night watch: they exist only as moving light, not in the simulation. */
-const WATCH_BEATS = ["sp_sub_north_to_market", "sp_smithy_to_mill", "sp_stone_bridge"] as const;
-const WATCH_PX_PER_GAME_MINUTE = 9;
 
 interface PlotLights {
   readonly yard: WorkshopYard;
@@ -44,6 +40,8 @@ export class NightLightLayer extends Container {
   private readonly lights = new Container();
   private readonly plotLights: PlotLights[] = [];
   private readonly lanterns: Sprite[] = [];
+  private patrolDistrict: DistrictId = "market_suburb";
+  private districtWatches: readonly DistrictId[] = [];
   private readonly lanternRoot = new Container();
   private clock = 0;
 
@@ -99,17 +97,14 @@ export class NightLightLayer extends Container {
     this.lanternRoot.addChild(lantern);
   }
 
-  private watchPositions(worldMinute: number): Vec2[] {
-    const sampled = getSampledSplines(KRONBURG_TOWN);
-    return WATCH_BEATS.map((id, i) => {
-      const points = sampled.get(id)!.points;
-      const length = polylineLength(points);
-      // Ping-pong along the beat.
-      const travelled = (worldMinute * WATCH_PX_PER_GAME_MINUTE + i * 137) % (length * 2);
-      const arc = travelled <= length ? travelled : length * 2 - travelled;
-      const upTo = slicePolylineByArc(points, 0, arc);
-      return upTo[upTo.length - 1];
-    });
+  /** Public watch levers from the latest view; the lanterns are the SAME ones that catch Syndicate operatives. */
+  setWatch(patrolDistrict: DistrictId, districtWatches: readonly DistrictId[]): void {
+    this.patrolDistrict = patrolDistrict;
+    this.districtWatches = districtWatches;
+  }
+
+  private watchPositions(worldMinute: number): readonly Vec2[] {
+    return computeWatchPatrolsForView(worldMinute, this.patrolDistrict, this.districtWatches);
   }
 
   /** Rebuilds the window glow after a yard's building changed shape. */

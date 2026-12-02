@@ -1,4 +1,6 @@
-import { addCondition, hasCondition, MAX_HEALTH, removeConditionsByCategory } from "../dynasty/health";
+import { addCondition, cureAtClinic, hasCondition, MAX_HEALTH } from "../dynasty/health";
+import { sealPhysicianEvidence } from "../politics/court";
+import { hasVendetta } from "../politics/syndicateIds";
 import { HEIRLOOM_BONUS, hasHeirloom } from "../dynasty/heirlooms";
 import { mentorPupil, teachYouth } from "../dynasty/mentorship";
 import { restAtHome, roomTier, studyTradeXp, supAtHome, WARM_HEARTH_HEAL } from "../dynasty/homestead";
@@ -85,6 +87,7 @@ export interface ActivityWorld {
   readonly dynasties: readonly (Pick<Dynasty, "id" | "manorPlotId" | "homestead"> & {
     readonly members: readonly Pick<DynastyMember, "id" | "ageYears">[];
   })[];
+  readonly vendettas?: WorldState["vendettas"];
 }
 
 export interface ActivityRequest {
@@ -113,6 +116,7 @@ export function planActivity(
 
   if (kind === "hired_shift") {
     if (!target || target.ownerDynastyId === dynastyId || !near(position, target.plotId)) return null;
+    if (hasVendetta(world, dynastyId, target.ownerDynastyId)) return null;
     return { escrowGold, targetWorkshopId: target.id };
   }
   if (kind === "visit_physician") {
@@ -199,10 +203,15 @@ function completeShift(world: WorldState, dynastyId: string, memberId: string, t
 /** The apothecary owner takes the fee (spending a remedy when stocked); with no clinic it goes to the town. */
 function completePhysician(world: WorldState, dynastyId: string, memberId: string, task: ActiveTask): WorldState {
   const fee = task.escrowGold;
-  const cured = patchMember(world, dynastyId, memberId, (x) => {
-    const clean = removeConditionsByCategory(x, ["illness", "injury"]);
+  const clinic0 = world.workshops.find((w) => w.id === task.targetWorkshopId && w.kind === "apothecary");
+  // Only a stocked apothecary's physician lifts poison (and seals evidence naming the poisoner).
+  const physician = !!clinic0 && clinic0.finishedStock >= 1 && world.dynasties.some((d) => d.id === clinic0.ownerDynastyId);
+  const wasPoisoned = world.dynasties.some((d) => d.id === dynastyId && d.members.some((x) => x.id === memberId && hasCondition(x, "poisoned")));
+  let cured = patchMember(world, dynastyId, memberId, (x) => {
+    const clean = cureAtClinic(x, ["illness", "injury"], physician);
     return { ...clean, health: Math.min(MAX_HEALTH, clean.health + 35) };
   });
+  if (physician && wasPoisoned) cured = sealPhysicianEvidence(cured, dynastyId, memberId);
   const clinic = cured.workshops.find((w) => w.id === task.targetWorkshopId && w.kind === "apothecary");
   if (!clinic || !cured.dynasties.some((d) => d.id === clinic.ownerDynastyId)) return toTreasury(cured, fee);
   const paid = addGold(cured, clinic.ownerDynastyId, fee);

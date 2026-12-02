@@ -27,6 +27,7 @@ export const BASE_EN_MESSAGES = {
   "condition.fever": "Fever",
   "condition.flux": "Flux",
   "condition.chill": "Chill",
+  "condition.poisoned": "Poisoned",
   "condition.bruised": "Bruised",
   "condition.wounded": "Wounded",
   "condition.rested": "Rested",

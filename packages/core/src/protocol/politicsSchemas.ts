@@ -4,6 +4,7 @@ import { MAX_CELLAR_UNITS } from "../economy/cellars";
 import { GUILD_STATUTE_IDS } from "../politics/coalitions";
 import { CIVIC_PILLAR_KEYS } from "../politics/civicProjects";
 import { DISTRICT_IDS, GATE_TARIFF_IDS, MAGISTRAT_OFFICE_IDS, TOWN_DECREE_IDS } from "../politics/magistrat";
+import { APPROACH_ROUTES, COURT_VERDICTS, MAX_WERGILD_GOLD, SYNDICATE_OP_KINDS } from "../politics/syndicateIds";
 import {
   CellarGoodIdSchema,
   FreeCompanyContractIdSchema,
@@ -143,4 +144,30 @@ export const RespondPactCommandSchema = z
   .strict();
 export const CancelPactProposalCommandSchema = z
   .object({ type: z.literal("cancelPactProposal"), proposalId: SafeIdSchema })
+  .strict();
+
+/** Syndicate: target fields are cross-checked per operation in `politics/syndicate.ts`. */
+export const LaunchSyndicateOpCommandSchema = z
+  .object({
+    type: z.literal("launchSyndicateOp"),
+    opKind: z.enum(SYNDICATE_OP_KINDS),
+    approachRoute: z.enum(APPROACH_ROUTES),
+    targetDynastyId: SafeIdSchema.optional(),
+    targetWorkshopId: SafeIdSchema.optional(),
+  })
+  .strict();
+export const FundDistrictWatchCommandSchema = z
+  .object({ type: z.literal("fundDistrictWatch"), district: z.enum(DISTRICT_IDS) })
+  .strict();
+export const SellSmuggledGoodsCommandSchema = z.object({ type: z.literal("sellSmuggledGoods") }).strict();
+export const InspectWorkshopCommandSchema = z.object({ type: z.literal("inspectWorkshop"), workshopId: SafeIdSchema }).strict();
+export const FileCourtCaseCommandSchema = z.object({ type: z.literal("fileCourtCase"), evidenceId: SafeIdSchema }).strict();
+export const VoteCourtCaseCommandSchema = z
+  .object({ type: z.literal("voteCourtCase"), caseId: SafeIdSchema, verdict: z.enum(COURT_VERDICTS) })
+  .strict();
+export const ProposeWergildCommandSchema = z
+  .object({ type: z.literal("proposeWergild"), vendettaId: SafeIdSchema, goldOffered: z.number().finite().int().min(0).max(MAX_WERGILD_GOLD) })
+  .strict();
+export const RespondWergildCommandSchema = z
+  .object({ type: z.literal("respondWergild"), proposalId: SafeIdSchema, accept: z.boolean() })
   .strict();

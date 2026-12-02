@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS } from "@guildmark/core";
+import { SavedOwnEvidence, savedSyndicateWorldShape } from "./saveWorldSyndicate";
 import { SavedAuction, SavedCivicProject, SavedMagistrat, SavedPact, SavedPactProposal, SavedSupplyCart } from "./saveWorldPolitics";
 import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, goodShape, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
 
@@ -70,7 +71,9 @@ export const SavedWorldSchema = z
           heirlooms: z.array(z.enum(HEIRLOOM_IDS)).max(HEIRLOOM_IDS.length).optional(),
           members: z.array(SavedMember).max(MAX_ENTITIES),
           hero: z.object({ memberId: SafeIdSchema }).passthrough(),
-          secretBag: z.object({}).passthrough(),
+          secretBag: z.object({ scoutedDisasterSeason: MinuteValue.optional() }).passthrough(),
+          // Sprint 04 court evidence; optional so older saves still load.
+          ownEvidence: SavedOwnEvidence.optional(),
         })
       )
       .min(1)
@@ -100,5 +103,6 @@ export const SavedWorldSchema = z
     lastSpecialAuctionSeason: z.number().finite().int().min(-1).max(Number.MAX_SAFE_INTEGER).optional(),
     pactProposals: z.array(SavedPactProposal).max(MAX_OPEN_PACT_PROPOSALS * 16).optional(),
     supplyCarts: z.array(SavedSupplyCart).max(MAX_ENTITIES).optional(),
+    ...savedSyndicateWorldShape,
   })
   .strict();

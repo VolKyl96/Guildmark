@@ -12,7 +12,7 @@ export const DAWN_RECOVERY_HEALTH = 5;
 
 export type ConditionId =
   | "tired" | "exhausted"
-  | "fever" | "flux" | "chill"
+  | "fever" | "flux" | "chill" | "poisoned"
   | "bruised" | "wounded"
   | "rested" | "cherished" | "blessed";
 export type ConditionCategory = "fatigue" | "illness" | "injury" | "boon";
@@ -60,6 +60,7 @@ export const CONDITION_DEFS: Readonly<Record<ConditionId, ConditionDefinition>> 
   fever: def("fever", "illness", m("Лихоманка", "Fever"), m("Тяжка гарячка: праця вдвічі повільніша.", "A heavy fever: work at half pace."), [-2, -10, 0.5, 0.25, 14]),
   flux: def("flux", "illness", m("Літня Недуга", "Flux"), m("Недуга спекотної пори.", "A sickness of the hot months."), [-1, -6, 0.5, 0.3, 10]),
   chill: def("chill", "illness", m("Застуда", "Chill"), m("Зимова застуда з холодного дому.", "A winter chill from a cold house."), [-1, -5, 0.5, 0.35, 8]),
+  poisoned: def("poisoned", "illness", m("Отруєння", "Poisoned"), m("Повільна отрута: без лікаря майже не минає.", "A slow poison that rarely lifts without a physician."), [-2, -12, 0.45, 0.05, 18]),
   bruised: def("bruised", "injury", m("Забої", "Bruised"), m("Болючі, але неглибокі забої.", "Sore but shallow bruises."), [-1, -2, 0.85, 0.5, 6]),
   wounded: def("wounded", "injury", m("Рана", "Wounded"), m("Відкрита рана, що потребує догляду.", "An open wound that needs care."), [-2, -6, 0.5, 0.2, 16]),
   rested: def("rested", "boon", m("Відпочилість", "Rested"), m("Міцний сон біля домашнього вогнища.", "Sound sleep by the home hearth."), [1, 3, 1.1, 0, 0]),
@@ -115,6 +116,14 @@ export function addCondition(member: DynastyMember, id: ConditionId, minute: num
 
 export function removeConditionsByCategory(member: DynastyMember, categories: readonly ConditionCategory[]): DynastyMember {
   return withConditions(member, member.conditions.filter((c) => !categories.includes(CONDITION_DEFS[c.id].category)));
+}
+
+/** Clinic cure; `"poisoned"` lifts only when a stocked apothecary's physician treats it. */
+export function cureAtClinic(member: DynastyMember, categories: readonly ConditionCategory[], physician: boolean): DynastyMember {
+  return withConditions(
+    member,
+    member.conditions.filter((c) => (c.id === "poisoned" && !physician) || !categories.includes(CONDITION_DEFS[c.id].category))
+  );
 }
 
 /** First 06:00 strictly after `minute`. */

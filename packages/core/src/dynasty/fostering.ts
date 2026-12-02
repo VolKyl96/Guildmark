@@ -2,6 +2,7 @@
  * Foster apprenticeship (Sprint 03 §2): a youth of the house spends a season under a master of
  * an allied house (sealed pact) or a house with a parlour, learning that master's guild craft.
  */
+import { hasVendetta } from "../politics/syndicateIds";
 import { GUILD_ADULT_AGE, GUILD_RANK_DEFS } from "../economy/guilds";
 import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import type { Dynasty, WorldState } from "../world/types";
@@ -19,6 +20,7 @@ export function fosterApprentice(world: WorldState, actor: Dynasty, memberId: st
   const member = actor.members.find((x) => x.id === memberId);
   const mentor = world.dynasties.find((d) => d.id === mentorDynastyId);
   if (!member || !mentor || mentor.id === actor.id || actor.gold < FOSTER_APPRENTICE_COST_GOLD) return world;
+  if (hasVendetta(world, actor.id, mentor.id)) return world;
   if (member.ageYears < FOSTER_MIN_AGE || member.ageYears > FOSTER_MAX_AGE) return world;
   if (member.guild !== null && member.guildRank !== 0) return world;
   if (roomTier(mentor.homestead, "parlour") < 1 && !hasSealedPactBetween(world, actor.id, mentor.id)) return world;

@@ -98,7 +98,10 @@ export const SavedSeasonalOrders = z
   )
   .max(MAX_SEASONAL_ORDERS);
 /** Older yards have 3 slots (`ensureHouseSeats` adds the 4th). */
-export const SavedWorkshop = IdObject.extend({ slots: z.array(SafeIdSchema.nullable()).min(3).max(4) });
+export const SavedWorkshop = IdObject.extend({
+  slots: z.array(SafeIdSchema.nullable()).min(3).max(4),
+  counterfeitTargetDynastyId: SafeIdSchema.optional(),
+});
 
 export const CoinValue = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
 export const SavedPoint = z.object({ x: z.number().finite(), y: z.number().finite() });

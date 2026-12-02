@@ -6,6 +6,9 @@ import { contributeCivicProject } from "../politics/civicProjects";
 import { castMagistratVote, enactTownDecree, setGateTariff, setWatchDistrict } from "../politics/magistrat";
 import { runHouseAction } from "./houseVotes";
 import { withdrawPactProposal } from "../politics/pacts";
+import { fileCourtCase, inspectWorkshop, proposeWergild, respondWergild, voteCourtCase } from "../politics/court";
+import { fundDistrictWatch, launchSyndicateOp, sellSmuggledGoods } from "../politics/syndicate";
+import { humanSeatCount, VOTE_GOLD_THRESHOLD } from "../dynasty/houseSeats";
 import type { WorldState } from "./types";
 
 /** Already-validated command from a resolved actor; unknown or rejected commands return the SAME world. */
@@ -41,6 +44,26 @@ export function applyPoliticsCommand(world: WorldState, resolved: ResolvedActor,
       const pp = world.pactProposals.find((x) => x.id === cmd.proposalId);
       return pp && pp.proposerDynastyId === actor.id ? withdrawPactProposal(world, pp.id) : world;
     }
+    case "launchSyndicateOp": {
+      const { type: _type, ...order } = cmd;
+      return launchSyndicateOp(world, actor, order);
+    }
+    case "fundDistrictWatch":
+      return fundDistrictWatch(world, actor, cmd.district);
+    case "sellSmuggledGoods":
+      return sellSmuggledGoods(world, actor);
+    case "inspectWorkshop":
+      return inspectWorkshop(world, actor, cmd.workshopId);
+    case "fileCourtCase":
+      return fileCourtCase(world, actor, cmd.evidenceId);
+    case "voteCourtCase":
+      return voteCourtCase(world, actor, cmd.caseId, cmd.verdict);
+    case "proposeWergild":
+      // shortcut: a vote-sized wergild from a shared chest is refused; route it through a `HouseVoteAction` if needed.
+      if (cmd.goldOffered >= VOTE_GOLD_THRESHOLD && humanSeatCount(world, actor.id) >= 2) return world;
+      return proposeWergild(world, actor, cmd.vendettaId, cmd.goldOffered);
+    case "respondWergild":
+      return respondWergild(world, actor, cmd.proposalId, cmd.accept);
     default:
       return world;
   }

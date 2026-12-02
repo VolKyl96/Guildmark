@@ -14,6 +14,8 @@ export const DIPLOMACY_MEMORY_KINDS = [
   "coalition_support",
   "foster_bond",
   "civic_project",
+  "court_verdict",
+  "wergild_peace",
 ] as const;
 export type DiplomacyMemoryKind = (typeof DIPLOMACY_MEMORY_KINDS)[number];
 
@@ -30,6 +32,8 @@ export const DIPLOMACY_DELTAS: Readonly<Record<DiplomacyMemoryKind, number>> = {
   coalition_support: 8,
   foster_bond: 12,
   civic_project: 10,
+  court_verdict: -35,
+  wergild_peace: 15,
 };
 
 export interface DiplomacyMemory {

@@ -28,6 +28,7 @@ export const BASE_UK_MESSAGES: Record<Exclude<I18nKey, PoliticsKey>, string> = {
   "condition.fever": "Лихоманка",
   "condition.flux": "Літня Недуга",
   "condition.chill": "Застуда",
+  "condition.poisoned": "Отруєння",
   "condition.bruised": "Забої",
   "condition.wounded": "Рана",
   "condition.rested": "Відпочилість",

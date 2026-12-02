@@ -58,7 +58,7 @@ describe("condition model", () => {
         expect(m).toMatchObject({ health: 100, energy: BASE_MAX_ENERGY, maxEnergy: BASE_MAX_ENERGY, conditions: [] });
       }
     }
-    expect(CONDITION_IDS).toHaveLength(10);
+    expect(CONDITION_IDS).toHaveLength(11);
     for (const id of CONDITION_IDS) expect(Number.isInteger(CONDITION_DEFS[id].clinicFeeGold)).toBe(true);
     const base = member(fresh());
     expect(memberWorkEfficiency(base)).toBe(1);

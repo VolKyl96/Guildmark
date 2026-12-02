@@ -76,17 +76,17 @@
 - `src/protocol/politicsSchemas.ts`, `src/view/viewFor.ts`, `src/i18n/ukPolitics.ts`, `src/i18n/enPolitics.ts`
 - `test/syndicate-court-vendetta.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Реалізувати цілодобовий Синдикат у `src/politics/syndicate.ts`:
+- [x] **Крок 1:** Реалізувати цілодобовий Синдикат у `src/politics/syndicate.ts`:
   - Спільна детермінована функція `computeWatchLanterns(world)` (нічні патрулі варти + посилений квартал Капітана Варти + сусідська `districtWatch` від `fundDistrictWatch`).
   - Операції доступні **і вдень, і вночі** з різним профілем ризику: денні/вечірні тихі операції (`"spy_ledger"` із розвідкою `scoutedDisaster`, `"forge_guildmark"` із підробкою клейма конкретного суперника `impersonatedDynastyId`, `sellSmuggledGoods`, денна/нічна `"smuggle_cargo"`) та диверсійні вилазки (`"sabotage_yard"`, `"night_poison"`).
   - Керований маршрут підходу (`approachRoute`: провулок `trig_wharf_alley`, міст, схил) із реальним рухом таємного оперативника `SyndicateOperative` (`duration > 0`, `escrowGold` у `totalWorldGold`).
   - **Повна таємність від інших гравців у `viewFor`:** `ownOperatives` та `ownCounterfeitTargetId` бачить **виключно дім-замовник**; суперники на мапі та в DevTools не бачать ні чужих оперативників, ні факту підробки клейма — аж до моменту спіймання під ліхтарем / псарнею `watch_kennel` або інспекції `inspectWorkshop`!
-- [ ] **Крок 2:** Додати стан `"poisoned"` у `health.ts` та видачу приватного **Опечатаного Лікарського Свідоцтва (`physician_seal`)** у `healing.ts` при лікуванні в Аптеці, а також `inspectWorkshop` (для Народного Старшини та Цехмістрів), що зриває фальшиве клеймо та вручає `CourtEvidence` і Магістрату, і ошуканому Дому `impersonatedDynastyId`.
-- [ ] **Крок 3:** Реалізувати `src/politics/court.ts` та `src/world/yearFolio.ts`:
+- [x] **Крок 2:** Додати стан `"poisoned"` у `health.ts` та видачу приватного **Опечатаного Лікарського Свідоцтва (`physician_seal`)** у `healing.ts` при лікуванні в Аптеці, а також `inspectWorkshop` (для Народного Старшини та Цехмістрів), що зриває фальшиве клеймо та вручає `CourtEvidence` і Магістрату, і ошуканому Дому `impersonatedDynastyId`.
+- [x] **Крок 3:** Реалізувати `src/politics/court.ts` та `src/world/yearFolio.ts`:
   - Приватні до подачі `ownEvidence` -> публічний позов `fileCourtCase` -> голосування `voteCourtCase` -> вирок зі стягненням `Math.min(culprit.gold, fineGold)`.
   - **Кровні Чвари (`Vendetta`)** (ембарго на спільні вози, шлюби й наймані зміни + подвоєні ставки в `honor_duel`), мирові угоди `proposeWergild` / `respondWergild` (з ескроу) та літописний `YearFolio` на межі року.
-- [ ] **Крок 4:** Інваріантні тести `test/syndicate-court-vendetta.test.ts` (нуль витоків `ownOperatives`, `ownCounterfeitTargetId`, `ownEvidence` і `scoutedDisaster` у чужий `viewFor`; денні та нічні операції; перехоплення під ліхтарями; експертиза Аптеки -> Суд; `Vendetta` + `Wergild`; незмінність `totalWorldGold`).
-- [ ] **Крок 5:** Коміт `feat(core): add day/night Syndicate with hidden operatives, counterfeit marks, physician evidence, Court, vendettas, and Year Folio`.
+- [x] **Крок 4:** Інваріантні тести `test/syndicate-court-vendetta.test.ts` (нуль витоків `ownOperatives`, `ownCounterfeitTargetId`, `ownEvidence` і `scoutedDisaster` у чужий `viewFor`; денні та нічні операції; перехоплення під ліхтарями; експертиза Аптеки -> Суд; `Vendetta` + `Wergild`; незмінність `totalWorldGold`).
+- [x] **Крок 5:** Коміт `feat(core): add day/night Syndicate with hidden operatives, counterfeit marks, physician evidence, Court, vendettas, and Year Folio`.
 
 ---
 

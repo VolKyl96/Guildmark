@@ -21,6 +21,8 @@ import type { FairAuctionState } from "../economy/auctions";
 import type { YearThemeId } from "./yearThemes";
 import type { PactClause, PactProposal } from "../politics/pacts";
 import type { GoodId } from "../economy/goods";
+import type { CourtCase, CourtEvidence, SecretPoisoning, SyndicateOperative, Vendetta, WergildProposal } from "../politics/syndicateIds";
+import type { YearFolio } from "./yearFolio";
 
 /** Sprint 01 deeds: no travel requirement. */
 export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth"] as const;
@@ -66,6 +68,8 @@ export interface DynastySecretBag {
   readonly smuggledGoods: number;
   readonly secretPlotTargetId: string | null;
   readonly nightStamina: number;
+  /** Absolute season index whose disaster this house scouted with `spy_ledger`. */
+  readonly scoutedDisasterSeason?: number;
 }
 
 export interface Dynasty {
@@ -108,6 +112,8 @@ export interface Dynasty {
   readonly houseVotes: readonly HouseVoteProposal[];
   readonly isBot: boolean;
   readonly secretBag: DynastySecretBag;
+  /** Unfiled court evidence; secret to the house. */
+  readonly ownEvidence: readonly CourtEvidence[];
 }
 
 export interface Pact {
@@ -206,12 +212,25 @@ export interface WorldState {
   readonly activeAuction: FairAuctionState | null;
   /** Absolute season index of the last called (extra) auction; -1 when none. */
   readonly lastSpecialAuctionSeason: number;
+  /** Syndicate operatives on the streets; each is visible only to its owner. Fees are escrowed. */
+  readonly operatives: readonly SyndicateOperative[];
+  /** Districts with a funded neighbourhood watch this season (public). */
+  readonly districtWatches: readonly DistrictId[];
+  /** Host-only poison records; NEVER exposed by `viewFor`. */
+  readonly secretPoisonings: readonly SecretPoisoning[];
+  /** Public Magistrat court cases (open and recently closed). */
+  readonly courtCases: readonly CourtCase[];
+  readonly vendettas: readonly Vendetta[];
+  /** Escrowed honour-price offers; visible only to the two houses. */
+  readonly wergildProposals: readonly WergildProposal[];
+  /** Chronicle of the last finished years, newest last. */
+  readonly yearFolios: readonly YearFolio[];
 }
 
 /**
  * Conserved total: treasury + dynasty gold + pawn task escrow + house-vote escrow
  * + seat pockets + customer purses + caravan escrows + marriage dowry escrows + pact proposal, collateral, tolling fee
- * and supply-cart escrows + civic prize + auction bid escrow. `hero` mirrors a pawn, so it is not summed.
+ * and supply-cart escrows + civic prize + auction bid escrow + syndicate operative fees + wergild offers. `hero` mirrors a pawn, so it is not summed.
  */
 export function totalWorldGold(world: WorldState): number {
   let total = world.townTreasuryGold;
@@ -233,6 +252,8 @@ export function totalWorldGold(world: WorldState): number {
   for (const pp of world.pactProposals) total += pp.escrowGold;
   for (const p of world.pacts) total += (p.collateralEscrowGold ?? 0) + (p.clause?.kind === "tolling_order" ? p.clause.feeEscrowGold : 0);
   for (const sc of world.supplyCarts) total += sc.escrowGold;
+  for (const op of world.operatives ?? []) total += op.escrowGold;
+  for (const wp of world.wergildProposals ?? []) total += wp.escrowGold;
   return total + (world.civicProject?.rewardEscrowGold ?? 0) + (world.activeAuction?.leadingBidEscrowGold ?? 0);
 }
 

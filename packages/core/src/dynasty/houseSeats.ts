@@ -192,16 +192,20 @@ function withLineage(d: Dynasty): Dynasty {
   return old.ancestors && old.heirlooms ? d : { ...d, ancestors: old.ancestors ?? [], heirlooms: old.heirlooms ?? [] };
 }
 
+function withEvidence(d: Dynasty): Dynasty {
+  return (d as Partial<Dynasty>).ownEvidence ? d : { ...d, ownEvidence: [] };
+}
+
 /** Three-slot yards gain an empty Master Module slot. */
 function withMasterSlot(w: Workshop): Workshop {
   const [a = null, b = null, c = null, d = null] = w.slots;
   return w.slots.length === 4 ? w : { ...w, slots: [a, b, c, d] };
 }
 
-/** Fills older saves with the Magistrat, a dormant civic project, no auction, pawns, empty votes, primary seats, civic standing, homesteads (yards, leases, cellars), the year theme, diplomacy and guild coalitions, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market, caravans marriage proposals, pact proposals and supply carts. */
+/** Fills older saves with the Magistrat, a dormant civic project, no auction, pawns, empty votes, primary seats, civic standing, homesteads (yards, leases, cellars), the year theme, diplomacy and guild coalitions, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market, caravans marriage proposals, pact proposals and supply carts, and the Syndicate, court, vendetta and Year Folio state. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
-  const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map(withLineage).map((d0) => {
+  const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map(withLineage).map(withEvidence).map((d0) => {
     const d = d0 as Dynasty & { pawns?: readonly MemberPawn[]; houseVotes?: readonly HouseVoteProposal[] };
     if (d.pawns && d.houseVotes) return d0;
     const rest = makePawns(d.members, d.hero.position).filter((p) => p.memberId !== d.hero.memberId);
@@ -218,7 +222,7 @@ export function ensureHouseSeats(world: WorldState): WorldState {
     (world as { yearTheme?: YearThemeId }).yearTheme ?? rollYearTheme(world.secret, chronicleYearOf(world.minute));
   const relations = (world as { relations?: readonly HouseRelation[] }).relations ?? [];
   const coalitions = (world as { coalitions?: GuildCoalitions }).coalitions ?? initialCoalitions(dynasties);
-  const sprint04 = world as Partial<Pick<WorldState, "magistrat" | "civicProject" | "activeAuction" | "lastSpecialAuctionSeason" | "pactProposals" | "supplyCarts">>;
+  const sprint04 = world as Partial<WorldState>;
   return ensureWorldHealth({
     ...world, dynasties, tableSeats, workshops, market, caravans, marriageProposals, yearTheme, relations, coalitions,
     magistrat: sprint04.magistrat ?? initialMagistrat({ dynasties, workshops }),
@@ -227,5 +231,12 @@ export function ensureHouseSeats(world: WorldState): WorldState {
     lastSpecialAuctionSeason: sprint04.lastSpecialAuctionSeason ?? -1,
     pactProposals: sprint04.pactProposals ?? [],
     supplyCarts: sprint04.supplyCarts ?? [],
+    operatives: sprint04.operatives ?? [],
+    districtWatches: sprint04.districtWatches ?? [],
+    secretPoisonings: sprint04.secretPoisonings ?? [],
+    courtCases: sprint04.courtCases ?? [],
+    vendettas: sprint04.vendettas ?? [],
+    wergildProposals: sprint04.wergildProposals ?? [],
+    yearFolios: sprint04.yearFolios ?? [],
   });
 }

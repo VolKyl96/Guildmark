@@ -22,6 +22,7 @@ import { rollSeasonDisaster } from "./disaster";
 import { initialCoalitions } from "../politics/coalitions";
 import { openCivicProject } from "../politics/civicProjects";
 import { initialMagistrat } from "../politics/magistrat";
+import { DEFAULT_NIGHT_STAMINA } from "../politics/syndicateIds";
 import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { rollYearTheme } from "./yearThemes";
 import type { Dynasty, Pact, WorldState } from "./types";
@@ -314,8 +315,9 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
     secretBag: {
       smuggledGoods: 0,
       secretPlotTargetId: null,
-      nightStamina: 3 + Math.floor(hiddenRoll(secret, `stamina:${seed.id}`) * 3),
+      nightStamina: DEFAULT_NIGHT_STAMINA,
     },
+    ownEvidence: [],
   };
 }
 
@@ -389,6 +391,13 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     civicProject: null,
     activeAuction: null,
     lastSpecialAuctionSeason: -1,
+    operatives: [],
+    districtWatches: [],
+    secretPoisonings: [],
+    courtCases: [],
+    vendettas: [],
+    wergildProposals: [],
+    yearFolios: [],
   };
   return openCivicProject(withRelationsFromPacts(world, pacts), 0);
 }

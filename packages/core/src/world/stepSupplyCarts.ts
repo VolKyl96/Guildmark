@@ -9,6 +9,7 @@ import { advanceTravel, DEFAULT_WALK_SPEED_PX_PER_MIN, startTravel } from "../na
 import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { activeDecree, PAVED_HIGHWAYS_SPEED } from "../politics/magistrat";
 import { creditHouse, fulfillPact, isActivePact, replacePact } from "../politics/pacts";
+import { hasVendetta } from "../politics/syndicateIds";
 import { isWorkshopShiftMinute } from "../time/clock";
 import { seasonIndexOf } from "./disaster";
 import { plotToPlotRoute } from "./routes";
@@ -41,6 +42,8 @@ function unloadCart(world: WorldState, cart: SupplyCart, back: boolean): WorldSt
 function dispatchCart(world: WorldState, pact: Pact): WorldState {
   const c = pact.clause;
   if (c?.kind !== "supply_route" || world.supplyCarts.some((sc) => sc.pactId === pact.id)) return world;
+  // A blood vendetta freezes contract carts between the feuding houses.
+  if (hasVendetta(world, c.supplierDynastyId, c.buyerDynastyId)) return world;
   const from = world.workshops.find((w) => w.id === c.supplierWorkshopId && w.ownerDynastyId === c.supplierDynastyId);
   const to = world.workshops.find((w) => w.id === c.buyerWorkshopId && w.ownerDynastyId === c.buyerDynastyId);
   const buyer = world.dynasties.find((d) => d.id === c.buyerDynastyId);
@@ -160,7 +163,9 @@ export function stepPactDeadlines(world0: WorldState, world: WorldState): WorldS
     const c = p.clause;
     if (c?.kind === "tolling_order" && world.minute >= c.deadlineMinute) out = breachPact(out, p.id, c.craftsmanDynastyId);
     if (c?.kind !== "supply_route" || !boundary) continue;
-    if (seasonIndexOf(p.sealedAtMinute) < closing && c.deliveredThisSeason < c.minUnitsPerSeason) out = breachPact(out, p.id, c.supplierDynastyId);
+    // A route frozen by a vendetta is not the supplier's default.
+    const frozen = hasVendetta(out, c.supplierDynastyId, c.buyerDynastyId);
+    if (!frozen && seasonIndexOf(p.sealedAtMinute) < closing && c.deliveredThisSeason < c.minUnitsPerSeason) out = breachPact(out, p.id, c.supplierDynastyId);
     else out = replacePact(out, { ...p, clause: { ...c, deliveredThisSeason: 0 } });
   }
   return out;

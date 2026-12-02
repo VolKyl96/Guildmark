@@ -19,7 +19,10 @@ import type { OriginId } from "../economy/guilds";
 import type { MerchantStock, SeasonalOrder, TownMarketState } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
 import type { TravelState, Vec2 } from "../nav/types";
-import type { ActiveTask, DynastySecretBag, HeroTaskKind, Pact, UnrevealedDisaster, WorldPace, WorldSaleEvent } from "../world/types";
+import type { CourtCase, CourtEvidence, SyndicateOperative, Vendetta, WergildProposal } from "../politics/syndicateIds";
+import type { DistrictId } from "../nav/types";
+import type { YearFolio } from "../world/yearFolio";
+import type { ActiveTask, DisasterKind, DynastySecretBag, HeroTaskKind, Pact, UnrevealedDisaster, WorldPace, WorldSaleEvent } from "../world/types";
 
 export interface HeroPawnView {
   readonly memberId: string;
@@ -68,6 +71,18 @@ export interface DynastyView {
   readonly isViewer: boolean;
   /** Populated ONLY for the viewer's own dynasty; `null` for every rival. */
   readonly ownSecretBag: DynastySecretBag | null;
+  /** Unfiled court evidence ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly ownEvidence: readonly CourtEvidence[] | null;
+}
+
+/** A workshop as the viewer sees it: a counterfeit mark is known ONLY to the yard's owner. */
+export type WorkshopView = Omit<Workshop, "counterfeitTargetDynastyId"> & { readonly ownCounterfeitTargetId: string | null };
+
+export interface ScoutedDisaster {
+  readonly season: UnrevealedDisaster["season"];
+  readonly kind: DisasterKind;
+  readonly targetDistrict: DistrictId;
+  readonly strikeMinute: number;
 }
 
 export interface TableSeatView {
@@ -101,7 +116,7 @@ export interface PlayerWorldView {
   readonly pace: WorldPace;
   readonly townTreasuryGold: number;
   readonly dynasties: readonly DynastyView[];
-  readonly workshops: readonly Workshop[];
+  readonly workshops: readonly WorkshopView[];
   readonly market: TownMarketState;
   readonly caravans: readonly CaravanView[];
   readonly customers: readonly TownCustomer[];
@@ -122,4 +137,14 @@ export interface PlayerWorldView {
   /** Leading seat and pocket/chest split ONLY for the leading house; zeroed for everyone else. */
   readonly activeAuction: FairAuctionState | null;
   readonly lastSpecialAuctionSeason: number;
+  /** ONLY the viewer's own Syndicate operatives; empty for spectators and rivals' agents. */
+  readonly ownOperatives: readonly SyndicateOperative[];
+  readonly districtWatches: readonly DistrictId[];
+  readonly courtCases: readonly CourtCase[];
+  readonly vendettas: readonly Vendetta[];
+  /** ONLY offers where the viewer's house is proposer or target. */
+  readonly wergildProposals: readonly WergildProposal[];
+  readonly yearFolios: readonly YearFolio[];
+  /** ONLY for the house that scouted this season's disaster with `spy_ledger`. */
+  readonly scoutedDisaster: ScoutedDisaster | null;
 }

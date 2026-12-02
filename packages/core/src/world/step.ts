@@ -32,6 +32,9 @@ import { expireHouseVotes } from "./houseVotes";
 import { completeDueHeroTasks } from "./tasks";
 import type { Dynasty, WorldState } from "./types";
 import { rollYearTheme } from "./yearThemes";
+import { recordYearFolio } from "./yearFolio";
+import { stepCourt } from "../politics/court";
+import { stepSyndicate } from "../politics/syndicate";
 
 /** Hero gate toll under the default `"normal"` tariff (see `heroGateToll`). */
 export const GATE_TOLL_GOLD = 2;
@@ -129,11 +132,13 @@ function stepDawn(world: WorldState): WorldState {
 function stepOneMinute(world0: WorldState): WorldState {
   let world: WorldState = { ...world0, minute: world0.minute + 1 };
   if (yearOf(world.minute) > yearOf(world0.minute)) {
+    world = recordYearFolio(world0, world);
     world = { ...stepYearLifecycle(world), yearTheme: rollYearTheme(world.secret, chronicleYearOf(world.minute)) };
   }
   if (seasonIndexOf(world.minute) > seasonIndexOf(world0.minute)) {
     world = stepCellarSeason(spoilMerchantStock(stepHomeSeason(world)));
     world = stepCivicSeason(stepMagistratSeason(world), seasonIndexOf(world.minute));
+    world = { ...world, districtWatches: [] };
   }
   if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = stepDawn(world);
   world = expireHouseVotes(world);
@@ -143,6 +148,8 @@ function stepOneMinute(world0: WorldState): WorldState {
   world = stepBots(world);
   world = stepHeroes(world);
   world = stepCaravans(world);
+  world = stepSyndicate(world);
+  world = stepCourt(world);
   world = stepPactDeadlines(world0, stepSupplyCarts(world));
   world = stepWorkshops(world);
   world = stepCustomers(world);

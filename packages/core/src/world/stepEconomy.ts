@@ -221,7 +221,10 @@ function chooseShop(
     if (!owner) continue;
     const route = plotToPlotRoute(c.homePlotId, shop.plotId);
     const whim = hiddenRoll(world.secret, `cust:whim:${c.id}:${shop.kind}:${world.minute}`) * CUSTOMER_WHIM_SCORE;
-    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season, world.yearTheme, statuteFor(world, shop.kind), boycotts.get(owner.id)) + whim;
+    // A counterfeit mark shows the impersonated house's higher Guildmark until an inspection exposes it.
+    const fake = shop.counterfeitTargetDynastyId === undefined ? undefined : owners.get(shop.counterfeitTargetDynastyId);
+    const shown = fake && fake.guildmarkRank > owner.guildmarkRank ? { ...owner, guildmarkRank: fake.guildmarkRank } : owner;
+    const s = scoreShop(shop, shown, c.stratum, route.totalLengthPx, season, world.yearTheme, statuteFor(world, shop.kind), boycotts.get(owner.id)) + whim;
     if (s > bestScore) {
       bestScore = s;
       best = shop;

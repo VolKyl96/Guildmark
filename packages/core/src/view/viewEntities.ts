@@ -12,7 +12,8 @@ import type { MerchantStock } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
 import type { Vec2 } from "../nav/types";
 import type { ActiveTask, Dynasty, HeroPawn, Pact } from "../world/types";
-import type { CaravanView, DynastyView, HeroPawnView } from "./types";
+import type { CaravanView, DynastyView, HeroPawnView, WorkshopView } from "./types";
+import { viewEvidence } from "./viewSyndicate";
 
 export function viewVec(v: Vec2): Vec2 {
   return { x: v.x, y: v.y };
@@ -198,12 +199,14 @@ export function viewDynasty(d: Dynasty, viewerDynastyId: string | null): Dynasty
           smuggledGoods: d.secretBag.smuggledGoods,
           secretPlotTargetId: d.secretBag.secretPlotTargetId,
           nightStamina: d.secretBag.nightStamina,
+          ...(d.secretBag.scoutedDisasterSeason !== undefined ? { scoutedDisasterSeason: d.secretBag.scoutedDisasterSeason } : {}),
         }
       : null,
+    ownEvidence: own ? d.ownEvidence.map(viewEvidence) : null,
   };
 }
 
-export function viewWorkshop(w: Workshop): Workshop {
+export function viewWorkshop(w: Workshop, viewerDynastyId: string | null): WorkshopView {
   return {
     id: w.id,
     plotId: w.plotId,
@@ -222,6 +225,7 @@ export function viewWorkshop(w: Workshop): Workshop {
     visualState: w.visualState,
     lastSaleMinute: w.lastSaleMinute,
     lastSaleAmountGold: w.lastSaleAmountGold,
+    ownCounterfeitTargetId: viewerDynastyId !== null && w.ownerDynastyId === viewerDynastyId ? (w.counterfeitTargetDynastyId ?? null) : null,
   };
 }
 

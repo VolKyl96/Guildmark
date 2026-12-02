@@ -40,6 +40,7 @@ export class StageScene extends Container {
     this.sorted.setSeason(season);
     this.weather.setSeason(season);
     this.sorted.sync(view);
+    this.night.setWatch(view.magistrat.patrolDistrict, view.districtWatches);
   }
 
   setLocale(locale: Locale): void {

@@ -591,6 +591,35 @@ describe("SavedWorldSchema with smart pacts", () => {
   });
 });
 
+describe("SavedWorldSchema with the Syndicate and court", () => {
+  it("accepts operatives, evidence, cases, vendettas, wergild offers and folios; rejects forged escrows", () => {
+    const base = createInitialWorld({ secret: SECRET });
+    const day = { ...base, minute: 1440 + 9 * 60 };
+    const spying = applyPlayerCommand(day, PLAYER_DYNASTY_ID, { type: "launchSyndicateOp", opKind: "spy_ledger", approachRoute: "mill_bridge", targetDynastyId: "dyn_bruno" });
+    const feud: WorldState = { ...spying, vendettas: [{ id: "vd:1:0", aggrievedDynastyId: "dyn_bruno", culpritDynastyId: PLAYER_DYNASTY_ID, startedAtMinute: 1 }] };
+    const offered = applyPlayerCommand(feud, PLAYER_DYNASTY_ID, { type: "proposeWergild", vendettaId: "vd:1:0", goldOffered: 30 });
+    const ev = { id: "ev:1:0", kind: "counterfeit_mark", culpritDynastyId: PLAYER_DYNASTY_ID, victimDynastyId: "dyn_bruno", fineGold: 60, issuedAtMinute: 1 } as const;
+    const full: WorldState = {
+      ...offered,
+      dynasties: offered.dynasties.map((d) => (d.id === "dyn_bruno" ? { ...d, ownEvidence: [ev] } : d)),
+      workshops: offered.workshops.map((w) => (w.id === "wk_mill_bakery" ? { ...w, counterfeitTargetDynastyId: "dyn_bruno" } : w)),
+      secretPoisonings: [{ memberId: "m1", victimDynastyId: "dyn_holtz", poisonedByDynastyId: PLAYER_DYNASTY_ID, minute: 1 }],
+      districtWatches: ["mill_valley"],
+    };
+    expect(full.operatives).toHaveLength(1);
+    expect(full.wergildProposals).toHaveLength(1);
+    const parsed = SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(full)));
+    expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues.slice(0, 3))).toBe(true);
+    const forged = [
+      { ...full, operatives: full.operatives.map((op) => ({ ...op, escrowGold: 9999 })) },
+      { ...full, wergildProposals: full.wergildProposals.map((wp) => ({ ...wp, escrowGold: -1 })) },
+      { ...full, dynasties: full.dynasties.map((d) => ({ ...d, ownEvidence: [{ ...ev, fineGold: 1e9 }] })) },
+      { ...full, workshops: full.workshops.map((w) => ({ ...w, counterfeitTargetDynastyId: "__proto__!" })) },
+    ];
+    for (const f of forged) expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(f))).success).toBe(false);
+  });
+});
+
 describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () => {
   it("round-trips yards, leases, cellars, a tradition vote and the year theme; loads Sprint 02 homesteads", async () => {
     const store = new SaveStore(path.join(tmp, "s03"));
