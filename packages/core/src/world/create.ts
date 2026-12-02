@@ -397,6 +397,7 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     courtCases: [],
     vendettas: [],
     wergildProposals: [],
+    activeScene: null,
     yearFolios: [],
   };
   return openCivicProject(withRelationsFromPacts(world, pacts), 0);

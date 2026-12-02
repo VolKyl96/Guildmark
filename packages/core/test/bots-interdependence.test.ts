@@ -87,16 +87,17 @@ describe("closed supply & treasury loops", () => {
 describe("guild bots", () => {
   it("never decide from the host secret, rival secret bags or the hidden disaster", () => {
     const base = stepWorld(createInitialWorld({ secret: SECRET }), 300);
-    const masked = {
+    // A bot may read its OWN secret bag (Raven fences her smuggled bales); every rival's is scrambled.
+    const masked = (id: string) => ({
       ...base,
       secret: base.secret ^ 0x5a5a5a5a,
       unrevealedDisaster: { ...base.unrevealedDisaster, targetDistrict: "upper_terrace" as const, strikeMinute: 1 },
-      dynasties: base.dynasties.map((d) => ({ ...d, secretBag: { smuggledGoods: 9, secretPlotTargetId: "x", nightStamina: 0 } })),
-    };
+      dynasties: base.dynasties.map((d) => (d.id === id ? d : { ...d, secretBag: { smuggledGoods: 9, secretPlotTargetId: "x", nightStamina: 0 } })),
+    });
     const publicPart = (w: WorldState) =>
       JSON.stringify({ d: w.dynasties.map(({ secretBag: _s, ...d }) => d), w: w.workshops, c: w.caravans, t: w.townTreasuryGold });
     for (const id of ["dyn_holtz", "dyn_bruno", "dyn_goldscale", "dyn_raven", "dyn_erasmus"]) {
-      expect(publicPart(runBotTurn(masked, id))).toBe(publicPart(runBotTurn(base, id)));
+      expect(publicPart(runBotTurn(masked(id), id))).toBe(publicPart(runBotTurn(base, id)));
     }
   });
 

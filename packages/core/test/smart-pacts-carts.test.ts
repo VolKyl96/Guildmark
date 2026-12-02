@@ -84,7 +84,7 @@ describe("supply_route carts", () => {
     while (w.minute <= SEASON_MINUTES * 2 + 60) {
       w = stepWorld(w, 60);
       expect(totalWorldGold(w)).toBe(total);
-      carts = Math.max(carts, w.supplyCarts.length);
+      carts = Math.max(carts, w.supplyCarts.filter((c) => c.pactId === pact.id).length);
     }
     expect(carts).toBe(1);
     expect(pactOf(w, pact.id).status).toBe("sealed");

@@ -4,6 +4,7 @@ import { MAX_CELLAR_UNITS } from "../economy/cellars";
 import { GUILD_STATUTE_IDS } from "../politics/coalitions";
 import { CIVIC_PILLAR_KEYS } from "../politics/civicProjects";
 import { DISTRICT_IDS, GATE_TARIFF_IDS, MAGISTRAT_OFFICE_IDS, TOWN_DECREE_IDS } from "../politics/magistrat";
+import { BOOK_SCENE_KINDS, SCENE_MAX_STAKE_GOLD, SCENE_MOVES } from "../world/sceneIds";
 import { APPROACH_ROUTES, COURT_VERDICTS, MAX_WERGILD_GOLD, SYNDICATE_OP_KINDS } from "../politics/syndicateIds";
 import {
   CellarGoodIdSchema,
@@ -170,4 +171,25 @@ export const ProposeWergildCommandSchema = z
   .strict();
 export const RespondWergildCommandSchema = z
   .object({ type: z.literal("respondWergild"), proposalId: SafeIdSchema, accept: z.boolean() })
+  .strict();
+
+/** Book of Hours scenes: membership, sides and phases are cross-checked in `world/scenes.ts`. */
+export const BookSceneKindSchema = z.enum(BOOK_SCENE_KINDS);
+export const SceneMoveIdSchema = z.enum(SCENE_MOVES);
+export const OpenBookSceneCommandSchema = z
+  .object({
+    type: z.literal("openBookScene"),
+    kind: BookSceneKindSchema,
+    teamSize: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    stakeGold: z.number().finite().int().min(0).max(SCENE_MAX_STAKE_GOLD),
+    opponentDynastyId: SafeIdSchema.optional(),
+    memberId: SafeIdSchema.optional(),
+  })
+  .strict();
+export const JoinBookSceneCommandSchema = z
+  .object({ type: z.literal("joinBookScene"), sceneId: SafeIdSchema, side: z.enum(["A", "B"]), memberId: SafeIdSchema.optional() })
+  .strict();
+export const CancelBookSceneCommandSchema = z.object({ type: z.literal("cancelBookScene"), sceneId: SafeIdSchema }).strict();
+export const ChooseSceneMoveCommandSchema = z
+  .object({ type: z.literal("chooseSceneMove"), sceneId: SafeIdSchema, move: SceneMoveIdSchema, memberId: SafeIdSchema.optional() })
   .strict();

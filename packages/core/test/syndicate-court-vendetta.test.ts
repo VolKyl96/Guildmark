@@ -208,7 +208,8 @@ describe("counterfeit marks, inspection and the Magistrat court", () => {
     const judged = applyPlayerCommand(filed, GOLDSCALE, { type: "voteCourtCase", caseId: filed.courtCases[0].id, verdict: "guilty" });
     expect(house(judged, PLAYER).gold).toBe(0);
     expect(house(judged, BRUNO).gold).toBe(house(filed, BRUNO).gold + 7);
-    const lapsed = stepWorld(filed, 181);
+    // No bot sits on the bench while the clock runs out.
+    const lapsed = stepWorld({ ...filed, dynasties: filed.dynasties.map((d) => ({ ...d, isBot: false })) }, 181);
     expect(lapsed.courtCases[0].status).toBe("dismissed");
     expect(lapsed.vendettas).toHaveLength(1);
   });

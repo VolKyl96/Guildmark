@@ -14,7 +14,7 @@ import {
   viewWorkshop,
 } from "./viewEntities";
 
-import { viewAuction, viewCivicProject, viewMagistrat } from "./viewPolitics";
+import { viewAuction, viewBookScene, viewCivicProject, viewMagistrat } from "./viewPolitics";
 import { viewCourtCase, viewOwnOperatives, viewScoutedDisaster, viewVendetta, viewWergildProposals, viewYearFolio } from "./viewSyndicate";
 
 export * from "./types";
@@ -23,7 +23,7 @@ export * from "./types";
  * Explicit-allowlist projection of the world for one seat or dynasty id (or a spectator when `null`).
  * Co-owners of a house share its secrets; NEVER includes `world.secret`, unrevealed
  * disasters, or rival secret bags / task escrow / house votes / pockets / other houses' marriage proposals,
- * operatives, evidence, counterfeit marks, wergild offers or scouted disasters; poison records never leave the host.
+ * operatives, evidence, counterfeit marks, wergild offers, scouted disasters or current-round scene moves; poison records never leave the host.
  */
 export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null): PlayerWorldView {
   const dis = world.unrevealedDisaster;
@@ -96,5 +96,6 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
     wergildProposals: viewWergildProposals(world, viewerDynastyId),
     yearFolios: world.yearFolios.map(viewYearFolio),
     scoutedDisaster: viewScoutedDisaster(world, viewerDynastyId),
+    activeScene: viewBookScene(world.activeScene, viewerDynastyId),
   };
 }

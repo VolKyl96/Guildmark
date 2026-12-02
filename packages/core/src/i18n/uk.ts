@@ -34,6 +34,7 @@ export const BASE_UK_MESSAGES: Record<Exclude<I18nKey, PoliticsKey>, string> = {
   "condition.rested": "Відпочилість",
   "condition.cherished": "Родинне Тепло",
   "condition.blessed": "Благословення",
+  "condition.battle_scar": "Бойовий Шрам",
   "health.health": "Здоров'я",
   "health.energy": "Бадьорість",
   "health.heal": "Лікуватися в Аптеці",

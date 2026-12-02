@@ -36,6 +36,8 @@ const FOUND = { type: "foundWorkshop", plotId: "ws_vacant_upper", kind: "farmste
 
 const world = (seats: 1 | 2 = 1) => createInitialWorld({ secret: SECRET, playerHouseSeatCount: seats });
 const dyn = (w: WorldState, id: string) => w.dynasties.find((d) => d.id === id)!;
+/** No house is bot-driven, so no bot joins the bidding while the clock runs. */
+const quiet = (w: WorldState): WorldState => ({ ...w, dynasties: w.dynasties.map((d) => ({ ...d, isBot: false })) });
 const seat = (w: WorldState, id: string) => w.tableSeats.find((s) => s.seatId === id)!;
 const patchDyn = (w: WorldState, id: string, patch: Partial<Dynasty>): WorldState => ({
   ...w,
@@ -262,7 +264,7 @@ describe("Fair Blitz Auctions", () => {
   });
 
   it("extends the hammer to 10 minutes on a bid in the final 8 and pays the treasury at the hammer", () => {
-    let w = openFairAuction(world());
+    let w = openFairAuction(quiet(world()));
     const a = w.activeAuction!;
     w = stepWorld(w, AUCTION_DURATION_MINUTES - 6);
     w = applyPlayerCommand(w, "dyn_goldscale", { type: "placeAuctionBid", auctionId: a.id, bidGold: 40 });
@@ -278,7 +280,7 @@ describe("Fair Blitz Auctions", () => {
 
   it("grants all four lots to the winner", () => {
     const win = (lotKind: AuctionLotKind, goodId: "ore" | "wool" | "tools" | null, units: number, who = "dyn_bruno") => {
-      const w0 = openFairAuction(world());
+      const w0 = openFairAuction(quiet(world()));
       const w1: WorldState = { ...w0, activeAuction: { ...w0.activeAuction!, lotKind, goodId, units } };
       const w2 = applyPlayerCommand(w1, who, { type: "placeAuctionBid", auctionId: w1.activeAuction!.id, bidGold: 30 });
       const total0 = totalWorldGold(w2);

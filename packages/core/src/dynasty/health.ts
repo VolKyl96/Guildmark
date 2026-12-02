@@ -14,7 +14,7 @@ export type ConditionId =
   | "tired" | "exhausted"
   | "fever" | "flux" | "chill" | "poisoned"
   | "bruised" | "wounded"
-  | "rested" | "cherished" | "blessed";
+  | "rested" | "cherished" | "blessed" | "battle_scar";
 export type ConditionCategory = "fatigue" | "illness" | "injury" | "boon";
 
 export interface ConditionDefinition {
@@ -65,6 +65,7 @@ export const CONDITION_DEFS: Readonly<Record<ConditionId, ConditionDefinition>> 
   wounded: def("wounded", "injury", m("Рана", "Wounded"), m("Відкрита рана, що потребує догляду.", "An open wound that needs care."), [-2, -6, 0.5, 0.2, 16]),
   rested: def("rested", "boon", m("Відпочилість", "Rested"), m("Міцний сон біля домашнього вогнища.", "Sound sleep by the home hearth."), [1, 3, 1.1, 0, 0]),
   cherished: def("cherished", "boon", m("Родинне Тепло", "Cherished"), m("Турбота родини додає сил.", "The family's care lends strength."), [1, 4, 1.1, 0, 0]),
+  battle_scar: def("battle_scar", "boon", m("Бойовий Шрам", "Battle Scar"), m("Шрам чесного поєдинку: більше витривалості й певна рука.", "The scar of an honour duel: more stamina and a steady hand."), [1, 0, 1, 0, 0]),
   blessed: def("blessed", "boon", m("Благословення", "Blessed"), m("Молитва зміцнює дух.", "Prayer steadies the spirit."), [1, 0, 1.1, 0, 0]),
 };
 export const CONDITION_IDS = Object.keys(CONDITION_DEFS) as readonly ConditionId[];

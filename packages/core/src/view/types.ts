@@ -22,6 +22,7 @@ import type { TravelState, Vec2 } from "../nav/types";
 import type { CourtCase, CourtEvidence, SyndicateOperative, Vendetta, WergildProposal } from "../politics/syndicateIds";
 import type { DistrictId } from "../nav/types";
 import type { YearFolio } from "../world/yearFolio";
+import type { BookSceneState, SceneMoveId } from "../world/sceneIds";
 import type { ActiveTask, DisasterKind, DynastySecretBag, HeroTaskKind, Pact, UnrevealedDisaster, WorldPace, WorldSaleEvent } from "../world/types";
 
 export interface HeroPawnView {
@@ -83,6 +84,12 @@ export interface ScoutedDisaster {
   readonly kind: DisasterKind;
   readonly targetDistrict: DistrictId;
   readonly strikeMinute: number;
+}
+
+/** A scene without host-only `committedMoves`: the viewer sees its own house's picks and who has locked in. */
+export interface BookSceneView extends Omit<BookSceneState, "committedMoves"> {
+  readonly ownCommittedMoves: Readonly<Record<string, SceneMoveId>>;
+  readonly committedSeatKeys: readonly string[];
 }
 
 export interface TableSeatView {
@@ -147,4 +154,6 @@ export interface PlayerWorldView {
   readonly yearFolios: readonly YearFolio[];
   /** ONLY for the house that scouted this season's disaster with `spy_ledger`. */
   readonly scoutedDisaster: ScoutedDisaster | null;
+  /** Rival moves of the current round are masked until it resolves. */
+  readonly activeScene: BookSceneView | null;
 }

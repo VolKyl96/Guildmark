@@ -23,6 +23,7 @@ import type { PactClause, PactProposal } from "../politics/pacts";
 import type { GoodId } from "../economy/goods";
 import type { CourtCase, CourtEvidence, SecretPoisoning, SyndicateOperative, Vendetta, WergildProposal } from "../politics/syndicateIds";
 import type { YearFolio } from "./yearFolio";
+import type { BookSceneState } from "./sceneIds";
 
 /** Sprint 01 deeds: no travel requirement. */
 export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth"] as const;
@@ -225,12 +226,14 @@ export interface WorldState {
   readonly wergildProposals: readonly WergildProposal[];
   /** Chronicle of the last finished years, newest last. */
   readonly yearFolios: readonly YearFolio[];
+  /** Current (or last resolved) Book of Hours scene; its stake escrow is conserved gold. */
+  readonly activeScene: BookSceneState | null;
 }
 
 /**
  * Conserved total: treasury + dynasty gold + pawn task escrow + house-vote escrow
  * + seat pockets + customer purses + caravan escrows + marriage dowry escrows + pact proposal, collateral, tolling fee
- * and supply-cart escrows + civic prize + auction bid escrow + syndicate operative fees + wergild offers. `hero` mirrors a pawn, so it is not summed.
+ * and supply-cart escrows + civic prize + auction bid escrow + syndicate operative fees + wergild offers + Book of Hours scene stakes. `hero` mirrors a pawn, so it is not summed.
  */
 export function totalWorldGold(world: WorldState): number {
   let total = world.townTreasuryGold;
@@ -254,7 +257,7 @@ export function totalWorldGold(world: WorldState): number {
   for (const sc of world.supplyCarts) total += sc.escrowGold;
   for (const op of world.operatives ?? []) total += op.escrowGold;
   for (const wp of world.wergildProposals ?? []) total += wp.escrowGold;
-  return total + (world.civicProject?.rewardEscrowGold ?? 0) + (world.activeAuction?.leadingBidEscrowGold ?? 0);
+  return total + (world.civicProject?.rewardEscrowGold ?? 0) + (world.activeAuction?.leadingBidEscrowGold ?? 0) + (world.activeScene?.stakeEscrowGold ?? 0);
 }
 
 export function findDynasty(world: WorldState, id: string): Dynasty | null {

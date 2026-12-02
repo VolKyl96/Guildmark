@@ -31,6 +31,7 @@ import {
   ProposePactCommandSchema, RespondPactCommandSchema, CancelPactProposalCommandSchema,
   LaunchSyndicateOpCommandSchema, FundDistrictWatchCommandSchema, SellSmuggledGoodsCommandSchema, InspectWorkshopCommandSchema,
   FileCourtCaseCommandSchema, VoteCourtCaseCommandSchema, ProposeWergildCommandSchema, RespondWergildCommandSchema,
+  OpenBookSceneCommandSchema, JoinBookSceneCommandSchema, CancelBookSceneCommandSchema, ChooseSceneMoveCommandSchema,
 } from "./politicsSchemas";
 
 export * from "./primitives";
@@ -191,6 +192,10 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   VoteCourtCaseCommandSchema,
   ProposeWergildCommandSchema,
   RespondWergildCommandSchema,
+  OpenBookSceneCommandSchema,
+  JoinBookSceneCommandSchema,
+  CancelBookSceneCommandSchema,
+  ChooseSceneMoveCommandSchema,
 ]);
 export type ClientCommand = z.infer<typeof ClientCommandSchema>;
 

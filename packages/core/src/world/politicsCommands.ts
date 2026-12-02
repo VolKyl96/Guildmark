@@ -9,6 +9,7 @@ import { withdrawPactProposal } from "../politics/pacts";
 import { fileCourtCase, inspectWorkshop, proposeWergild, respondWergild, voteCourtCase } from "../politics/court";
 import { fundDistrictWatch, launchSyndicateOp, sellSmuggledGoods } from "../politics/syndicate";
 import { humanSeatCount, VOTE_GOLD_THRESHOLD } from "../dynasty/houseSeats";
+import { cancelBookScene, chooseSceneMove, joinBookScene, openBookScene } from "./scenes";
 import type { WorldState } from "./types";
 
 /** Already-validated command from a resolved actor; unknown or rejected commands return the SAME world. */
@@ -64,6 +65,16 @@ export function applyPoliticsCommand(world: WorldState, resolved: ResolvedActor,
       return proposeWergild(world, actor, cmd.vendettaId, cmd.goldOffered);
     case "respondWergild":
       return respondWergild(world, actor, cmd.proposalId, cmd.accept);
+    case "openBookScene": {
+      const { type: _type, ...order } = cmd;
+      return openBookScene(world, resolved, order);
+    }
+    case "joinBookScene":
+      return joinBookScene(world, resolved, cmd.sceneId, cmd.side, cmd.memberId);
+    case "cancelBookScene":
+      return cancelBookScene(world, resolved, cmd.sceneId);
+    case "chooseSceneMove":
+      return chooseSceneMove(world, resolved, cmd.sceneId, cmd.move, cmd.memberId);
     default:
       return world;
   }

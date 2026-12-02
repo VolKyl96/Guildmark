@@ -202,7 +202,7 @@ function withMasterSlot(w: Workshop): Workshop {
   return w.slots.length === 4 ? w : { ...w, slots: [a, b, c, d] };
 }
 
-/** Fills older saves with the Magistrat, a dormant civic project, no auction, pawns, empty votes, primary seats, civic standing, homesteads (yards, leases, cellars), the year theme, diplomacy and guild coalitions, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market, caravans marriage proposals, pact proposals and supply carts, and the Syndicate, court, vendetta and Year Folio state. */
+/** Fills older saves with the Magistrat, a dormant civic project, no auction, pawns, empty votes, primary seats, civic standing, homesteads (yards, leases, cellars), the year theme, diplomacy and guild coalitions, member health, Guildmark and merchant fields, ancestors and heirlooms, 4-slot yards, the market, caravans marriage proposals, pact proposals and supply carts, the Syndicate, court, vendetta and Year Folio state, and the Book of Hours scene. */
 export function ensureHouseSeats(world: WorldState): WorldState {
   const legacy = world as WorldState & { tableSeats?: readonly TableSeat[] };
   const dynasties = world.dynasties.map(withCivicStanding).map(withHomestead).map(withTrade).map(withLineage).map(withEvidence).map((d0) => {
@@ -238,5 +238,6 @@ export function ensureHouseSeats(world: WorldState): WorldState {
     vendettas: sprint04.vendettas ?? [],
     wergildProposals: sprint04.wergildProposals ?? [],
     yearFolios: sprint04.yearFolios ?? [],
+    activeScene: sprint04.activeScene ?? null,
   });
 }

@@ -99,17 +99,17 @@
 - `src/protocol/politicsSchemas.ts`, `src/view/viewFor.ts`, `src/i18n/ukPolitics.ts`, `src/i18n/enPolitics.ts`
 - `test/scenes-and-bots-s04.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Реалізувати `src/world/scenes.ts` із підтримкою **соло, PvP та командних форматів `1v1`, `2v2`, `3v3` (`sideA` vs `sideB`)**:
+- [x] **Крок 1:** Реалізувати `src/world/scenes.ts` із підтримкою **соло, PvP та командних форматів `1v1`, `2v2`, `3v3` (`sideA` vs `sideB`)**:
   - 5 ілюмінованих сцен (`"tavern_dice" | "tafl_board" | "public_disputation" | "archery_tourney" | "honor_duel"`).
   - Команди `openBookScene`, `joinBookScene`, `cancelBookScene`, `chooseSceneMove` із повним ескроу ставок кожного учасника (`stakeEscrowGold` у `totalWorldGold`).
   - **Одночасний таємний хід (`simultaneous hidden commit`):** у `viewFor` обраний у поточному раунді прийом учасників чужої команди маскується (`moveCommitted: true`, без назви прийому) до завершення раунду; напарники в `2v2 / 3v3` отримують бонус синергії за взаємодоповнювальні прийоми.
-- [ ] **Крок 2:** Навчити 5 характерних ботів у `src/bots/politicsBot.ts` жити всіма механіками Спринта 04:
+- [x] **Крок 2:** Навчити 5 характерних ботів у `src/bots/politicsBot.ts` жити всіма механіками Спринта 04:
   - *Еразм Справедливий* балотується в Народні Старшини, проводить інспекції фальшивих клейм і будує Толоку;
   - *Мартін Золота Вага* торгується на 25-сек Бліц-Аукціонах та видає позики/контракти;
   - *Гольц* і *Бруно* скріплюють прямі маршрути возів `supply_route` і тримають сезонну квоту;
   - *Вдова Рейвен* веде операції Синдикату та продає ліки в Аптеці; боти приймають виклики у Міні-Сцени й голосують у Магістраті та Суді.
-- [ ] **Крок 3:** Прогнати 2-річну симуляцію `pnpm balance:sim` і тести `test/scenes-and-bots-s04.test.ts` (PvP `1v1` і командні `2v2/3v3` сцени без витоку ходів у `viewFor`, детермінізм на 2 роки, здорова `townTreasuryGold`, нуль витоків золота).
-- [ ] **Крок 4:** Коміт `feat(core): add 1v1/2v2/3v3 PvP & co-op Book of Hours scenes and Sprint 04 bot AI`.
+- [x] **Крок 3:** Прогнати 2-річну симуляцію `pnpm balance:sim` і тести `test/scenes-and-bots-s04.test.ts` (PvP `1v1` і командні `2v2/3v3` сцени без витоку ходів у `viewFor`, детермінізм на 2 роки, здорова `townTreasuryGold`, нуль витоків золота).
+- [x] **Крок 4:** Коміт `feat(core): add 1v1/2v2/3v3 PvP & co-op Book of Hours scenes and Sprint 04 bot AI`.
 
 ---
 

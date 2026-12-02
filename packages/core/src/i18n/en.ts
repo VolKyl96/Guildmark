@@ -33,6 +33,7 @@ export const BASE_EN_MESSAGES = {
   "condition.rested": "Rested",
   "condition.cherished": "Cherished",
   "condition.blessed": "Blessed",
+  "condition.battle_scar": "Battle Scar",
   "health.health": "Health",
   "health.energy": "Vigour",
   "health.heal": "Treat at the Apothecary",
