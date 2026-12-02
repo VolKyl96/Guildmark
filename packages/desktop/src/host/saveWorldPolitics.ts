@@ -1,9 +1,9 @@
 import { z } from "zod";
 import {
   AUCTION_LOT_KINDS, CIVIC_PILLAR_KEYS, CIVIC_PROJECT_KINDS, DISTRICT_IDS, GATE_TARIFF_IDS,
-  GoodIdSchema, MAGISTRAT_OFFICE_IDS, SafeIdSchema, TOWN_DECREE_IDS, type MagistratOfficeId,
+  GoodIdSchema, MAGISTRAT_OFFICE_IDS, MAX_PACT_COLLATERAL_GOLD, PACT_CLAUSE_KINDS, SUPPLY_CART_MAX_UNITS, SafeIdSchema, TOWN_DECREE_IDS, type MagistratOfficeId,
 } from "@guildmark/core";
-import { MinuteValue } from "./saveWorldParts";
+import { MinuteValue, SavedPoint, SavedTravel } from "./saveWorldParts";
 
 /** Sprint 04 town politics; every field is optional on the world so Sprint 03 saves still load. */
 const Gold = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -57,3 +57,35 @@ export const SavedAuction = z
   })
   .strict()
   .refine((a) => a.leadingBidEscrowGold === a.leadingFromPocketGold + a.leadingFromChestGold, "escrow split mismatch");
+
+/** Open pact offers: the tick loop refunds their escrows, so malformed ones must not load. */
+export const SavedPactProposal = z
+  .object({
+    id: SafeIdSchema,
+    proposerDynastyId: SafeIdSchema,
+    targetDynastyId: SafeIdSchema,
+    clause: z.object({ kind: z.enum(PACT_CLAUSE_KINDS) }).passthrough(),
+    collateralGold: z.number().finite().int().min(0).max(MAX_PACT_COLLATERAL_GOLD),
+    escrowGold: Gold,
+    escrowInputGood: GoodIdSchema.optional(),
+    escrowInputUnits: z.number().finite().int().min(0).max(8),
+    createdAtMinute: MinuteValue,
+    expiresAtMinute: MinuteValue,
+  })
+  .strict();
+
+export const SavedSupplyCart = z
+  .object({
+    id: SafeIdSchema,
+    pactId: SafeIdSchema,
+    supplierDynastyId: SafeIdSchema,
+    buyerDynastyId: SafeIdSchema,
+    fromWorkshopId: SafeIdSchema,
+    toWorkshopId: SafeIdSchema,
+    goodId: GoodIdSchema,
+    units: z.number().finite().int().min(1).max(SUPPLY_CART_MAX_UNITS),
+    escrowGold: Gold,
+    position: SavedPoint,
+    travel: SavedTravel,
+  })
+  .strict();

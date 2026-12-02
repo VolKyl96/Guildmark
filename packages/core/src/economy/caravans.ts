@@ -89,6 +89,8 @@ export interface CaravanSpreadInput {
   readonly discountPct?: number;
   /** Customs tariff of the Magistrat (default `"normal"`). */
   readonly gateTariff?: GateTariffId;
+  /** Riding in a `caravan_convoy` pact halves the armed guard's hire. */
+  readonly convoy?: boolean;
 }
 
 export interface CaravanSpreadQuote {
@@ -109,7 +111,7 @@ export function quoteCaravanSpread(q: CaravanSpreadInput): CaravanSpreadQuote {
     Math.round(q.units * marketBuyPriceGold(q.market, q.cargoGood, q.season) * (1 - (q.discountPct ?? 0) / 100))
   );
   const freightGold = 4 + city.daysAbroad * 2;
-  const guardGold = q.armedGuard ? city.guardCostGold : 0;
+  const guardGold = q.armedGuard ? (q.convoy ? Math.floor(city.guardCostGold / 2) : city.guardCostGold) : 0;
   const gateTollGold = tariffCaravanToll(CARAVAN_GATE_TOLL_GOLD, q.gateTariff);
   const totalOutlayGold = cargoCostGold + freightGold + gateTollGold + guardGold;
   const mult = city.dearExports.includes(q.cargoGood) ? city.exportMultiplier : city.otherMultiplier;

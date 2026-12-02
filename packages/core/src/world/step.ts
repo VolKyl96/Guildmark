@@ -25,6 +25,8 @@ import {
 import { rollSeasonDisaster, seasonIndexOf } from "./disaster";
 import { plotDistrict } from "./routes";
 import { stepCaravans } from "./stepCaravans";
+import { stepPactDeadlines, stepSupplyCarts } from "./stepSupplyCarts";
+import { expirePactProposals } from "../politics/pacts";
 import { payDawnStipends, stepCustomers, stepDawnTithes, stepWorkshops } from "./stepEconomy";
 import { expireHouseVotes } from "./houseVotes";
 import { completeDueHeroTasks } from "./tasks";
@@ -136,10 +138,12 @@ function stepOneMinute(world0: WorldState): WorldState {
   if (minuteOfDay(world.minute) === DAY_START_MINUTE) world = stepDawn(world);
   world = expireHouseVotes(world);
   world = expireMarriageProposals(world);
+  world = expirePactProposals(world);
   world = completeDueHeroTasks(world);
   world = stepBots(world);
   world = stepHeroes(world);
   world = stepCaravans(world);
+  world = stepPactDeadlines(world0, stepSupplyCarts(world));
   world = stepWorkshops(world);
   world = stepCustomers(world);
   world = stepDisaster(world);

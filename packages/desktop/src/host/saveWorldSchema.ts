@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, SafeIdSchema, SEASONS } from "@guildmark/core";
-import { SavedAuction, SavedCivicProject, SavedMagistrat } from "./saveWorldPolitics";
+import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS } from "@guildmark/core";
+import { SavedAuction, SavedCivicProject, SavedMagistrat, SavedPactProposal, SavedSupplyCart } from "./saveWorldPolitics";
 import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, goodShape, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
 
 
@@ -98,5 +98,7 @@ export const SavedWorldSchema = z
     civicProject: SavedCivicProject.nullable().optional(),
     activeAuction: SavedAuction.nullable().optional(),
     lastSpecialAuctionSeason: z.number().finite().int().min(-1).max(Number.MAX_SAFE_INTEGER).optional(),
+    pactProposals: z.array(SavedPactProposal).max(MAX_OPEN_PACT_PROPOSALS * 16).optional(),
+    supplyCarts: z.array(SavedSupplyCart).max(MAX_ENTITIES).optional(),
   })
   .strict();

@@ -2,6 +2,8 @@ import type { HomesteadState } from "../dynasty/homestead";
 import type { HouseVoteProposal } from "../dynasty/houseSeats";
 import type { HeirloomId } from "../dynasty/heirlooms";
 import type { MarriageProposal } from "../dynasty/marriage";
+import type { PactProposal } from "../politics/pacts";
+import type { SupplyCart } from "../world/types";
 import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
 import type { CaravanExpedition } from "../economy/caravans";
 import type { AgedCellarBatch } from "../economy/cellars";
@@ -106,6 +108,10 @@ export interface PlayerWorldView {
   readonly pacts: readonly Pact[];
   /** ONLY proposals where the viewer's house is proposer or target; empty for spectators. */
   readonly marriageProposals: readonly MarriageProposal[];
+  /** ONLY pact offers where the viewer's house is proposer or target; empty for spectators. */
+  readonly pactProposals: readonly PactProposal[];
+  /** Contract carts are in plain sight on the street. */
+  readonly supplyCarts: readonly SupplyCart[];
   readonly recentSales: readonly WorldSaleEvent[];
   readonly revealedDisaster: UnrevealedDisaster | null;
   readonly yearTheme: YearThemeId;

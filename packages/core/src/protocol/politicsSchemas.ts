@@ -7,6 +7,7 @@ import { DISTRICT_IDS, GATE_TARIFF_IDS, MAGISTRAT_OFFICE_IDS, TOWN_DECREE_IDS } 
 import {
   CellarGoodIdSchema,
   FreeCompanyContractIdSchema,
+  GoodIdSchema,
   GuildIdSchema,
   HomesteadYardIdSchema,
   SafeIdSchema,
@@ -81,4 +82,65 @@ export const ContributeCivicProjectCommandSchema = z
 export const CallFairAuctionCommandSchema = z.object({ type: z.literal("callFairAuction") }).strict();
 export const PlaceAuctionBidCommandSchema = z
   .object({ type: z.literal("placeAuctionBid"), auctionId: SafeIdSchema, bidGold: z.number().finite().int().min(10).max(5000) })
+  .strict();
+
+const pactGold = (min: number, max: number) => z.number().finite().int().min(min).max(max);
+/**
+ * Clause offered in `proposePact`: progress counters (`deliveredThisSeason`, `deliveredUnits`, `repaidGold`)
+ * are never client input; the host starts them at 0. Cross-field rules live in `politics/pacts.ts`.
+ */
+export const PactClauseOfferSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("supply_route"),
+      supplierDynastyId: SafeIdSchema,
+      supplierWorkshopId: SafeIdSchema,
+      buyerDynastyId: SafeIdSchema,
+      buyerWorkshopId: SafeIdSchema,
+      goodId: GoodIdSchema,
+      unitPriceGold: pactGold(1, 40),
+      minUnitsPerSeason: pactGold(2, 12),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("tolling_order"),
+      clientDynastyId: SafeIdSchema,
+      craftsmanDynastyId: SafeIdSchema,
+      craftsmanWorkshopId: SafeIdSchema,
+      inputGood: GoodIdSchema,
+      outputGood: GoodIdSchema,
+      units: pactGold(1, 8),
+      feeEscrowGold: pactGold(0, 300),
+      deadlineMinute: pactGold(0, Number.MAX_SAFE_INTEGER),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("counter_loan"),
+      lenderDynastyId: SafeIdSchema,
+      borrowerDynastyId: SafeIdSchema,
+      principalGold: pactGold(20, 500),
+      repayTotalGold: pactGold(20, 800),
+      revenueCutRate: z.number().finite().min(0.05).max(0.5),
+    })
+    .strict(),
+  z.object({ kind: z.literal("caravan_convoy") }).strict(),
+  z.object({ kind: z.literal("trade_boycott"), targetDynastyId: SafeIdSchema }).strict(),
+]);
+export type PactClauseOffer = z.infer<typeof PactClauseOfferSchema>;
+
+export const ProposePactCommandSchema = z
+  .object({
+    type: z.literal("proposePact"),
+    targetDynastyId: SafeIdSchema,
+    clause: PactClauseOfferSchema,
+    collateralGold: pactGold(0, 300),
+  })
+  .strict();
+export const RespondPactCommandSchema = z
+  .object({ type: z.literal("respondPact"), proposalId: SafeIdSchema, accept: z.boolean() })
+  .strict();
+export const CancelPactProposalCommandSchema = z
+  .object({ type: z.literal("cancelPactProposal"), proposalId: SafeIdSchema })
   .strict();

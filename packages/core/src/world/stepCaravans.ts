@@ -11,6 +11,7 @@ import { GOOD_DEFS, type GoodId } from "../economy/goods";
 import { canDynastyOperateKind } from "../economy/guilds";
 import { advanceTravel, DEFAULT_WALK_SPEED_PX_PER_MIN, findWalkRoute, startTravel } from "../nav/pathfinder";
 import { activeDecree, PAVED_HIGHWAYS_SPEED } from "../politics/magistrat";
+import { hasCaravanConvoy } from "../politics/pacts";
 import type { TravelState, Vec2 } from "../nav/types";
 import { hiddenRoll } from "../rng/prng";
 import { MINUTES_PER_DAY, seasonOf } from "../time/clock";
@@ -33,7 +34,7 @@ export interface CaravanOrder {
 
 /** The quote when `dyn` may send this cart right now; `null` otherwise. Ignores affordability. */
 export function caravanDispatchQuote(
-  world: Pick<WorldState, "workshops" | "market" | "minute" | "townTreasuryGold"> & Partial<Pick<WorldState, "magistrat">> & {
+  world: Pick<WorldState, "workshops" | "market" | "minute" | "townTreasuryGold"> & Partial<Pick<WorldState, "magistrat" | "pacts">> & {
     readonly caravans: readonly Pick<CaravanExpedition, "ownerDynastyId">[];
   },
   dyn: Pick<Dynasty, "id" | "members" | "guildmarkRank">,
@@ -56,6 +57,7 @@ export function caravanDispatchQuote(
     armedGuard: order.armedGuard,
     guildmarkRank: dyn.guildmarkRank,
     gateTariff: world.magistrat?.gateTariff,
+    convoy: hasCaravanConvoy(world, dyn.id),
   });
   const backing = world.townTreasuryGold + quote.cargoCostGold + quote.freightGold + quote.guardGold;
   return backing >= quote.grossRevenueGold ? quote : null;
@@ -150,7 +152,7 @@ export function stepCaravans(world: WorldState): WorldState {
       const left = c.abroadRemainingMinutes - 1;
       c = { ...c, abroadRemainingMinutes: Math.max(0, left) };
       const midpoint = left === Math.floor((city.daysAbroad * MINUTES_PER_DAY) / 2);
-      if (midpoint && !c.armedGuard && hiddenRoll(out.secret, `caravan:bandit:${c.id}`) < city.banditRisk) {
+      if (midpoint && !c.armedGuard && hiddenRoll(out.secret, `caravan:bandit:${c.id}`) < city.banditRisk * (hasCaravanConvoy(out, c.ownerDynastyId) ? 0.5 : 1)) {
         const lost = Math.floor(c.payoutEscrowGold * CARAVAN_AMBUSH_LOSS);
         out = { ...out, townTreasuryGold: out.townTreasuryGold + lost };
         c = { ...c, ambushed: true, payoutEscrowGold: c.payoutEscrowGold - lost };

@@ -120,7 +120,10 @@ export function viewAction(a: HouseVoteAction): HouseVoteAction {
         dowryGold: a.dowryGold,
       };
     case "acceptMarriage":
+    case "acceptPact":
       return { kind: a.kind, proposalId: a.proposalId };
+    case "proposePact":
+      return { kind: a.kind, targetDynastyId: a.targetDynastyId, clause: { ...a.clause }, collateralGold: a.collateralGold };
     case "adoptTradition":
       return { kind: a.kind, traditionId: a.traditionId };
     case "buildHomesteadYard":
@@ -295,6 +298,10 @@ export function viewPact(p: Pact): Pact {
     sealedAtMinute: p.sealedAtMinute,
     ...(p.brokenByDynastyId !== undefined ? { brokenByDynastyId: p.brokenByDynastyId } : {}),
     ...(p.brokenAtMinute !== undefined ? { brokenAtMinute: p.brokenAtMinute } : {}),
+    ...(p.clause !== undefined ? { clause: { ...p.clause } } : {}),
+    ...(p.collateralEscrowGold !== undefined ? { collateralEscrowGold: p.collateralEscrowGold } : {}),
+    ...(p.collateralPayerDynastyId !== undefined ? { collateralPayerDynastyId: p.collateralPayerDynastyId } : {}),
+    ...(p.fulfilled !== undefined ? { fulfilled: p.fulfilled } : {}),
   };
 }
 

@@ -378,6 +378,8 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     customers: makeCustomers(secret),
     pacts,
     marriageProposals: [],
+    pactProposals: [],
+    supplyCarts: [],
     recentSales: [],
     unrevealedDisaster: rollSeasonDisaster(secret, 0),
     yearTheme: rollYearTheme(secret, chronicleYearOf(DAY_START_MINUTE)),

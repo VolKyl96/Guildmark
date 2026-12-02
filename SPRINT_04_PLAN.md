@@ -53,16 +53,16 @@
 - `src/protocol/politicsSchemas.ts`, `src/view/viewFor.ts`, `src/i18n/ukPolitics.ts`, `src/i18n/enPolitics.ts`
 - `test/smart-pacts-carts.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Розширити `Pact` та додати `PactProposal` у `src/politics/pacts.ts`:
+- [x] **Крок 1:** Розширити `Pact` та додати `PactProposal` у `src/politics/pacts.ts`:
   - 5 системних клаузул (`supply_route` з `unitPriceGold` та квотою `minUnitsPerSeason`, `tolling_order` з `deadlineMinute`, `counter_loan`, `caravan_convoy`, `trade_boycott`) + застава честі `collateralEscrowGold` (у `totalWorldGold`).
   - Команди `proposePact`, `respondPact`, `cancelPactProposal` (із підтримкою `House Vote` для великих сум і приватністю відкритих пропозицій у `viewFor`).
-- [ ] **Крок 2:** Створити `src/world/stepSupplyCarts.ts` та **автоматичний розкол печатки (`auto-breach`)**:
+- [x] **Крок 2:** Створити `src/world/stepSupplyCarts.ts` та **автоматичний розкол печатки (`auto-breach`)**:
   - Живі договірні вози `SupplyCart` на сплайнах Кронбурга за `supply_route` (тримають `units` сировини та `escrowGold` оплати в дорозі) та виконання давальницьких замовлень `tolling_order`.
   - На межі сезону: якщо `deliveredThisSeason < minUnitsPerSeason` у `supply_route` або прострочено `tolling_order`, пакт **автоматично переходить у `status: "broken"`**, застава порушника `collateralEscrowGold` переходить постраждалому партнеру, а `trust` падає на `-35`.
   - При будь-якому розриві пакту вози в дорозі та незавершені `tolling_order` акуратно повертають сировину й золото законним власникам (**100% збереження товарів і золота**).
-- [ ] **Крок 3:** Підключити автоматичне списання `25%` виторгу крамниць боржника кредитору за `counter_loan` у `stepEconomy.ts`, пільгу `caravan_convoy` у `stepCaravans.ts` та штраф попиту `trade_boycott`.
-- [ ] **Крок 4:** Покрити тестами `test/smart-pacts-carts.test.ts` (рух договірного воза, авто-розкол печатки й перехід застави при невиконанні сезонної квоти, збереження товарів при розриві посеред маршруту, погашення `counter_loan`, незмінність `totalWorldGold`).
-- [ ] **Крок 5:** Коміт `feat(core): implement smart wax-seal pacts with seasonal auto-breach, supply carts, and counter loans`.
+- [x] **Крок 3:** Підключити автоматичне списання `25%` виторгу крамниць боржника кредитору за `counter_loan` у `stepEconomy.ts`, пільгу `caravan_convoy` у `stepCaravans.ts` та штраф попиту `trade_boycott`.
+- [x] **Крок 4:** Покрити тестами `test/smart-pacts-carts.test.ts` (рух договірного воза, авто-розкол печатки й перехід застави при невиконанні сезонної квоти, збереження товарів при розриві посеред маршруту, погашення `counter_loan`, незмінність `totalWorldGold`).
+- [x] **Крок 5:** Коміт `feat(core): implement smart wax-seal pacts with seasonal auto-breach, supply carts, and counter loans`.
 
 ---
 

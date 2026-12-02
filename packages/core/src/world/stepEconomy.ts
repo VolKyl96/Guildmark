@@ -17,16 +17,28 @@ import { HALLMARK_FEAST_HONOR, JOINT_SUPPLY_INPUT_SAVE, statuteFor } from "../po
 import { seasonIndexOf } from "./disaster";
 import { plotToPlotRoute } from "./routes";
 import { GRAND_FAIR_CARAVAN_STIPEND_GOLD } from "./yearThemes";
+import { closeLoanCuts, openLoanCuts, takeLoanCut, type LoanCut } from "../politics/counterLoans";
+import { boycottsAgainst } from "../politics/pacts";
 import { RECENT_SALES_CAP, type Dynasty, type WorldSaleEvent, type WorldState } from "./types";
 
 /** Mutable per-minute ledger; every transfer debits and credits the same integer. */
 interface GoldLedger {
   treasury: number;
   readonly dynastyGold: Map<string, number>;
+  /** Active counter loans: a share of each borrower sale goes to the lender. */
+  readonly loans: LoanCut[];
 }
 
 function openLedger(world: WorldState): GoldLedger {
-  return { treasury: world.townTreasuryGold, dynastyGold: new Map(world.dynasties.map((d) => [d.id, d.gold])) };
+  return { treasury: world.townTreasuryGold, dynastyGold: new Map(world.dynasties.map((d) => [d.id, d.gold])), loans: openLoanCuts(world) };
+}
+
+/** Credits a workshop sale to its owner, minus any counter-loan garnish paid straight to the lender. */
+function creditSale(ledger: GoldLedger, ownerId: string, revenueGold: number): void {
+  const loan = takeLoanCut(ledger.loans, ownerId, revenueGold);
+  const cut = loan?.cut ?? 0;
+  if (loan) ledger.dynastyGold.set(loan.lenderId, ledger.dynastyGold.get(loan.lenderId)! + cut);
+  ledger.dynastyGold.set(ownerId, ledger.dynastyGold.get(ownerId)! + revenueGold - cut);
 }
 
 function closeLedger(dynasties: readonly Dynasty[], ledger: GoldLedger): Pick<WorldState, "townTreasuryGold" | "dynasties"> {
@@ -161,7 +173,7 @@ export function stepWorkshops(world: WorldState): WorldState {
       const sold = sellToMarket(market, good, season, units, ledger.treasury);
       market = sold.market;
       ledger.treasury -= sold.goldTotal;
-      ledger.dynastyGold.set(ownerId, ledger.dynastyGold.get(ownerId)! + sold.goldTotal);
+      creditSale(ledger, ownerId, sold.goldTotal);
       return sold.units;
     };
     for (const { id } of world.workshops) {
@@ -183,7 +195,7 @@ export function stepWorkshops(world: WorldState): WorldState {
     return visualState === ws.visualState ? ws : { ...ws, visualState };
   });
 
-  return { ...world, ...closeLedger(world.dynasties, ledger), market, workshops };
+  return closeLoanCuts({ ...world, ...closeLedger(world.dynasties, ledger), market, workshops }, ledger.loans);
 }
 
 /**
@@ -197,7 +209,8 @@ function chooseShop(
   shopMap: ReadonlyMap<string, Workshop>,
   c: TownCustomer,
   owners: ReadonlyMap<string, Dynasty>,
-  season: Season
+  season: Season,
+  boycotts: ReadonlyMap<string, number>
 ): Workshop | null {
   let best: Workshop | null = null;
   let bestScore = -Infinity;
@@ -208,7 +221,7 @@ function chooseShop(
     if (!owner) continue;
     const route = plotToPlotRoute(c.homePlotId, shop.plotId);
     const whim = hiddenRoll(world.secret, `cust:whim:${c.id}:${shop.kind}:${world.minute}`) * CUSTOMER_WHIM_SCORE;
-    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season, world.yearTheme, statuteFor(world, shop.kind)) + whim;
+    const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season, world.yearTheme, statuteFor(world, shop.kind), boycotts.get(owner.id)) + whim;
     if (s > bestScore) {
       bestScore = s;
       best = shop;
@@ -224,11 +237,12 @@ export function stepCustomers(world: WorldState): WorldState {
   const owners = new Map<string, Dynasty>(world.dynasties.map((d) => [d.id, d]));
   const shopMap = new Map<string, Workshop>(world.workshops.map((w) => [w.id, w]));
   const sales: WorldSaleEvent[] = [];
+  const boycotts = new Map(world.dynasties.map((d) => [d.id, boycottsAgainst(world, d.id)]));
 
   const customers = world.customers.map((c): TownCustomer => {
     if (c.state === "at_home") {
       if (!shift || world.minute < c.cooldownUntilMinute || c.purseGold <= 0) return c;
-      const shop = chooseShop(world, shopMap, c, owners, seasonOf(world.minute));
+      const shop = chooseShop(world, shopMap, c, owners, seasonOf(world.minute), boycotts);
       if (!shop) return { ...c, cooldownUntilMinute: world.minute + 60 };
       const travel = startTravel(plotToPlotRoute(c.homePlotId, shop.plotId));
       return { ...c, state: "going_to_shop", targetWorkshopId: shop.id, travel, position: travel.position };
@@ -247,7 +261,7 @@ export function stepCustomers(world: WorldState): WorldState {
         const owner = owners.get(shop.ownerDynastyId)!;
         const feast = statuteFor(world, shop.kind) === "hallmark_feast" ? HALLMARK_FEAST_HONOR : 0;
         owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner), feast));
-        ledger.dynastyGold.set(shop.ownerDynastyId, ledger.dynastyGold.get(shop.ownerDynastyId)! + price);
+        creditSale(ledger, shop.ownerDynastyId, price);
         shopMap.set(shop.id, {
           ...shop,
           finishedStock: shop.finishedStock - 1,
@@ -283,5 +297,5 @@ export function stepCustomers(world: WorldState): WorldState {
     sales.length === 0 ? world.recentSales : [...world.recentSales, ...sales].slice(-RECENT_SALES_CAP);
   const workshops = world.workshops.map((w) => shopMap.get(w.id) ?? w);
   const dynasties = world.dynasties.map((d) => owners.get(d.id)!);
-  return { ...world, ...closeLedger(dynasties, ledger), customers, workshops, recentSales };
+  return closeLoanCuts({ ...world, ...closeLedger(dynasties, ledger), customers, workshops, recentSales }, ledger.loans);
 }

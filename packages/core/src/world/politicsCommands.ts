@@ -1,9 +1,11 @@
-/** Sprint 04 town-politics commands (Magistrat, civic projects, Fair auctions), split from `commands.ts`. */
+/** Sprint 04 town-politics commands (Magistrat, civic projects, Fair auctions, smart pacts), split from `commands.ts`. */
 import type { ResolvedActor } from "../dynasty/houseSeats";
 import { callFairAuction, placeAuctionBid } from "../economy/auctions";
 import type { AnyCommand } from "../protocol/schemas";
 import { contributeCivicProject } from "../politics/civicProjects";
 import { castMagistratVote, enactTownDecree, setGateTariff, setWatchDistrict } from "../politics/magistrat";
+import { runHouseAction } from "./houseVotes";
+import { withdrawPactProposal } from "../politics/pacts";
 import type { WorldState } from "./types";
 
 /** Already-validated command from a resolved actor; unknown or rejected commands return the SAME world. */
@@ -24,6 +26,21 @@ export function applyPoliticsCommand(world: WorldState, resolved: ResolvedActor,
       return callFairAuction(world, actor);
     case "placeAuctionBid":
       return placeAuctionBid(world, resolved, cmd.auctionId, cmd.bidGold);
+    case "proposePact": {
+      const { type: _type, ...terms } = cmd;
+      return runHouseAction(world, actor.id, resolved.memberId, { kind: "proposePact", ...terms });
+    }
+    case "respondPact": {
+      const pp = world.pactProposals.find((x) => x.id === cmd.proposalId);
+      if (!pp || pp.targetDynastyId !== actor.id) return world;
+      if (!cmd.accept) return withdrawPactProposal(world, pp.id);
+      const pending = actor.houseVotes.some((v) => v.action.kind === "acceptPact" && v.action.proposalId === pp.id);
+      return pending ? world : runHouseAction(world, actor.id, resolved.memberId, { kind: "acceptPact", proposalId: pp.id });
+    }
+    case "cancelPactProposal": {
+      const pp = world.pactProposals.find((x) => x.id === cmd.proposalId);
+      return pp && pp.proposerDynastyId === actor.id ? withdrawPactProposal(world, pp.id) : world;
+    }
     default:
       return world;
   }

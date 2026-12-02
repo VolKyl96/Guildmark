@@ -13,10 +13,10 @@ import {
   type HouseVoteProposal,
 } from "../dynasty/houseSeats";
 import { acceptMarriage, canAcceptMarriage, openMarriageProposal, proposeMarriageCost } from "../dynasty/marriage";
-import { HONOR_BROKEN_PACT_PENALTY, loseGuildmarkHonor } from "../economy/guildmark";
 import { canDynastyOperateKind, GUILD_ADULT_AGE, guildOfWorkshop, maxGuildRankForKind } from "../economy/guilds";
 import { getSlotOptionById } from "../economy/workshops";
-import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
+import { acceptPactCost, isActivePact, openPactProposal, proposePactCost, sealPactProposal } from "../politics/pacts";
+import { breachPact } from "./stepSupplyCarts";
 import type { WorkshopKind } from "../nav/types";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { makeWorkshop, plotDoorway } from "./create";
@@ -78,7 +78,7 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
     case "breakPact": {
       const pact = world.pacts.find((p) => p.id === action.pactId);
       const party = pact && (pact.partyADynastyId === dyn.id || pact.partyBDynastyId === dyn.id);
-      return party && pact.status === "sealed" ? 0 : null;
+      return party && isActivePact(pact) ? 0 : null;
     }
     case "upgradeHome": {
       if (!Object.hasOwn(HOME_LEVEL_DEFS, action.targetLevel)) return null;
@@ -99,6 +99,10 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       return proposeMarriageCost(world, dyn, action);
     case "acceptMarriage":
       return canAcceptMarriage(world, dyn.id, action.proposalId) ? 0 : null;
+    case "proposePact":
+      return proposePactCost(world, dyn, action);
+    case "acceptPact":
+      return acceptPactCost(world, dyn.id, action.proposalId);
     case "adoptTradition":
       return canAdoptTradition(dyn, action.traditionId) ? 0 : null;
     case "buildHomesteadYard":
@@ -127,17 +131,8 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
           return { ...w, slots };
         }),
       };
-    case "breakPact": {
-      const pacts = world.pacts.map((p) =>
-        p.id === action.pactId
-          ? { ...p, status: "broken" as const, brokenByDynastyId: dyn.id, brokenAtMinute: world.minute }
-          : p
-      );
-      const shamed = loseGuildmarkHonor(dyn, HONOR_BROKEN_PACT_PENALTY);
-      const pact = world.pacts.find((p) => p.id === action.pactId)!;
-      const out = replaceDynasty({ ...world, pacts }, { ...shamed, renown: Math.max(0, dyn.renown - 5) });
-      return recordDiplomacy(out, pact.partyADynastyId, pact.partyBDynastyId, "broken_pact", DIPLOMACY_DELTAS.broken_pact);
-    }
+    case "breakPact":
+      return breachPact(world, action.pactId, dyn.id);
     case "upgradeHome": {
       const homestead = { ...dyn.homestead, level: action.targetLevel as HomeLevel };
       const renown = dyn.renown + HOME_LEVEL_DEFS[action.targetLevel].upgradeRenown;
@@ -162,6 +157,12 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
     }
     case "acceptMarriage":
       return acceptMarriage(world, action.proposalId);
+    case "proposePact": {
+      const { kind: _kind, ...terms } = action;
+      return openPactProposal(world, dyn.id, terms);
+    }
+    case "acceptPact":
+      return sealPactProposal(world, action.proposalId);
     case "adoptTradition":
       return replaceDynasty(world, { ...dyn, traditions: [...dyn.traditions, action.traditionId] });
     case "buildHomesteadYard": {
@@ -186,14 +187,15 @@ function relocatedHouse(dyn: Dynasty, plotId: string): Dynasty {
 
 /**
  * Pays `action` from the house chest and applies it; unchanged world when invalid or unaffordable.
- * The cost goes to the treasury, except a dowry, which `applyEffects` escrows on the marriage proposal.
+ * The cost goes to the treasury, except a dowry or pact share, which `applyEffects` escrows on the proposal or pact.
  */
 function performHouseAction(world: WorldState, dynastyId: string, action: HouseVoteAction): WorldState {
   const dyn = world.dynasties.find((d) => d.id === dynastyId);
   const cost = dyn ? actionCost(world, dyn, action) : null;
   if (!dyn || cost === null || dyn.gold < cost) return world;
   const paid = { ...dyn, gold: dyn.gold - cost };
-  const toTreasury = action.kind === "proposeMarriage" ? 0 : cost;
+  const escrowed = action.kind === "proposeMarriage" || action.kind === "proposePact" || action.kind === "acceptPact";
+  const toTreasury = escrowed ? 0 : cost;
   return applyEffects(world, replaceDynasty({ ...world, townTreasuryGold: world.townTreasuryGold + toTreasury }, paid), paid, action);
 }
 

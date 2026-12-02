@@ -5,7 +5,7 @@ import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, openFairAuction, stepWorld, type WorldState } from "@guildmark/core";
+import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, openFairAuction, stepSupplyCarts, stepWorld, type WorldState } from "@guildmark/core";
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
 import { SAVE_SCHEMA_VERSION, SavedWorldSchema, SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
@@ -555,6 +555,34 @@ describe("SavedWorldSchema with marriage charters", () => {
     expect(proposeVote.dynasties[0].houseVotes[0]?.action.kind).toBe("proposeMarriage");
     expect(acceptVote.dynasties[0].houseVotes[0]?.action.kind).toBe("acceptMarriage");
     for (const w of [open, sealed, proposeVote, acceptVote]) {
+      const parsed = SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w)));
+      expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues.slice(0, 3))).toBe(true);
+    }
+  });
+});
+
+describe("SavedWorldSchema with smart pacts", () => {
+  it("accepts open pact offers, a pending pact vote, sealed clauses and a supply cart on the road", () => {
+    const route = {
+      kind: "supply_route", supplierDynastyId: PLAYER_DYNASTY_ID, supplierWorkshopId: "wk_south_farmstead",
+      buyerDynastyId: "dyn_bruno", buyerWorkshopId: "wk_mill_brewery", goodId: "grain", unitPriceGold: 5, minUnitsPerSeason: 3,
+    } as const;
+    const base = createInitialWorld({ secret: SECRET });
+    const open = applyPlayerCommand(base, PLAYER_DYNASTY_ID, { type: "proposePact", targetDynastyId: "dyn_bruno", clause: route, collateralGold: 20 });
+    const sealed = applyPlayerCommand(open, "dyn_bruno", { type: "respondPact", proposalId: open.pactProposals[0].id, accept: true });
+    const shift = { ...sealed, minute: sealed.minute - (sealed.minute % 1440) + 600 };
+    const rolling = stepSupplyCarts({
+      ...shift,
+      workshops: shift.workshops.map((w) => (w.id === "wk_south_farmstead" ? { ...w, finishedStock: 5 } : w.id === "wk_mill_brewery" ? { ...w, rawStock: 0 } : w)),
+    });
+    const shared = createInitialWorld({ secret: SECRET, playerHouseSeatCount: 4 });
+    const loan = { kind: "counter_loan", lenderDynastyId: PLAYER_DYNASTY_ID, borrowerDynastyId: "dyn_bruno", principalGold: 120, repayTotalGold: 150, revenueCutRate: 0.25 };
+    const vote = applyPlayerCommand(shared, PLAYER_DYNASTY_ID, { type: "proposePact", targetDynastyId: "dyn_bruno", clause: loan, collateralGold: 0 });
+
+    expect(open.pactProposals).toHaveLength(1);
+    expect(rolling.supplyCarts).toHaveLength(1);
+    expect(vote.dynasties[0].houseVotes[0]?.action.kind).toBe("proposePact");
+    for (const w of [open, sealed, rolling, vote]) {
       const parsed = SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w)));
       expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues.slice(0, 3))).toBe(true);
     }

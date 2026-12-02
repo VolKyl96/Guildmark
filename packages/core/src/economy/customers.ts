@@ -28,6 +28,9 @@ export interface TownCustomer {
 export const WINTER_APOTHECARY_BONUS = 1.5;
 /** `signature_wares` lifts the patricians' hard price ceiling at Guildmark IV–V. */
 export const SIGNATURE_PRICE_CEILING = 4;
+/** Attraction lost with burghers and patricians per active trade boycott against the owner, capped. */
+export const BOYCOTT_PENALTY = 1.2;
+export const MAX_BOYCOTT_PENALTY = 2.4;
 
 export interface StratumProfile {
   /** Price the stratum considers "fair" for a typical purchase. */
@@ -101,6 +104,8 @@ export interface AttractionBreakdown {
   /** Penalties are zero or negative, so the terms sum to the total. */
   readonly wearPenalty: number;
   readonly distancePenalty: number;
+  /** Active trade boycotts against the owner turn burghers and patricians away. */
+  readonly boycott: number;
 }
 
 export interface ShopAttraction {
@@ -113,7 +118,7 @@ export interface ShopAttraction {
 }
 
 const NO_TERMS: AttractionBreakdown = {
-  price: 0, guildmark: 0, policy: 0, kind: 0, renown: 0, season: 0, wearPenalty: 0, distancePenalty: 0,
+  price: 0, guildmark: 0, policy: 0, kind: 0, renown: 0, season: 0, wearPenalty: 0, distancePenalty: 0, boycott: 0,
 };
 
 /** Why a customer of `stratum` standing `distancePx` away would (or would not) pick `shop`. */
@@ -125,7 +130,9 @@ export function explainShopAttraction(
   season?: Season,
   yearTheme?: YearThemeId,
   /** Statute of the shop's guild. */
-  statute?: GuildStatuteId
+  statute?: GuildStatuteId,
+  /** Active `trade_boycott` pacts aimed at the owner. */
+  boycotts = 0
 ): ShopAttraction {
   const p = STRATUM_PROFILES[stratum];
   const never = (dominantReason: ShopAttraction["dominantReason"]): ShopAttraction => ({
@@ -152,6 +159,7 @@ export function explainShopAttraction(
       yearThemeAttraction(yearTheme, stratum, shop.kind, season),
     wearPenalty: shop.visualState === "worn" ? -1 : 0,
     distancePenalty: -distancePx / p.distanceTolerancePx,
+    boycott: stratum === "burghers" || stratum === "patricians" ? -Math.min(MAX_BOYCOTT_PENALTY, BOYCOTT_PENALTY * boycotts) : 0,
   };
   const ranked = [
     ["price", breakdown.price],

@@ -55,6 +55,13 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
         : world.marriageProposals
             .filter((mp) => mp.proposerDynastyId === viewerDynastyId || mp.targetDynastyId === viewerDynastyId)
             .map(viewMarriageProposal),
+    pactProposals:
+      viewerDynastyId === null
+        ? []
+        : world.pactProposals
+            .filter((pp) => pp.proposerDynastyId === viewerDynastyId || pp.targetDynastyId === viewerDynastyId)
+            .map((pp) => ({ ...pp, clause: { ...pp.clause } })),
+    supplyCarts: world.supplyCarts.map((sc) => ({ ...sc, position: { ...sc.position } })),
     recentSales: world.recentSales.map((s) => ({
       id: s.id,
       minute: s.minute,

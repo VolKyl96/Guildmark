@@ -57,6 +57,12 @@ function describe(action: HouseVoteAction, view: PlayerWorldView, locale: Locale
         : action.kind === "acceptMarriage" ? action.proposalId : "";
       return t(action.kind === "proposeMarriage" ? "vote.proposeMarriage" : "vote.acceptMarriage", locale, { name: pair });
     }
+    case "proposePact":
+      return t("vote.proposePact", locale, { name: t(`pact.clause.${action.clause.kind}`, locale) });
+    case "acceptPact": {
+      const kind = view.pactProposals.find((x) => x.id === action.proposalId)?.clause.kind;
+      return t("vote.acceptPact", locale, { name: kind ? t(`pact.clause.${kind}`, locale) : action.proposalId });
+    }
     case "adoptTradition":
       return t("vote.adoptTradition", locale, { name: resolveMsg(TRADITION_DEFINITIONS[action.traditionId].name, locale) });
     case "buildHomesteadYard":

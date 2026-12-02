@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CARAVAN_PHASES, CellarGoodIdSchema, DIPLOMACY_MEMORY_KINDS, GuildStatuteIdSchema, MAX_DIPLOMACY_MEMORIES, MAX_TRUST, HOMESTEAD_YARD_IDS, HomesteadYardIdSchema, MAX_CELLAR_UNITS, MAX_MATURED_SEASONS, TraditionIdSchema, DistantCityIdSchema, MAX_CARAVAN_UNITS, CONDITION_IDS, GOOD_IDS, GoodIdSchema, MAX_ORDER_UNITS, MAX_SEASONAL_ORDERS, SeasonSchema, type GoodId, FamilyRoleSchema, GuildIdSchema, HeroTaskKindSchema, MAX_HEALTH, MAX_DOWRY_GOLD, MIN_HEALTH, RoomIdSchema, SafeIdSchema, TRAIT_IDS, type TraitId, WorkshopKindSchema, type WorldState } from "@guildmark/core";
+import { CARAVAN_PHASES, CellarGoodIdSchema, DIPLOMACY_MEMORY_KINDS, GuildStatuteIdSchema, MAX_DIPLOMACY_MEMORIES, MAX_TRUST, HOMESTEAD_YARD_IDS, HomesteadYardIdSchema, MAX_CELLAR_UNITS, MAX_MATURED_SEASONS, TraditionIdSchema, DistantCityIdSchema, MAX_CARAVAN_UNITS, CONDITION_IDS, GOOD_IDS, GoodIdSchema, MAX_ORDER_UNITS, MAX_SEASONAL_ORDERS, SeasonSchema, type GoodId, FamilyRoleSchema, GuildIdSchema, HeroTaskKindSchema, MAX_HEALTH, MAX_DOWRY_GOLD, MAX_PACT_COLLATERAL_GOLD, PactClauseOfferSchema, MIN_HEALTH, RoomIdSchema, SafeIdSchema, TRAIT_IDS, type TraitId, WorkshopKindSchema, type WorldState } from "@guildmark/core";
 
 export const IdObject = z.object({ id: SafeIdSchema }).passthrough();
 export const MAX_ENTITIES = 4096;
@@ -172,6 +172,15 @@ export const SavedVoteAction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("adoptTradition"), traditionId: TraditionIdSchema }).strict(),
   z.object({ kind: z.literal("buildHomesteadYard"), upgradeId: HomesteadYardIdSchema }).strict(),
   z.object({ kind: z.literal("relocateManor"), plotId: SafeIdSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("proposePact"),
+      targetDynastyId: SafeIdSchema,
+      clause: PactClauseOfferSchema,
+      collateralGold: z.number().finite().int().min(0).max(MAX_PACT_COLLATERAL_GOLD),
+    })
+    .strict(),
+  z.object({ kind: z.literal("acceptPact"), proposalId: SafeIdSchema }).strict(),
 ]);
 
 export const SavedMarriageProposal = z

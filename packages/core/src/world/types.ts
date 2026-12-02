@@ -19,6 +19,8 @@ import type { CivicProjectState } from "../politics/civicProjects";
 import type { MagistratState } from "../politics/magistrat";
 import type { FairAuctionState } from "../economy/auctions";
 import type { YearThemeId } from "./yearThemes";
+import type { PactClause, PactProposal } from "../politics/pacts";
+import type { GoodId } from "../economy/goods";
 
 /** Sprint 01 deeds: no travel requirement. */
 export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth"] as const;
@@ -118,6 +120,29 @@ export interface Pact {
   readonly sealedAtMinute: number;
   readonly brokenByDynastyId?: string;
   readonly brokenAtMinute?: number;
+  /** Sprint 04 smart clause; absent on marriage charters and older pacts. */
+  readonly clause?: PactClause;
+  /** Collateral of honour held while sealed; part of `totalWorldGold`. */
+  readonly collateralEscrowGold?: number;
+  readonly collateralPayerDynastyId?: string;
+  /** Loan repaid or tolling order delivered; `status` stays `"sealed"` so `WaxSeal` keeps its two states. */
+  readonly fulfilled?: boolean;
+}
+
+/** A contract cart rolling along the streets for a `supply_route` pact. */
+export interface SupplyCart {
+  readonly id: string;
+  readonly pactId: string;
+  readonly supplierDynastyId: string;
+  readonly buyerDynastyId: string;
+  readonly fromWorkshopId: string;
+  readonly toWorkshopId: string;
+  readonly goodId: GoodId;
+  readonly units: number;
+  /** Buyer's payment held while the cart rolls; part of `totalWorldGold`. */
+  readonly escrowGold: number;
+  readonly position: Vec2;
+  readonly travel: TravelState;
 }
 
 export type DisasterKind = "fire" | "flood" | "frost";
@@ -162,6 +187,9 @@ export interface WorldState {
   readonly pacts: readonly Pact[];
   /** Open marriage charters awaiting the second seal; dowries held in escrow. */
   readonly marriageProposals: readonly MarriageProposal[];
+  /** Open pact offers awaiting the second seal; their gold and goods are in escrow. */
+  readonly pactProposals: readonly PactProposal[];
+  readonly supplyCarts: readonly SupplyCart[];
   readonly recentSales: readonly WorldSaleEvent[];
   readonly unrevealedDisaster: UnrevealedDisaster;
   /** Public theme of the current chronicle year (rolled from `secret` at each new year). */
@@ -182,7 +210,8 @@ export interface WorldState {
 
 /**
  * Conserved total: treasury + dynasty gold + pawn task escrow + house-vote escrow
- * + seat pockets + customer purses + caravan escrows + marriage dowry escrows + civic prize + auction bid escrow. `hero` mirrors a pawn, so it is not summed.
+ * + seat pockets + customer purses + caravan escrows + marriage dowry escrows + pact proposal, collateral, tolling fee
+ * and supply-cart escrows + civic prize + auction bid escrow. `hero` mirrors a pawn, so it is not summed.
  */
 export function totalWorldGold(world: WorldState): number {
   let total = world.townTreasuryGold;
@@ -201,6 +230,9 @@ export function totalWorldGold(world: WorldState): number {
     total += c.tollEscrowGold + c.payoutEscrowGold;
   }
   for (const mp of world.marriageProposals) total += mp.escrowGold;
+  for (const pp of world.pactProposals) total += pp.escrowGold;
+  for (const p of world.pacts) total += (p.collateralEscrowGold ?? 0) + (p.clause?.kind === "tolling_order" ? p.clause.feeEscrowGold : 0);
+  for (const sc of world.supplyCarts) total += sc.escrowGold;
   return total + (world.civicProject?.rewardEscrowGold ?? 0) + (world.activeAuction?.leadingBidEscrowGold ?? 0);
 }
 
