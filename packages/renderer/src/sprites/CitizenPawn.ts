@@ -1,7 +1,7 @@
 import type { CustomerStratum, DynastyHeraldry, TravelState, Vec2 } from "@guildmark/core";
 import { Container, Graphics } from "pixi.js";
 import { GOLD_LEAF, INK, PARCHMENT } from "../paint";
-import { drawCustomer, drawHero, drawParcel } from "./pawnArt";
+import { drawCustomer, drawHero, drawOperative, drawParcel } from "./pawnArt";
 import { approach, pawnTarget } from "./pawnMotion";
 import type { ConditionBadge, PawnMark } from "./visualState";
 
@@ -14,6 +14,7 @@ const SILVER_GOLD = 0xd9d3ad;
 
 export type PawnKind =
   | { readonly type: "hero"; readonly heraldry: DynastyHeraldry }
+  | { readonly type: "operative"; readonly heraldry: DynastyHeraldry }
   | { readonly type: "customer"; readonly stratum: CustomerStratum };
 
 export interface TaskProgress {
@@ -76,6 +77,7 @@ export class CitizenPawn extends Container {
     this.addChild(this.halo);
     const art = new Graphics();
     if (kind.type === "hero") drawHero(art, kind.heraldry);
+    else if (kind.type === "operative") drawOperative(art, kind.heraldry);
     else drawCustomer(art, kind.stratum);
     drawParcel(this.parcel);
     this.body.addChild(art, this.parcel);

@@ -1,8 +1,9 @@
 import { KRONBURG_TOWN, type DynastyView, type Locale, type PlayerWorldView, type Season, type Vec2 } from "@guildmark/core";
-import { Container } from "pixi.js";
+import { Container, Graphics, Rectangle } from "pixi.js";
 import { CaravanCart } from "../sprites/CaravanCart";
 import { roadCaravans } from "../sprites/caravanMotion";
 import { CitizenPawn, type PawnKind, type PawnSnapshot } from "../sprites/CitizenPawn";
+import { AUCTION_PAVILION_SPOT, drawAuctionPavilion } from "../sprites/sprint04Props";
 import { paintTrees, plantTrees } from "../sprites/trees";
 import { conditionBadge, isHearthSmoking, pawnMark } from "../sprites/visualState";
 import { WorkshopYard } from "../sprites/WorkshopYard";
@@ -17,6 +18,7 @@ export class WorldSortedLayer extends Container {
   readonly yards = new Map<string, WorkshopYard>();
   private readonly pawns = new Map<string, CitizenPawn>();
   private readonly carts = new Map<string, CaravanCart>();
+  private readonly auctionPavilion = new Container();
   private readonly trees = plantTrees();
   private season: Season | null = null;
 
@@ -31,6 +33,17 @@ export class WorldSortedLayer extends Container {
       this.overlay.addChild(yard.overlay);
     }
     for (const tree of this.trees) this.addChild(tree.g);
+    const pavilionArt = new Graphics();
+    drawAuctionPavilion(pavilionArt);
+    this.auctionPavilion.addChild(pavilionArt);
+    this.auctionPavilion.position.set(AUCTION_PAVILION_SPOT.x, AUCTION_PAVILION_SPOT.y);
+    this.auctionPavilion.zIndex = AUCTION_PAVILION_SPOT.y;
+    this.auctionPavilion.eventMode = "static";
+    this.auctionPavilion.cursor = "pointer";
+    this.auctionPavilion.hitArea = new Rectangle(-42, -78, 84, 86);
+    this.auctionPavilion.on("pointertap", () => onPlotPress("plaza_market"));
+    this.auctionPavilion.visible = false;
+    this.addChild(this.auctionPavilion);
     this.setSeason("spring");
   }
 
@@ -93,12 +106,25 @@ export class WorldSortedLayer extends Container {
         c.state !== "at_home"
       );
     }
+    // Cloaked Syndicate operatives: `viewFor` projects ONLY the viewer's own operatives.
+    for (const op of view.ownOperatives) {
+      const key = `op:${op.id}`;
+      alive.add(key);
+      const ownerHeraldry = heraldry.get(op.ownerDynastyId) ?? { primaryHex: "#1f1c26", accentHex: "#c9a24a", sigil: "raven" as const };
+      this.upsertPawn(
+        key,
+        { type: "operative", heraldry: ownerHeraldry },
+        { position: op.position, travel: op.travel, carrying: op.opKind === "smuggle_cargo", busy: false, task: null, mark: "self" },
+        true
+      );
+    }
     for (const [key, pawn] of this.pawns) {
       if (alive.has(key)) continue;
       pawn.destroy({ children: true });
       this.pawns.delete(key);
     }
-    this.syncCarts(view);
+    this.auctionPavilion.visible = view.activeAuction !== null && !view.activeAuction.settled;
+    this.syncCarts(view, heraldry);
   }
 
   /** Drops every pawn and cart, e.g. when a different world or viewer is loaded. */
@@ -121,14 +147,17 @@ export class WorldSortedLayer extends Container {
     return this.pawns.get(`pawn:${dynastyId}:${memberId}`) ?? null;
   }
 
-  /** Foot positions of everyone who should carry a lantern after dark. */
+  /** Foot positions of everyone who should carry a lantern after dark (stealth operatives never carry lanterns). */
   lanternPositions(): Vec2[] {
     const out: Vec2[] = [];
     const add = (at: Vec2) => {
       if (!out.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < LANTERN_MERGE_PX)) out.push(at);
     };
-    for (const pawn of this.pawns.values()) if (pawn.visible) add(pawn.foot);
+    for (const pawn of this.pawns.values()) {
+      if (pawn.visible && pawn.kind.type !== "operative") add(pawn.foot);
+    }
     for (const cart of this.carts.values()) add(cart.foot);
+    if (this.auctionPavilion.visible) add(AUCTION_PAVILION_SPOT);
     return out;
   }
 
@@ -140,21 +169,31 @@ export class WorldSortedLayer extends Container {
     for (const cart of this.carts.values()) cart.update(dtSeconds, leadMinutes);
   }
 
-  private syncCarts(view: PlayerWorldView): void {
-    const onRoad = new Map(roadCaravans(view.caravans).map((c) => [c.id, c]));
+  private syncCarts(view: PlayerWorldView, heraldry: ReadonlyMap<string, DynastyView["heraldry"]>): void {
+    const onRoad = new Map<string, { snap: { position: Vec2; travel: PlayerWorldView["caravans"][number]["travel"]; phase?: string }; ownerId: string; partnerId: string | null; supply: boolean }>();
+    for (const c of roadCaravans(view.caravans)) {
+      onRoad.set(c.id, { snap: c, ownerId: c.ownerDynastyId, partnerId: null, supply: false });
+    }
+    for (const sc of view.supplyCarts) {
+      onRoad.set(sc.id, { snap: sc, ownerId: sc.supplierDynastyId, partnerId: sc.buyerDynastyId, supply: true });
+    }
     for (const [id, cart] of this.carts) {
       if (onRoad.has(id)) continue;
       cart.destroy({ children: true });
       this.carts.delete(id);
     }
-    for (const [id, caravan] of onRoad) {
+    for (const [id, entry] of onRoad) {
       const cart = this.carts.get(id);
       if (cart) {
-        cart.setSnapshot(caravan);
+        cart.setSnapshot(entry.snap);
         continue;
       }
-      const owner = view.dynasties.find((d) => d.id === caravan.ownerDynastyId);
-      const added = new CaravanCart(caravan, owner?.heraldry ?? null);
+      const added = new CaravanCart(
+        entry.snap,
+        heraldry.get(entry.ownerId) ?? null,
+        entry.partnerId ? (heraldry.get(entry.partnerId) ?? null) : null,
+        entry.supply
+      );
       this.carts.set(id, added);
       this.addChild(added);
     }

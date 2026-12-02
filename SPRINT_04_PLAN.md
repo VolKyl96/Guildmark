@@ -120,13 +120,13 @@
 - `src/layers/NightLightLayer.ts`, `src/layers/WorldSortedLayer.ts`
 - `test/camera-renderer.test.ts`
 
-- [ ] **Крок 1:** Перевести `NightLightLayer.ts` на реальні координати `computeWatchLanterns` із `@guildmark/core` (100% збіг світлових кіл на мапі з геймплейним перехопленням і наказами Капітана Варти + Квартальної Сторожі) та додати заграву у кварталі розкритої пожежі (`revealedDisaster.kind === "fire"`).
-- [ ] **Крок 2:** Відмалювати у `WorldSortedLayer.ts`:
+- [x] **Крок 1:** Перевести `NightLightLayer.ts` на реальні координати `computeWatchLanterns` із `@guildmark/core` (100% збіг світлових кіл на мапі з геймплейним перехопленням і наказами Капітана Варти + Квартальної Сторожі) та додати заграву у кварталі розкритої пожежі (`revealedDisaster.kind === "fire"`).
+- [x] **Крок 2:** Відмалювати у `WorldSortedLayer.ts`:
   - Живі **Договірні Вози (`supplyCarts`)** між цехами з парними геральдичними кольорами обох домів;
   - **Власних таємних оперативників Синдикату (`ownOperatives`)** у плащах (оскільки `viewFor` фільтрує масив, клієнт фізично малює лише своїх агентів на маршруті повз варту!);
   - Ярмарковий шатер на `plaza_market` під час активного **Бліц-Аукціону** (з підтримкою кліку на сцені!).
-- [ ] **Крок 3:** Перевірити `camera-renderer.test.ts` (0 імпортів Preact, плавні 120 FPS, коректний `footY`).
-- [ ] **Крок 4:** Коміт `feat(renderer): render supply carts, own Syndicate operatives, synced watch lanterns, and auction pavilion`.
+- [x] **Крок 3:** Перевірити `camera-renderer.test.ts` (0 імпортів Preact, плавні 120 FPS, коректний `footY`).
+- [x] **Крок 4:** Коміт `feat(renderer): render supply carts, own Syndicate operatives, synced watch lanterns, and auction pavilion`.
 
 ---
 

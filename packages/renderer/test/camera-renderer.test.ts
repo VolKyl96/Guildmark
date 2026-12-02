@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import {
+  applyPlayerCommand,
+  computeWatchPatrolsForView,
   createInitialWorld,
   findWalkRoute,
   HOMESTEAD_YARD_IDS,
@@ -22,9 +24,11 @@ import { SaleTracker } from "../src/SaleTracker";
 import { TickClock } from "../src/TickClock";
 import { drawShield } from "../src/sprites/heraldry";
 import { drawLeaseSign, drawManorYardUpgrade } from "../src/sprites/manorProps";
+import { drawHero, drawOperative } from "../src/sprites/pawnArt";
 import { pawnTarget } from "../src/sprites/pawnMotion";
 import { roadCaravans, wheelTurn } from "../src/sprites/caravanMotion";
 import { drawBuilding } from "../src/sprites/silhouettes";
+import { AUCTION_PAVILION_SPOT, drawAuctionPavilion, drawSupplyWagon } from "../src/sprites/sprint04Props";
 import { conditionBadge, isHearthSmoking, pawnMark, slotPropStyle, viewerPawnOf } from "../src/sprites/visualState";
 import { drawCounterWares, drawCourtyard, drawYardSlot } from "../src/sprites/yardProps";
 
@@ -364,6 +368,41 @@ describe("family pawns and caravans", () => {
     expect(roadCaravans(caravans).map((c) => c.id)).toEqual(["departing_to_gate", "returning_from_gate"]);
     expect(wheelTurn({ x: 0, y: 0 }, { x: 9, y: 0 }, 9)).toBeCloseTo(1, 9);
     expect(wheelTurn({ x: 0, y: 0 }, { x: 900, y: 0 }, 9)).toBe(0);
+  });
+
+  it("renders paired-heraldry supply carts, cloaked own operatives, synced watch lanterns, and the auction pavilion", () => {
+    const [houseA, houseB] = world.dynasties;
+    const supplyA = sketch((g) => drawSupplyWagon(g, houseA.heraldry, houseB.heraldry));
+    const supplyB = sketch((g) => drawSupplyWagon(g, houseB.heraldry, houseA.heraldry));
+    expect(supplyA).not.toBe("");
+    expect(supplyA).not.toBe(supplyB);
+
+    const operativeArt = sketch((g) => drawOperative(g, houseA.heraldry));
+    const heroArt = sketch((g) => drawHero(g, houseA.heraldry));
+    expect(operativeArt).not.toBe("");
+    expect(operativeArt).not.toBe(heroArt);
+
+    const pavilionArt = sketch((g) => drawAuctionPavilion(g));
+    expect(pavilionArt).not.toBe("");
+    expect(AUCTION_PAVILION_SPOT.y).toBeGreaterThan(1000);
+
+    // Watch lanterns shift immediately with the Captain's patrol district and funded district watches.
+    const subWatch = computeWatchPatrolsForView(1380, "market_suburb", []);
+    const upWatch = computeWatchPatrolsForView(1380, "upper_terrace", []);
+    const funded = computeWatchPatrolsForView(1380, "upper_terrace", ["mill_valley"]);
+    expect(subWatch).toHaveLength(4);
+    expect(upWatch).toHaveLength(4);
+    expect(upWatch[3]).not.toEqual(subWatch[3]);
+    expect(funded).toHaveLength(5);
+
+    // Only the launching house receives `ownOperatives` to draw; rivals see an empty list.
+    const withOp = applyPlayerCommand(world, houseA.id, {
+      type: "launchSyndicateOp",
+      opKind: "smuggle_cargo",
+      approachRoute: "wharf_alley",
+    });
+    expect(viewFor(withOp, houseA.id).ownOperatives).toHaveLength(1);
+    expect(viewFor(withOp, houseB.id).ownOperatives).toEqual([]);
   });
 });
 

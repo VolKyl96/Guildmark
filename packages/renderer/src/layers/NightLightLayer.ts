@@ -40,8 +40,10 @@ export class NightLightLayer extends Container {
   private readonly lights = new Container();
   private readonly plotLights: PlotLights[] = [];
   private readonly lanterns: Sprite[] = [];
+  private readonly fireHalos: { readonly district: DistrictId; readonly sprite: Sprite }[] = [];
   private patrolDistrict: DistrictId = "market_suburb";
   private districtWatches: readonly DistrictId[] = [];
+  private fireDistrict: DistrictId | null = null;
   private readonly lanternRoot = new Container();
   private clock = 0;
 
@@ -56,17 +58,30 @@ export class NightLightLayer extends Container {
     this.addChild(this.veil, this.lights);
     for (const yard of yards) {
       if (alwaysLit(yard.plot) || yard.plot.kind === "workshop") this.addPlotLights(yard);
+      const fire = glowSprite(this.glow, FORGE_ORANGE, 260, 180);
+      fire.position.set(yard.plot.center.x, yard.plot.center.y);
+      fire.blendMode = "add";
+      fire.visible = false;
+      this.lights.addChild(fire);
+      this.fireHalos.push({ district: yard.plot.district, sprite: fire });
     }
     this.lights.addChild(this.lanternRoot);
   }
 
   update(dtSeconds: number, ambient: AmbientLightState, worldMinute: number, carriers: readonly Vec2[]): void {
     this.clock += dtSeconds;
-    this.visible = ambient.darkness > 0.005 || ambient.windowGlow > 0.005;
+    this.visible = ambient.darkness > 0.005 || ambient.windowGlow > 0.005 || this.fireDistrict !== null;
     if (!this.visible) return;
     this.veil.tint = ambient.tintHex;
     this.veil.alpha = Math.min(MAX_VEIL_ALPHA, ambient.darkness * 1.2);
     this.veil.visible = ambient.darkness > 0.005;
+
+    this.fireHalos.forEach((h, i) => {
+      h.sprite.visible = this.fireDistrict === h.district;
+      if (h.sprite.visible) {
+        h.sprite.alpha = 0.34 + 0.12 * Math.sin(this.clock * 8 + i * 1.3);
+      }
+    });
 
     for (const entry of this.plotLights) {
       const working = entry.yard.isWorking;
@@ -97,10 +112,15 @@ export class NightLightLayer extends Container {
     this.lanternRoot.addChild(lantern);
   }
 
-  /** Public watch levers from the latest view; the lanterns are the SAME ones that catch Syndicate operatives. */
-  setWatch(patrolDistrict: DistrictId, districtWatches: readonly DistrictId[]): void {
+  /** Public watch levers and revealed fire glow from the latest view; lanterns match Syndicate stealth checks. */
+  setWatch(
+    patrolDistrict: DistrictId,
+    districtWatches: readonly DistrictId[],
+    fireDistrict: DistrictId | null = null
+  ): void {
     this.patrolDistrict = patrolDistrict;
     this.districtWatches = districtWatches;
+    this.fireDistrict = fireDistrict;
   }
 
   private watchPositions(worldMinute: number): readonly Vec2[] {

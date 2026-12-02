@@ -1,8 +1,15 @@
-import type { CaravanView, DynastyHeraldry, Vec2 } from "@guildmark/core";
+import type { DynastyHeraldry, TravelState, Vec2 } from "@guildmark/core";
 import { Container, Graphics } from "pixi.js";
 import { GOLD_LEAF, INK, PARCHMENT, parseHex } from "../paint";
 import { wheelTurn } from "./caravanMotion";
 import { approach, pawnTarget } from "./pawnMotion";
+import { drawSupplyWagon } from "./sprint04Props";
+
+export interface CartMotionSnapshot {
+  readonly position: Vec2;
+  readonly travel: TravelState | null;
+  readonly phase?: string;
+}
 
 const WHEEL_RADIUS = 9;
 const TIMBER = 0x5a3d24;
@@ -44,20 +51,26 @@ function drawWagon(g: Graphics, owner: DynastyHeraldry | null): void {
   g.poly([-24, -54, -42, -49, -24, -44]).fill(field).stroke({ width: 1.5, color: accent });
 }
 
-/** A depth-sorted merchant wagon, interpolated between simulation snapshots. */
+/** A depth-sorted merchant or inter-guild supply wagon, interpolated between simulation snapshots. */
 export class CaravanCart extends Container {
   private readonly body = new Container();
   private readonly wheels = [spokedWheel(-14), spokedWheel(10)];
-  private snapshot: CaravanView;
+  private snapshot: CartMotionSnapshot;
   private groundPos: Vec2;
 
-  constructor(first: CaravanView, owner: DynastyHeraldry | null) {
+  constructor(
+    first: CartMotionSnapshot,
+    owner: DynastyHeraldry | null,
+    partner: DynastyHeraldry | null = null,
+    isSupplyCart = false
+  ) {
     super();
     this.eventMode = "none";
     this.snapshot = first;
     this.groundPos = first.position;
     const wagon = new Graphics();
-    drawWagon(wagon, owner);
+    if (isSupplyCart) drawSupplyWagon(wagon, owner, partner);
+    else drawWagon(wagon, owner);
     this.body.addChild(wagon, ...this.wheels);
     // Carts leaving for the gate head east before their first movement.
     this.body.scale.x = first.phase === "returning_from_gate" ? -1 : 1;
@@ -70,7 +83,7 @@ export class CaravanCart extends Container {
     return this.groundPos;
   }
 
-  setSnapshot(next: CaravanView): void {
+  setSnapshot(next: CartMotionSnapshot): void {
     this.snapshot = next;
   }
 

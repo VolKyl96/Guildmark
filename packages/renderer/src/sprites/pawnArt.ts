@@ -53,3 +53,14 @@ export function drawParcel(g: Graphics): void {
   g.rect(4, -11, 8, 7).fill(0xd8c397).stroke(outline);
   g.moveTo(8, -11).lineTo(8, -4).moveTo(4, -8).lineTo(12, -8).stroke({ width: 1, color: 0x8a3322 });
 }
+
+/** Cloaked Wharfside Syndicate operative (rendered ONLY for the viewer's own operatives). */
+export function drawOperative(g: Graphics, heraldry: DynastyHeraldry): void {
+  const clasp = parseHex(heraldry.accentHex, GOLD_LEAF);
+  g.clear();
+  g.ellipse(0, 0, 9, 2.8).fill({ color: INK, alpha: 0.35 });
+  // Deep shadow cloak & cowl hiding the face.
+  g.poly([-8, 0, -6, -18, 0, -25, 6, -18, 8, 0]).fill(0x1f1c26).stroke(outline);
+  g.poly([-5, -17, 0, -27, 5, -17]).fill(0x14121a).stroke(outline);
+  g.circle(0, -16, 2).fill(clasp).stroke({ width: 0.9, color: INK });
+}
