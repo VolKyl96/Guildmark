@@ -1,9 +1,9 @@
 import { z } from "zod";
 import {
   AUCTION_LOT_KINDS, CIVIC_PILLAR_KEYS, CIVIC_PROJECT_KINDS, DISTRICT_IDS, GATE_TARIFF_IDS,
-  GoodIdSchema, MAGISTRAT_OFFICE_IDS, MAX_PACT_COLLATERAL_GOLD, PACT_CLAUSE_KINDS, SUPPLY_CART_MAX_UNITS, SafeIdSchema, TOWN_DECREE_IDS, type MagistratOfficeId,
+  GoodIdSchema, MAGISTRAT_OFFICE_IDS, MAX_PACT_COLLATERAL_GOLD, PactClauseOfferSchema, SUPPLY_CART_MAX_UNITS, SafeIdSchema, TOWN_DECREE_IDS, type MagistratOfficeId,
 } from "@guildmark/core";
-import { MinuteValue, SavedPoint, SavedTravel } from "./saveWorldParts";
+import { IdObject, MinuteValue, SavedPoint, SavedTravel } from "./saveWorldParts";
 
 /** Sprint 04 town politics; every field is optional on the world so Sprint 03 saves still load. */
 const Gold = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -58,13 +58,33 @@ export const SavedAuction = z
   .strict()
   .refine((a) => a.leadingBidEscrowGold === a.leadingFromPocketGold + a.leadingFromChestGold, "escrow split mismatch");
 
+const Count = (max: number) => z.number().finite().int().min(0).max(max);
+const [routeClause, tollingClause, loanClause, convoyClause, boycottClause] = PactClauseOfferSchema.options;
+/** A pact clause with its progress counters; the tick loop pays out of these, so they are bounded. */
+export const SavedPactClause = z.discriminatedUnion("kind", [
+  routeClause.extend({ deliveredThisSeason: Count(100_000) }),
+  tollingClause.extend({ deliveredUnits: Count(8) }),
+  loanClause.extend({ repaidGold: Count(800) }),
+  convoyClause,
+  boycottClause,
+]);
+
+/** Pacts may hold collateral and fees in escrow; title and terms text pass through. */
+export const SavedPact = IdObject.extend({
+  status: z.enum(["sealed", "broken"]),
+  clause: SavedPactClause.optional(),
+  collateralEscrowGold: Count(MAX_PACT_COLLATERAL_GOLD).optional(),
+  collateralPayerDynastyId: SafeIdSchema.optional(),
+  fulfilled: z.boolean().optional(),
+});
+
 /** Open pact offers: the tick loop refunds their escrows, so malformed ones must not load. */
 export const SavedPactProposal = z
   .object({
     id: SafeIdSchema,
     proposerDynastyId: SafeIdSchema,
     targetDynastyId: SafeIdSchema,
-    clause: z.object({ kind: z.enum(PACT_CLAUSE_KINDS) }).passthrough(),
+    clause: SavedPactClause,
     collateralGold: z.number().finite().int().min(0).max(MAX_PACT_COLLATERAL_GOLD),
     escrowGold: Gold,
     escrowInputGood: GoodIdSchema.optional(),

@@ -586,6 +586,8 @@ describe("SavedWorldSchema with smart pacts", () => {
       const parsed = SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w)));
       expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues.slice(0, 3))).toBe(true);
     }
+    const forged = { ...sealed, pacts: sealed.pacts.map((p) => ({ ...p, collateralEscrowGold: -5 })) };
+    expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(forged))).success).toBe(false);
   });
 });
 

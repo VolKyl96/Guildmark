@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS } from "@guildmark/core";
-import { SavedAuction, SavedCivicProject, SavedMagistrat, SavedPactProposal, SavedSupplyCart } from "./saveWorldPolitics";
+import { SavedAuction, SavedCivicProject, SavedMagistrat, SavedPact, SavedPactProposal, SavedSupplyCart } from "./saveWorldPolitics";
 import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, goodShape, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
 
 
@@ -80,7 +80,7 @@ export const SavedWorldSchema = z
     // Optional so older saves still load (`ensureHouseSeats` backfills it).
     caravans: z.array(SavedCaravan).max(MAX_ENTITIES).optional(),
     customers: z.array(IdObject).max(MAX_ENTITIES),
-    pacts: z.array(IdObject).max(MAX_ENTITIES),
+    pacts: z.array(SavedPact).max(MAX_ENTITIES),
     // Optional so older saves still load (`ensureHouseSeats` backfills it).
     marriageProposals: z.array(SavedMarriageProposal).max(MAX_OPEN_MARRIAGE_PROPOSALS * 16).optional(),
     recentSales: z.array(IdObject).max(MAX_ENTITIES),

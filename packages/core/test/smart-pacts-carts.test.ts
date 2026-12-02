@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyPlayerCommand, boycottsAgainst, caravanDispatchQuote, createInitialWorld, DISTANT_CITIES,
-  explainShopAttraction, MAX_WEAR, PLAYER_DYNASTY_ID, MINUTES_PER_DAY, SEASON_MINUTES, stepPactDeadlines,
+  explainShopAttraction, MAX_WEAR, openLoanCuts, PLAYER_DYNASTY_ID, takeLoanCut, MINUTES_PER_DAY, SEASON_MINUTES, stepPactDeadlines,
   stepSupplyCarts, stepWorld, totalWorldGold, trustBetween, viewFor, type Dynasty, type Pact, type WorldState,
 } from "../src/index";
 
@@ -74,6 +74,20 @@ describe("supply_route carts", () => {
     const closing = { ...w, minute: SEASON_MINUTES * 2 - 1, pacts: w.pacts.map((p) => (p.id === pact.id ? { ...p, sealedAtMinute: 0 } : p)) };
     const next = stepPactDeadlines(closing, { ...closing, minute: SEASON_MINUTES * 2 });
     expect(pactOf(next, pact.id)).toMatchObject({ status: "sealed", clause: { deliveredThisSeason: 0 } });
+  });
+
+  it("keeps its quota under normal play through the real tick loop", () => {
+    const [w0, pact] = seal(createInitialWorld({ secret: 7 }), SUPPLIER, BRUNO, route, 20);
+    const total = totalWorldGold(w0);
+    let w = w0;
+    let carts = 0;
+    while (w.minute <= SEASON_MINUTES * 2 + 60) {
+      w = stepWorld(w, 60);
+      expect(totalWorldGold(w)).toBe(total);
+      carts = Math.max(carts, w.supplyCarts.length);
+    }
+    expect(carts).toBe(1);
+    expect(pactOf(w, pact.id).status).toBe("sealed");
   });
 
   it("auto-breaks a supplier who missed the season quota: collateral to the buyer, -35 trust", () => {
@@ -160,6 +174,10 @@ describe("counter_loan, convoy, boycott and privacy", () => {
       expect(totalWorldGold(w)).toBe(total);
     }
     expect(pactOf(w, pact.id)).toMatchObject({ fulfilled: true, collateralEscrowGold: 0, clause: { repaidGold: 24 } });
+    const cuts = openLoanCuts(w0);
+    expect(takeLoanCut(cuts, RAVEN, 12)).toEqual({ lenderId: HOLTZ, cut: 3 });
+    expect(takeLoanCut(cuts, RAVEN, 1)).toEqual({ lenderId: HOLTZ, cut: 1 });
+    expect(takeLoanCut(cuts, HOLTZ, 12)).toBeNull();
   });
 
   it("halves an armed guard's hire for a house in a caravan convoy", () => {
