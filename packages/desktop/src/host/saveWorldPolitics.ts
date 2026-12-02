@@ -1,0 +1,59 @@
+import { z } from "zod";
+import {
+  AUCTION_LOT_KINDS, CIVIC_PILLAR_KEYS, CIVIC_PROJECT_KINDS, DISTRICT_IDS, GATE_TARIFF_IDS,
+  GoodIdSchema, MAGISTRAT_OFFICE_IDS, SafeIdSchema, TOWN_DECREE_IDS, type MagistratOfficeId,
+} from "@guildmark/core";
+import { MinuteValue } from "./saveWorldParts";
+
+/** Sprint 04 town politics; every field is optional on the world so Sprint 03 saves still load. */
+const Gold = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const Votes = z.record(SafeIdSchema, SafeIdSchema).refine((v) => Object.keys(v).length <= 16, "too many votes");
+const Seat = (officeId: MagistratOfficeId) =>
+  z.object({ officeId: z.literal(officeId), holderDynastyId: SafeIdSchema.nullable(), votes: Votes }).strict();
+const pillarShape = <T extends z.ZodTypeAny>(v: T) => ({ yeomen: v, craftsmen: v, merchants: v });
+
+export const SavedMagistrat = z
+  .object({
+    offices: z
+      .object(Object.fromEntries(MAGISTRAT_OFFICE_IDS.map((id) => [id, Seat(id)])) as Record<MagistratOfficeId, ReturnType<typeof Seat>>)
+      .strict(),
+    decree: z.enum(TOWN_DECREE_IDS),
+    patrolDistrict: z.enum(DISTRICT_IDS),
+    gateTariff: z.enum(GATE_TARIFF_IDS),
+  })
+  .strict();
+
+export const SavedCivicProject = z
+  .object({
+    id: SafeIdSchema,
+    kind: z.enum(CIVIC_PROJECT_KINDS),
+    seasonIndex: MinuteValue,
+    rewardEscrowGold: Gold,
+    requiredPerPillar: z.number().finite().int().min(1).max(10),
+    pillarGoods: z.object(pillarShape(GoodIdSchema)).strict(),
+    pillarProgress: z.object(pillarShape(z.number().finite().int().min(0).max(10))).strict(),
+    contributions: z
+      .record(SafeIdSchema, z.number().finite().int().min(0).max(CIVIC_PILLAR_KEYS.length * 10))
+      .refine((v) => Object.keys(v).length <= 16, "too many contributors"),
+    completed: z.boolean(),
+  })
+  .strict();
+
+export const SavedAuction = z
+  .object({
+    id: SafeIdSchema,
+    lotKind: z.enum(AUCTION_LOT_KINDS),
+    goodId: GoodIdSchema.nullable(),
+    units: z.number().finite().int().min(0).max(100),
+    minNextBidGold: Gold,
+    leadingDynastyId: SafeIdSchema.nullable(),
+    leadingSeatId: SafeIdSchema.nullable(),
+    leadingFromPocketGold: Gold,
+    leadingFromChestGold: Gold,
+    leadingBidEscrowGold: Gold,
+    startedAtMinute: MinuteValue,
+    endsAtMinute: MinuteValue,
+    settled: z.boolean(),
+  })
+  .strict()
+  .refine((a) => a.leadingBidEscrowGold === a.leadingFromPocketGold + a.leadingFromChestGold, "escrow split mismatch");

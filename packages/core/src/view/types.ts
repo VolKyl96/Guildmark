@@ -8,6 +8,9 @@ import type { AgedCellarBatch } from "../economy/cellars";
 import type { YearThemeId } from "../world/yearThemes";
 import type { GuildCoalitions } from "../politics/coalitions";
 import type { HouseRelation } from "../politics/diplomacy";
+import type { CivicProjectState } from "../politics/civicProjects";
+import type { MagistratState } from "../politics/magistrat";
+import type { FairAuctionState } from "../economy/auctions";
 import type { TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
 import type { OriginId } from "../economy/guilds";
@@ -46,6 +49,8 @@ export interface DynastyView {
   readonly cellarBatches: readonly AgedCellarBatch[] | null;
   /** Public: the town sees which free company marched this season. */
   readonly lastFreeCompanySeason?: number;
+  /** Public: the town knows which house holds a tax-immunity charter. */
+  readonly taxImmuneSeason?: number;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
   /** Public lineage: departed members of the house. */
@@ -106,4 +111,9 @@ export interface PlayerWorldView {
   readonly yearTheme: YearThemeId;
   readonly relations: readonly HouseRelation[];
   readonly coalitions: GuildCoalitions;
+  readonly magistrat: MagistratState;
+  readonly civicProject: CivicProjectState | null;
+  /** Leading seat and pocket/chest split ONLY for the leading house; zeroed for everyone else. */
+  readonly activeAuction: FairAuctionState | null;
+  readonly lastSpecialAuctionSeason: number;
 }

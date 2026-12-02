@@ -13,6 +13,7 @@ export const DIPLOMACY_MEMORY_KINDS = [
   "price_undercut",
   "coalition_support",
   "foster_bond",
+  "civic_project",
 ] as const;
 export type DiplomacyMemoryKind = (typeof DIPLOMACY_MEMORY_KINDS)[number];
 
@@ -28,6 +29,7 @@ export const DIPLOMACY_DELTAS: Readonly<Record<DiplomacyMemoryKind, number>> = {
   price_undercut: -8,
   coalition_support: 8,
   foster_bond: 12,
+  civic_project: 10,
 };
 
 export interface DiplomacyMemory {

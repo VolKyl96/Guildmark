@@ -3,6 +3,7 @@ import type { TravelState, Vec2 } from "../nav/types";
 import type { Season } from "../time/clock";
 import { GOOD_DEFS, type GoodId } from "./goods";
 import { marketBuyPriceGold, type TownMarketState } from "./market";
+import { tariffCaravanToll, type GateTariffId } from "../politics/magistrat";
 
 export type DistantCityId = "sonnvik" | "silbergrat" | "dreifurt" | "kaiserstadt";
 export const DISTANT_CITY_IDS = ["sonnvik", "silbergrat", "dreifurt", "kaiserstadt"] as const;
@@ -86,6 +87,8 @@ export interface CaravanSpreadInput {
   readonly armedGuard: boolean;
   readonly guildmarkRank: number;
   readonly discountPct?: number;
+  /** Customs tariff of the Magistrat (default `"normal"`). */
+  readonly gateTariff?: GateTariffId;
 }
 
 export interface CaravanSpreadQuote {
@@ -107,7 +110,8 @@ export function quoteCaravanSpread(q: CaravanSpreadInput): CaravanSpreadQuote {
   );
   const freightGold = 4 + city.daysAbroad * 2;
   const guardGold = q.armedGuard ? city.guardCostGold : 0;
-  const totalOutlayGold = cargoCostGold + freightGold + CARAVAN_GATE_TOLL_GOLD + guardGold;
+  const gateTollGold = tariffCaravanToll(CARAVAN_GATE_TOLL_GOLD, q.gateTariff);
+  const totalOutlayGold = cargoCostGold + freightGold + gateTollGold + guardGold;
   const mult = city.dearExports.includes(q.cargoGood) ? city.exportMultiplier : city.otherMultiplier;
   const grossRevenueGold = Math.max(
     1,
@@ -116,7 +120,7 @@ export function quoteCaravanSpread(q: CaravanSpreadInput): CaravanSpreadQuote {
   return {
     cargoCostGold,
     freightGold,
-    gateTollGold: CARAVAN_GATE_TOLL_GOLD,
+    gateTollGold,
     guardGold,
     totalOutlayGold,
     grossRevenueGold,

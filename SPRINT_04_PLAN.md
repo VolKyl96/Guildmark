@@ -31,16 +31,16 @@
 - `src/protocol/politicsSchemas.ts`, `src/view/viewFor.ts`, `src/i18n/ukPolitics.ts`, `src/i18n/enPolitics.ts`
 - `test/magistrat-auctions.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Реалізувати `src/politics/magistrat.ts` із резервом скарбниці `MIN_TREASURY_RESERVE_GOLD = 120`:
+- [x] **Крок 1:** Реалізувати `src/politics/magistrat.ts` із резервом скарбниці `MIN_TREASURY_RESERVE_GOLD = 120`:
   - 4 виборні крісла (`burgomaster`, `watch_captain`, `customs_warden`, `peoples_tribune` — останнє строго для `isFreeHouse`), голосування `castMagistratVote`, світанкові жалування з надлишку скарбниці та важелі посад: `enactTownDecree` (`"standard_charter" | "paved_highways" | "fire_cisterns" | "open_gates_week"`), `setWatchDistrict`, `setGateTariff` (`"low" | "normal" | "high"`).
-- [ ] **Крок 2:** Реалізувати `src/politics/civicProjects.ts` («Цехова Толока»):
+- [x] **Крок 2:** Реалізувати `src/politics/civicProjects.ts` («Цехова Толока»):
   - Сезонні проєкти 3 гільдій із призовим фондом `rewardEscrowGold` (входить у `totalWorldGold(world)`!), команда `contributeCivicProject` та пропорційний розподіл винагороди, Слави й `+10 trust` при завершенні.
-- [ ] **Крок 3:** Реалізувати `src/economy/auctions.ts` (живі 25-секундні Ярмаркові Бліц-Аукціони):
+- [x] **Крок 3:** Реалізувати `src/economy/auctions.ts` (живі 25-секундні Ярмаркові Бліц-Аукціони):
   - Тривалість **`50` ігрових хвилин** (= 25 реальних секунд на `1x` при `TICK_MS = 500`), анти-снайпінг у фінальні `8` хв продовжує молоток до `10` хв (= 5 с).
   - **Авто-перехід на `pace = 1`:** при старті аукціону, якщо `world.pace > 1`, автоматично ставиться `pace: 1`.
   - Команда `placeAuctionBid`: миттєве повернення ескроу попередньому лідеру в його джерело (`pocketGold` або `dynasty.gold`), підтримка безперешкодного торгу в Кооп-Домі (`pocketGold` -> Голова Дому вільно -> партнер до `AUCTION_COOP_TRUST_GOLD = 80` без очікування `House Vote`), передача лота переможцю й `leadingBidEscrowGold` у `townTreasuryGold`.
-- [ ] **Крок 4:** Інтегрувати у `WorldState`, `viewFor`, Zod-схеми та покрити тестами `test/magistrat-auctions.test.ts` (`totalWorldGold` константа, авто-скидання `pace` з `4x` на `1x`, кооп-ставки без блокування, захист `MIN_TREASURY_RESERVE_GOLD`, `peoples_tribune` лише для `isFreeHouse`).
-- [ ] **Крок 5:** Коміт `feat(core): add Magistrat offices, civic projects, and 50-min auto-1x escrow blitz auctions`.
+- [x] **Крок 4:** Інтегрувати у `WorldState`, `viewFor`, Zod-схеми та покрити тестами `test/magistrat-auctions.test.ts` (`totalWorldGold` константа, авто-скидання `pace` з `4x` на `1x`, кооп-ставки без блокування, захист `MIN_TREASURY_RESERVE_GOLD`, `peoples_tribune` лише для `isFreeHouse`).
+- [x] **Крок 5:** Коміт `feat(core): add Magistrat offices, civic projects, and 50-min auto-1x escrow blitz auctions`.
 
 ---
 

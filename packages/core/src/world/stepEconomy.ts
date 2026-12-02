@@ -14,6 +14,7 @@ import type { WorkshopKind } from "../nav/types";
 import { byId, hiddenRoll } from "../rng/prng";
 import { isWorkshopShiftMinute, seasonOf, type Season } from "../time/clock";
 import { HALLMARK_FEAST_HONOR, JOINT_SUPPLY_INPUT_SAVE, statuteFor } from "../politics/coalitions";
+import { seasonIndexOf } from "./disaster";
 import { plotToPlotRoute } from "./routes";
 import { GRAND_FAIR_CARAVAN_STIPEND_GOLD } from "./yearThemes";
 import { RECENT_SALES_CAP, type Dynasty, type WorldSaleEvent, type WorldState } from "./types";
@@ -59,11 +60,13 @@ export const WEALTH_TITHE_RATE = 0.06;
 
 /**
  * Dawn municipal recirculation (house chest -> treasury, before stipends): a stall fee per
- * owned workshop (only when the chest covers it) plus a 6% tithe on gold above 260.
+ * owned workshop (only when the chest covers it) plus a 6% tithe on gold above 260. A tax-immunity charter waives both for its season.
  */
 export function stepDawnTithes(world: WorldState): WorldState {
   let treasury = world.townTreasuryGold;
+  const season = seasonIndexOf(world.minute);
   const dynasties = world.dynasties.map((d) => {
+    if (d.taxImmuneSeason === season) return d;
     const fees = STALL_FEE_GOLD * world.workshops.filter((w) => w.ownerDynastyId === d.id).length;
     const stall = d.gold >= fees ? fees : 0;
     const due = stall + Math.floor(Math.max(0, d.gold - stall - WEALTH_TITHE_FLOOR_GOLD) * WEALTH_TITHE_RATE);

@@ -12,7 +12,7 @@ export const HONOR_AFTER_DEMOTION = 60;
 export const GUILDMARK_PROMOTION_RENOWN = 6;
 export const GUILDMARK_STAMP_THRESHOLD = 4.5;
 
-function gainHonor(d: Dynasty, amount: number): Dynasty {
+export function gainHonor(d: Dynasty, amount: number): Dynasty {
   const honor = d.guildmarkHonor + amount;
   if (honor >= GUILDMARK_HONOR_PER_RANK && d.guildmarkRank < MAX_GUILDMARK_RANK) {
     return {

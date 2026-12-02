@@ -14,6 +14,7 @@ import { KRONBURG_TOWN } from "../towns/kronburg";
 import { healMember, homeRest } from "./healing";
 import { repairHome, stockWinterCellar } from "./homeCommands";
 import { castHouseVote, runHouseAction } from "./houseVotes";
+import { applyPoliticsCommand } from "./politicsCommands";
 import { stepWorld } from "./step";
 import { cancelHeroTask, startHeroTask } from "./tasks";
 import type { Dynasty, MemberPawn, WorldState } from "./types";
@@ -196,6 +197,6 @@ export function applyPlayerCommand(
       return replaceDynasty(world, { ...actor, members });
     }
     default:
-      return world;
+      return applyPoliticsCommand(world, resolved, cmd);
   }
 }

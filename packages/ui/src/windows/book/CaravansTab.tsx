@@ -44,6 +44,7 @@ export function CaravansTab() {
     units,
     armedGuard,
     guildmarkRank: me.guildmarkRank,
+    gateTariff: view.magistrat.gateTariff,
   });
   const open = house !== undefined && canDynastyOperateKind(me, "trading_house");
   const order = { tradingHouseId: house?.id ?? "", cityId, cargoGood, units, armedGuard };

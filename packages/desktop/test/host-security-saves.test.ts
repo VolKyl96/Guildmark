@@ -5,7 +5,7 @@ import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, stepWorld, type WorldState } from "@guildmark/core";
+import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitialWorld, ensureHouseSeats, openFairAuction, stepWorld, type WorldState } from "@guildmark/core";
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
 import { SAVE_SCHEMA_VERSION, SavedWorldSchema, SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
@@ -660,5 +660,17 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
     const poisoned = JSON.stringify(w).replace('"votes":{}', '"votes":{"__proto__":"dyn_raven"}');
     expect(poisoned).toContain('"__proto__"');
     expect(SavedWorldSchema.safeParse(JSON.parse(poisoned)).success).toBe(false);
+  });
+
+  it("saves the Magistrat, a civic project and a live auction mid-bid; Sprint 03 saves still load", () => {
+    const opened = openFairAuction(createInitialWorld({ secret: SECRET }));
+    const w = applyPlayerCommand(opened, "dyn_goldscale", { type: "placeAuctionBid", auctionId: opened.activeAuction!.id, bidGold: 40 });
+    expect(w.activeAuction!.leadingBidEscrowGold).toBe(40);
+    const ok = (x: unknown) => SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(x))).success;
+    expect(ok(w)).toBe(true);
+    const { magistrat: _m, civicProject: _c, activeAuction: _a, lastSpecialAuctionSeason: _l, ...legacy } = w;
+    expect(ok(legacy)).toBe(true);
+    expect(ok({ ...w, activeAuction: { ...w.activeAuction!, leadingBidEscrowGold: 41 } })).toBe(false);
+    expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w).replace('"contributions":{}', '"contributions":{"__proto__":1}'))).success).toBe(false);
   });
 });

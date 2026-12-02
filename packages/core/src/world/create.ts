@@ -20,6 +20,8 @@ import { chronicleYearOf, DAY_START_MINUTE } from "../time/clock";
 import { KRONBURG_TOWN } from "../towns/kronburg";
 import { rollSeasonDisaster } from "./disaster";
 import { initialCoalitions } from "../politics/coalitions";
+import { openCivicProject } from "../politics/civicProjects";
+import { initialMagistrat } from "../politics/magistrat";
 import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { rollYearTheme } from "./yearThemes";
 import type { Dynasty, Pact, WorldState } from "./types";
@@ -381,8 +383,12 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     yearTheme: rollYearTheme(secret, chronicleYearOf(DAY_START_MINUTE)),
     relations: [],
     coalitions: initialCoalitions(dynasties),
+    magistrat: initialMagistrat({ dynasties, workshops }),
+    civicProject: null,
+    activeAuction: null,
+    lastSpecialAuctionSeason: -1,
   };
-  return withRelationsFromPacts(world, pacts);
+  return openCivicProject(withRelationsFromPacts(world, pacts), 0);
 }
 
 /** Initial pacts open each pair's memory with a `sealed_pact` (stamped at the pact's minute). */

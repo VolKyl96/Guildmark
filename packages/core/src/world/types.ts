@@ -15,6 +15,9 @@ import type { DistrictId, TravelState, Vec2 } from "../nav/types";
 import type { Season } from "../time/clock";
 import type { GuildCoalitions } from "../politics/coalitions";
 import type { HouseRelation } from "../politics/diplomacy";
+import type { CivicProjectState } from "../politics/civicProjects";
+import type { MagistratState } from "../politics/magistrat";
+import type { FairAuctionState } from "../economy/auctions";
 import type { YearThemeId } from "./yearThemes";
 
 /** Sprint 01 deeds: no travel requirement. */
@@ -87,6 +90,8 @@ export interface Dynasty {
   readonly cellarBatches: readonly AgedCellarBatch[];
   /** Absolute season index of the last Free Company contract. */
   readonly lastFreeCompanySeason?: number;
+  /** Absolute season index in which dawn tithes are waived (won `charter_tax_immunity` lot). */
+  readonly taxImmuneSeason?: number;
   readonly traditions: readonly TraditionId[];
   readonly members: readonly DynastyMember[];
   /** Departed members, oldest first (capped; see `dynasty/lifecycle.ts`). */
@@ -165,11 +170,19 @@ export interface WorldState {
   readonly relations: readonly HouseRelation[];
   /** Guild coalitions: Aldermen, votes and statutes (public). */
   readonly coalitions: GuildCoalitions;
+  /** Elected town offices and their levers (public). */
+  readonly magistrat: MagistratState;
+  /** This season's civic project; its prize escrow is conserved gold. */
+  readonly civicProject: CivicProjectState | null;
+  /** Current or last Fair Blitz Auction; its leading bid escrow is conserved gold. */
+  readonly activeAuction: FairAuctionState | null;
+  /** Absolute season index of the last called (extra) auction; -1 when none. */
+  readonly lastSpecialAuctionSeason: number;
 }
 
 /**
  * Conserved total: treasury + dynasty gold + pawn task escrow + house-vote escrow
- * + seat pockets + customer purses + caravan escrows + marriage dowry escrows. `hero` mirrors a pawn, so it is not summed.
+ * + seat pockets + customer purses + caravan escrows + marriage dowry escrows + civic prize + auction bid escrow. `hero` mirrors a pawn, so it is not summed.
  */
 export function totalWorldGold(world: WorldState): number {
   let total = world.townTreasuryGold;
@@ -188,7 +201,7 @@ export function totalWorldGold(world: WorldState): number {
     total += c.tollEscrowGold + c.payoutEscrowGold;
   }
   for (const mp of world.marriageProposals) total += mp.escrowGold;
-  return total;
+  return total + (world.civicProject?.rewardEscrowGold ?? 0) + (world.activeAuction?.leadingBidEscrowGold ?? 0);
 }
 
 export function findDynasty(world: WorldState, id: string): Dynasty | null {

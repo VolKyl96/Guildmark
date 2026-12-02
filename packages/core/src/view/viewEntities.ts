@@ -180,6 +180,7 @@ export function viewDynasty(d: Dynasty, viewerDynastyId: string | null): Dynasty
         }))
       : null,
     ...(d.lastFreeCompanySeason !== undefined ? { lastFreeCompanySeason: d.lastFreeCompanySeason } : {}),
+    ...(d.taxImmuneSeason !== undefined ? { taxImmuneSeason: d.taxImmuneSeason } : {}),
     traditions: [...d.traditions],
     members: d.members.map(viewMember),
     ancestors: d.ancestors.map(viewAncestor),

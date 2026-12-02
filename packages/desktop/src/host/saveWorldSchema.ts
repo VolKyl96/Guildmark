@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, SafeIdSchema, SEASONS } from "@guildmark/core";
+import { SavedAuction, SavedCivicProject, SavedMagistrat } from "./saveWorldPolitics";
 import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, goodShape, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
 
 
@@ -62,6 +63,7 @@ export const SavedWorldSchema = z
           // Sprint 03; optional so older saves still load.
           cellarBatches: z.array(SavedCellarBatch).max(3).optional(),
           lastFreeCompanySeason: MinuteValue.optional(),
+          taxImmuneSeason: MinuteValue.optional(),
           pawns: z.array(SavedPawn).max(MAX_ENTITIES).optional(),
           // Optional so older saves still load (`ensureHouseSeats` backfills them).
           ancestors: z.array(SavedAncestor).max(MAX_ANCESTORS).optional(),
@@ -91,5 +93,10 @@ export const SavedWorldSchema = z
       .object({ yeomen: SavedCoalition("yeomen"), craftsmen: SavedCoalition("craftsmen"), merchants: SavedCoalition("merchants") })
       .strict()
       .optional(),
+    // Sprint 04 town politics; optional so older saves still load (`ensureHouseSeats` backfills them).
+    magistrat: SavedMagistrat.optional(),
+    civicProject: SavedCivicProject.nullable().optional(),
+    activeAuction: SavedAuction.nullable().optional(),
+    lastSpecialAuctionSeason: z.number().finite().int().min(-1).max(Number.MAX_SAFE_INTEGER).optional(),
   })
   .strict();

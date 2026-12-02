@@ -9,7 +9,8 @@ import {
 } from "../economy/caravans";
 import { GOOD_DEFS, type GoodId } from "../economy/goods";
 import { canDynastyOperateKind } from "../economy/guilds";
-import { advanceTravel, findWalkRoute, startTravel } from "../nav/pathfinder";
+import { advanceTravel, DEFAULT_WALK_SPEED_PX_PER_MIN, findWalkRoute, startTravel } from "../nav/pathfinder";
+import { activeDecree, PAVED_HIGHWAYS_SPEED } from "../politics/magistrat";
 import type { TravelState, Vec2 } from "../nav/types";
 import { hiddenRoll } from "../rng/prng";
 import { MINUTES_PER_DAY, seasonOf } from "../time/clock";
@@ -32,7 +33,7 @@ export interface CaravanOrder {
 
 /** The quote when `dyn` may send this cart right now; `null` otherwise. Ignores affordability. */
 export function caravanDispatchQuote(
-  world: Pick<WorldState, "workshops" | "market" | "minute" | "townTreasuryGold"> & {
+  world: Pick<WorldState, "workshops" | "market" | "minute" | "townTreasuryGold"> & Partial<Pick<WorldState, "magistrat">> & {
     readonly caravans: readonly Pick<CaravanExpedition, "ownerDynastyId">[];
   },
   dyn: Pick<Dynasty, "id" | "members" | "guildmarkRank">,
@@ -54,6 +55,7 @@ export function caravanDispatchQuote(
     units: order.units,
     armedGuard: order.armedGuard,
     guildmarkRank: dyn.guildmarkRank,
+    gateTariff: world.magistrat?.gateTariff,
   });
   const backing = world.townTreasuryGold + quote.cargoCostGold + quote.freightGold + quote.guardGold;
   return backing >= quote.grossRevenueGold ? quote : null;
@@ -129,10 +131,11 @@ function arrive(world: WorldState, c: CaravanExpedition): WorldState {
 export function stepCaravans(world: WorldState): WorldState {
   if (world.caravans.length === 0) return world;
   let out = world;
+  const speed = DEFAULT_WALK_SPEED_PX_PER_MIN * (activeDecree(world) === "paved_highways" ? PAVED_HIGHWAYS_SPEED : 1);
   const caravans: CaravanExpedition[] = [];
   for (const c0 of world.caravans) {
     let c = c0;
-    const travel = c.travel ? advanceTravel(c.travel, 1, undefined, KRONBURG_TOWN.triggers) : null;
+    const travel = c.travel ? advanceTravel(c.travel, 1, speed, KRONBURG_TOWN.triggers) : null;
     const done = !travel || travel.done;
     if (travel) c = { ...c, position: travel.position, travel: travel.done ? null : travel };
 

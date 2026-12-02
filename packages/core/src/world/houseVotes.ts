@@ -22,6 +22,7 @@ import { KRONBURG_TOWN } from "../towns/kronburg";
 import { makeWorkshop, plotDoorway } from "./create";
 import { caravanDispatchQuote, launchCaravan } from "./stepCaravans";
 import type { Dynasty, WorldState } from "./types";
+import { reconcileMagistrat } from "../politics/magistrat";
 
 export const FOUND_WORKSHOP_COST_GOLD = 120;
 export const RELOCATE_MANOR_COST_GOLD = 220;
@@ -113,7 +114,8 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
     case "foundWorkshop": {
       const plot = KRONBURG_TOWN.plots.find((p) => p.id === action.plotId)!;
       const ws = makeWorkshop(plot.id, action.workshopKind, dyn, plot.name, "standard", world.minute);
-      return { ...world, workshops: [...world.workshops, ws] };
+      // A sitting People's Tribune who opens a workshop is no longer a free house.
+      return reconcileMagistrat({ ...world, workshops: [...world.workshops, ws] });
     }
     case "equipSlot":
       return {

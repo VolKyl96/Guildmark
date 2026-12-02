@@ -14,6 +14,8 @@ import {
   viewWorkshop,
 } from "./viewEntities";
 
+import { viewAuction, viewCivicProject, viewMagistrat } from "./viewPolitics";
+
 export * from "./types";
 
 /**
@@ -74,5 +76,9 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
     yearTheme: world.yearTheme,
     relations: world.relations.map(viewRelation),
     coalitions: viewCoalitions(world.coalitions),
+    magistrat: viewMagistrat(world.magistrat),
+    civicProject: viewCivicProject(world.civicProject),
+    activeAuction: viewAuction(world.activeAuction, viewerDynastyId),
+    lastSpecialAuctionSeason: world.lastSpecialAuctionSeason,
   };
 }

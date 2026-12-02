@@ -5,7 +5,7 @@ import type { DisasterKind, UnrevealedDisaster } from "./types";
 
 const DISTRICTS: readonly DistrictId[] = ["upper_terrace", "mill_valley", "market_suburb", "outskirts"];
 const KINDS: readonly DisasterKind[] = ["fire", "flood", "frost"];
-const SEASON_MINUTES = DAYS_PER_SEASON * MINUTES_PER_DAY;
+export const SEASON_MINUTES = DAYS_PER_SEASON * MINUTES_PER_DAY;
 
 function pickHidden<T>(secret: number, scope: string, items: readonly T[]): T {
   return items[Math.floor(hiddenRoll(secret, scope) * items.length)];
