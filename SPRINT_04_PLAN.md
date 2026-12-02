@@ -14,9 +14,9 @@
 - `packages/core/src/protocol/politicsSchemas.ts`, `packages/core/src/protocol/schemas.ts`
 - `packages/desktop/src/host/saveWorldSchema.ts`, `packages/desktop/src/host/saveStore.ts`
 
-- [ ] **Крок 1:** Виділити типи та допоміжні проєкції з `viewFor.ts` у `view/types.ts` і `view/viewEntities.ts` (зі збереженням усіх реекспортів у `@guildmark/core`).
-- [ ] **Крок 2:** Підготувати підсловники `ukPolitics.ts` / `enPolitics.ts` та `protocol/politicsSchemas.ts`, а в `@guildmark/desktop` винести Zod-схеми світу з `saveStore.ts` у `saveWorldSchema.ts` (обидва файли `<= 300` рядків).
-- [ ] **Крок 3:** Перевірити `pnpm typecheck`, `pnpm test`, `pnpm build` і зробити коміт `refactor(core,desktop): split viewFor, i18n, protocol schemas, and saveStore ahead of Sprint 04`.
+- [x] **Крок 1:** Виділити типи та допоміжні проєкції з `viewFor.ts` у `view/types.ts` і `view/viewEntities.ts` (зі збереженням усіх реекспортів у `@guildmark/core`).
+- [x] **Крок 2:** Підготувати підсловники `ukPolitics.ts` / `enPolitics.ts` та `protocol/politicsSchemas.ts`, а в `@guildmark/desktop` винести Zod-схеми світу з `saveStore.ts` у `saveWorldSchema.ts` (обидва файли `<= 300` рядків).
+- [x] **Крок 3:** Перевірити `pnpm typecheck`, `pnpm test`, `pnpm build` і зробити коміт `refactor(core,desktop): split viewFor, i18n, protocol schemas, and saveStore ahead of Sprint 04`.
 
 ---
 

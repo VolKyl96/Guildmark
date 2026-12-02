@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { HOMESTEAD_YARD_IDS, ROOM_IDS } from "../dynasty/homestead";
+import { TRADITION_IDS } from "../dynasty/traditions";
+import { CELLAR_GOOD_IDS } from "../economy/cellars";
+import { FREE_COMPANY_CONTRACT_IDS } from "../economy/freeCompany";
+import { DISTANT_CITY_IDS } from "../economy/caravans";
+import { GOOD_IDS, type GoodId } from "../economy/goods";
+import { SEASONS } from "../time/clock";
+import { KRONBURG_TOWN } from "../towns/kronburg";
+import { HERO_TASK_KINDS } from "../world/types";
+
+export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+  "toString",
+  "valueOf",
+  "hasOwnProperty",
+  "isPrototypeOf",
+  "propertyIsEnumerable",
+]);
+
+export const SAFE_ID_PATTERN = /^[A-Za-z0-9:_-]{1,64}$/;
+export const MAX_WIRE_MESSAGE_BYTES = 16 * 1024;
+export const MAX_PRICE_GOLD = 999;
+export const MAX_SEQ = 2 ** 31 - 1;
+
+/** True when `key` can never alias an `Object.prototype` member. */
+export function isSafeKey(key: string): boolean {
+  return typeof key === "string" && !FORBIDDEN_KEYS.has(key) && !Object.hasOwn(Object.prototype, key);
+}
+
+export const SafeIdSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(SAFE_ID_PATTERN)
+  .refine((s) => isSafeKey(s), { message: "forbidden id" });
+
+export const Vec2Schema = z
+  .object({
+    x: z.number().finite().min(0).max(KRONBURG_TOWN.width),
+    y: z.number().finite().min(0).max(KRONBURG_TOWN.height),
+  })
+  .strict();
+
+export const WorkshopPolicySchema = z.enum(["volume", "standard", "guildmark"]);
+export const HeroTaskKindSchema = z.enum(HERO_TASK_KINDS);
+export const GuildIdSchema = z.enum(["yeomen", "craftsmen", "merchants"]);
+export const WorkshopKindSchema = z.enum([
+  "bakery", "smithy", "brewery", "weavery", "trading_house", "farmstead", "pasture", "mine", "tavern", "apothecary",
+]);
+export const OriginIdSchema = z.enum(["yeomen", "craftsmen", "merchants", "noble", "freeman"]);
+export const GoodIdSchema = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
+export const SeasonSchema = z.enum(SEASONS);
+export const RoomIdSchema = z.enum(ROOM_IDS);
+export const DistantCityIdSchema = z.enum(DISTANT_CITY_IDS);
+export const FamilyRoleSchema = z.enum(["master", "factor", "envoy", "warden", "heir"]);
+export const TraditionIdSchema = z.enum(TRADITION_IDS);
+export const HomesteadYardIdSchema = z.enum(HOMESTEAD_YARD_IDS);
+export const FreeCompanyContractIdSchema = z.enum(FREE_COMPANY_CONTRACT_IDS);
+export const CellarGoodIdSchema = z.enum(CELLAR_GOOD_IDS);

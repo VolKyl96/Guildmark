@@ -1,0 +1,109 @@
+import type { HomesteadState } from "../dynasty/homestead";
+import type { HouseVoteProposal } from "../dynasty/houseSeats";
+import type { HeirloomId } from "../dynasty/heirlooms";
+import type { MarriageProposal } from "../dynasty/marriage";
+import type { AncestorRecord, DynastyHeraldry, DynastyMember, TraditionId } from "../dynasty/traits";
+import type { CaravanExpedition } from "../economy/caravans";
+import type { AgedCellarBatch } from "../economy/cellars";
+import type { YearThemeId } from "../world/yearThemes";
+import type { GuildCoalitions } from "../politics/coalitions";
+import type { HouseRelation } from "../politics/diplomacy";
+import type { TownCustomer } from "../economy/customers";
+import type { CivicRank } from "../economy/freeman";
+import type { OriginId } from "../economy/guilds";
+import type { MerchantStock, SeasonalOrder, TownMarketState } from "../economy/market";
+import type { Workshop } from "../economy/workshops";
+import type { TravelState, Vec2 } from "../nav/types";
+import type { ActiveTask, DynastySecretBag, HeroTaskKind, Pact, UnrevealedDisaster, WorldPace, WorldSaleEvent } from "../world/types";
+
+export interface HeroPawnView {
+  readonly memberId: string;
+  readonly position: Vec2;
+  readonly travel: TravelState | null;
+  /** Full task (with escrow) only for pawns of the viewer's own house. */
+  readonly activeTask: ActiveTask | null;
+  /** Publicly visible activity of any hero (the town sees what a hero is doing). */
+  readonly busyWith: HeroTaskKind | null;
+}
+
+export interface DynastyView {
+  readonly id: string;
+  readonly houseName: string;
+  readonly heraldry: DynastyHeraldry;
+  readonly origin: OriginId;
+  readonly manorPlotId: string;
+  readonly homestead: HomesteadState;
+  readonly gold: number;
+  readonly renown: number;
+  readonly servicePoints: number;
+  readonly civicRank: CivicRank;
+  readonly guildmarkRank: number;
+  readonly guildmarkHonor: number;
+  /** ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly seasonalOrders: readonly SeasonalOrder[] | null;
+  readonly merchantStock: MerchantStock | null;
+  /** Sealed cellar batches ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly cellarBatches: readonly AgedCellarBatch[] | null;
+  /** Public: the town sees which free company marched this season. */
+  readonly lastFreeCompanySeason?: number;
+  readonly traditions: readonly TraditionId[];
+  readonly members: readonly DynastyMember[];
+  /** Public lineage: departed members of the house. */
+  readonly ancestors: readonly AncestorRecord[];
+  /** Public: heirlooms are displayed in the house. */
+  readonly heirlooms: readonly HeirloomId[];
+  readonly hero: HeroPawnView;
+  /** Every adult member's street pawn. */
+  readonly pawns: readonly HeroPawnView[];
+  /** Open shared-house proposals ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly houseVotes: readonly HouseVoteProposal[] | null;
+  readonly isBot: boolean;
+  readonly isViewer: boolean;
+  /** Populated ONLY for the viewer's own dynasty; `null` for every rival. */
+  readonly ownSecretBag: DynastySecretBag | null;
+}
+
+export interface TableSeatView {
+  readonly seatId: string;
+  readonly dynastyId: string;
+  readonly memberId: string;
+  readonly isHuman: boolean;
+  /** Visible only for seats of the viewer's own house; `null` otherwise. */
+  readonly pocketGold: number | null;
+}
+
+export type CaravanManifest = Pick<
+  CaravanExpedition,
+  "cityId" | "cargoGood" | "units" | "payoutEscrowGold" | "tollEscrowGold" | "abroadRemainingMinutes" | "ambushed"
+>;
+
+export interface CaravanView
+  extends Pick<CaravanExpedition, "id" | "ownerDynastyId" | "tradingHouseId" | "phase" | "position" | "travel" | "armedGuard"> {
+  /** ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly ownManifest: CaravanManifest | null;
+}
+
+export interface PlayerWorldView {
+  readonly id: string;
+  readonly townId: "kronburg";
+  readonly viewerDynastyId: string | null;
+  readonly viewerSeatId: string | null;
+  readonly viewerMemberId: string | null;
+  readonly tableSeats: readonly TableSeatView[];
+  readonly minute: number;
+  readonly pace: WorldPace;
+  readonly townTreasuryGold: number;
+  readonly dynasties: readonly DynastyView[];
+  readonly workshops: readonly Workshop[];
+  readonly market: TownMarketState;
+  readonly caravans: readonly CaravanView[];
+  readonly customers: readonly TownCustomer[];
+  readonly pacts: readonly Pact[];
+  /** ONLY proposals where the viewer's house is proposer or target; empty for spectators. */
+  readonly marriageProposals: readonly MarriageProposal[];
+  readonly recentSales: readonly WorldSaleEvent[];
+  readonly revealedDisaster: UnrevealedDisaster | null;
+  readonly yearTheme: YearThemeId;
+  readonly relations: readonly HouseRelation[];
+  readonly coalitions: GuildCoalitions;
+}
