@@ -132,14 +132,18 @@ export function explainShopAttraction(
   /** Statute of the shop's guild. */
   statute?: GuildStatuteId,
   /** Active `trade_boycott` pacts aimed at the owner. */
-  boycotts = 0
+  boycotts = 0,
+  /** Host-only: Guildmark rank of the house a counterfeit mark impersonates (0 = honest yard). */
+  impersonatedRank = 0
 ): ShopAttraction {
   const p = STRATUM_PROFILES[stratum];
   const never = (dominantReason: ShopAttraction["dominantReason"]): ShopAttraction => ({
     totalScore: -Infinity, visits: false, breakdown: NO_TERMS, dominantReason,
   });
   const traditions = owner.traditions ?? [];
-  const signature = stratum === "patricians" && owner.guildmarkRank >= 4 && traditions.includes("signature_wares");
+  // A counterfeit mark steals the impersonated house's standing until an inspection exposes it.
+  const rank = Math.max(owner.guildmarkRank, impersonatedRank);
+  const signature = stratum === "patricians" && rank >= 4 && traditions.includes("signature_wares");
   const fair = (stratum === "folk" || stratum === "burghers") && traditions.includes("fair_measure");
   if (shop.finishedStock <= 0) return never("stock");
   if (!(shop.priceGold > 0) || shop.priceGold > p.maxPriceGold + (signature ? SIGNATURE_PRICE_CEILING : 0)) {
@@ -150,7 +154,7 @@ export function explainShopAttraction(
   const qualityHint = shop.policy === "guildmark" ? 1 : shop.policy === "volume" ? -0.5 : 0;
   const breakdown: AttractionBreakdown = {
     price: ((p.budgetGold - shop.priceGold) / p.budgetGold) * p.priceSensitivity + (fair ? 0.4 : 0),
-    guildmark: p.guildmarkWeight * (owner.guildmarkRank + qualityHint) + (signature ? 1.2 : 0),
+    guildmark: p.guildmarkWeight * (rank + qualityHint) + (signature ? 1.2 : 0),
     policy: p.policyAffinity[shop.policy],
     kind: (p.kindAffinity[shop.kind] ?? 0) + (statute === "open_craft" && stratum === "burghers" ? OPEN_CRAFT_BURGHER_ATTRACTION : 0),
     renown: owner.renown * 0.02,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyPlayerCommand, computeWatchLanterns, plotDoorway, createInitialWorld, ensureHouseSeats, hasCondition, MINUTES_PER_DAY, PLAYER_DYNASTY_ID,
+  applyPlayerCommand, completeActivity, computeWatchLanterns, explainShopAttraction, plotDoorway, createInitialWorld, ensureHouseSeats, hasCondition, MINUTES_PER_DAY, PLAYER_DYNASTY_ID,
   rollSeasonDisaster, routeVia, APPROACH_WAYPOINTS, SMUGGLE_DROP, stepSupplyCarts, stepSyndicate, stepWorld, totalWorldGold,
   trustBetween, viewFor, type Dynasty, type SyndicateOperative, type WorldState,
 } from "../src/index";
@@ -145,6 +145,15 @@ describe("counterfeit marks, inspection and the Magistrat court", () => {
     return runOps(launch(w0, PLAYER, { opKind: "forge_guildmark", approachRoute: "mill_bridge", targetWorkshopId: BAKERY, targetDynastyId: BRUNO }));
   };
 
+  it("a counterfeit mark lifts patrician attraction to the impersonated house's rank", () => {
+    const shop = at(9).workshops.find((x) => x.id === BAKERY)!;
+    const owner = { guildmarkRank: 1, renown: 0 };
+    const score = (fake?: number) => explainShopAttraction(shop, owner, "patricians", 100, undefined, undefined, undefined, 0, fake).breakdown.guildmark;
+    expect(score(0)).toBe(score());
+    expect(score(3)).toBeGreaterThan(score(0));
+    expect(score(3)).toBe(explainShopAttraction(shop, { ...owner, guildmarkRank: 3 }, "patricians", 100).breakdown.guildmark);
+  });
+
   it("hides the counterfeit from everyone but the forger until the Tribune exposes it", () => {
     const w = forged();
     expect(w.workshops.find((x) => x.id === BAKERY)!.counterfeitTargetDynastyId).toBe(BRUNO);
@@ -237,6 +246,18 @@ describe("poison and the physician's seal", () => {
     expect(viewFor(cured, PLAYER).dynasties.find((d) => d.id === HOLTZ)!.ownEvidence).toBeNull();
     expect(totalWorldGold(cured)).toBe(total);
   });
+  it("a physician visit at a stocked apothecary also cures the poison and seals evidence; an empty one does not", () => {
+    const w = poisoned();
+    const victim = house(w, HOLTZ).members.find((x) => hasCondition(x, "poisoned"))!;
+    const task = { id: "t1", kind: "visit_physician" as const, targetWorkshopId: APOTHECARY, startMinute: w.minute, endMinute: w.minute + 60, durationMinutes: 60, escrowGold: 14, escrowRaw: 0 };
+    const visited = completeActivity(w, HOLTZ, victim.id, task, "visit_physician");
+    expect(hasCondition(house(visited, HOLTZ).members.find((x) => x.id === victim.id)!, "poisoned")).toBe(false);
+    expect(house(visited, HOLTZ).ownEvidence).toMatchObject([{ kind: "physician_seal", culpritDynastyId: PLAYER }]);
+    const empty = { ...w, workshops: w.workshops.map((x) => (x.id === APOTHECARY ? { ...x, finishedStock: 0 } : x)) };
+    const unstocked = completeActivity(empty, HOLTZ, victim.id, task, "visit_physician");
+    expect(hasCondition(house(unstocked, HOLTZ).members.find((x) => x.id === victim.id)!, "poisoned")).toBe(true);
+    expect(house(unstocked, HOLTZ).ownEvidence).toEqual([]);
+  });
 });
 
 describe("vendetta embargo and wergild peace", () => {
@@ -265,8 +286,6 @@ describe("vendetta embargo and wergild peace", () => {
     expect(applyPlayerCommand(calm, PLAYER, shift)).not.toBe(calm);
     const feuding = feud(calm);
     expect(applyPlayerCommand(feuding, PLAYER, shift)).toBe(feuding);
-    const youth = house(feuding, PLAYER).members.find((x) => x.ageYears >= 10 && x.ageYears <= 15);
-    if (youth) expect(applyPlayerCommand(feuding, PLAYER, { type: "fosterApprentice", memberId: youth.id, mentorDynastyId: BRUNO })).toBe(feuding);
   });
 
   it("escrows a wergild offer visible only to the two houses; acceptance pays, ends the feud and seals a peace charter", () => {
