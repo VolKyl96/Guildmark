@@ -72,8 +72,18 @@ export function LedgerDock() {
         {yards(false)}
       </Cluster>
       <Cluster title={t("hud.cluster.town", locale)}>
+        <CodexButton onClick={book("magistrat")}>{t("book.tab.magistrat", locale)}</CodexButton>
         <CodexButton onClick={book("pacts")}>{t("dock.pacts", locale)}</CodexButton>
         <CodexButton onClick={book("coalitions")}>{t("book.tab.coalitions", locale)}</CodexButton>
+        <CodexButton variant="ghost" onClick={open(() => store.openModal("syndicate"))}>
+          {t("syndicate.title", locale)}
+        </CodexButton>
+        <CodexButton variant="ghost" onClick={open(() => store.openModal("scenes"))}>
+          {t("scene.title", locale)}
+        </CodexButton>
+        <CodexButton variant="ghost" onClick={open(() => store.openModal("folio"))}>
+          {t("folio.button", locale)}
+        </CodexButton>
         {desktop && (
           <>
             <CodexButton onClick={onSave}>{t(dockNotice === "saved" ? "dock.saved" : "dock.save", locale)}</CodexButton>

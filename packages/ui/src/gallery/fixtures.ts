@@ -2,6 +2,7 @@ import {
   addCondition,
   applyPlayerCommand,
   createInitialWorld,
+  openFairAuction,
   PLAYER_DYNASTY_ID,
   stepWorld,
   type WorldState,
@@ -34,6 +35,11 @@ export interface GalleryStores {
   readonly pacts: AppStore;
   readonly lineage: AppStore;
   readonly coalitions: AppStore;
+  readonly magistrat: AppStore;
+  readonly auction: AppStore;
+  readonly syndicate: AppStore;
+  readonly scenes: AppStore;
+  readonly folio: AppStore;
 }
 
 /** Isolated standalone stores; their clocks never start, and none touch the live table. */
@@ -153,8 +159,27 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
   const caravans = make(dispatched);
   caravans.openBook("caravans");
 
-  // One charter stays intact between rivals; the player's own is shown broken.
-  const pacts = make(applyPlayerCommand(base, PLAYER_DYNASTY_ID, { type: "breakPact", pactId: "pact_iron_supply" }));
+  // One charter broken, one smart supply route proposed, and an active blood vendetta.
+  let pactsWorld: WorldState = {
+    ...applyPlayerCommand(base, PLAYER_DYNASTY_ID, { type: "breakPact", pactId: "pact_iron_supply" }),
+    vendettas: [{ id: "vd:1:0", aggrievedDynastyId: PLAYER_DYNASTY_ID, culpritDynastyId: "dyn_raven", startedAtMinute: 60 }],
+  };
+  pactsWorld = applyPlayerCommand(pactsWorld, PLAYER_DYNASTY_ID, {
+    type: "proposePact",
+    targetDynastyId: "dyn_bruno",
+    collateralGold: 20,
+    clause: {
+      kind: "supply_route",
+      supplierDynastyId: PLAYER_DYNASTY_ID,
+      supplierWorkshopId: "wk_south_farmstead",
+      buyerDynastyId: "dyn_bruno",
+      buyerWorkshopId: "wk_mill_brewery",
+      goodId: "grain",
+      unitPriceGold: 5,
+      minUnitsPerSeason: 4,
+    },
+  });
+  const pacts = make(pactsWorld);
   pacts.openBook("pacts");
 
   // Sprint 03 lineage: an ancestor, two heirlooms, a tradition, and an open charter to House Bruno.
@@ -211,8 +236,120 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
   });
   coalitions.openBook("coalitions");
 
+  // Sprint 04 Magistrat, Civic Project & Court with sealed evidence and an open bench case.
+  let magistratWorld: WorldState = {
+    ...freeRanked,
+    dynasties: freeRanked.dynasties.map((d) =>
+      d.id === PLAYER_DYNASTY_ID
+        ? {
+            ...d,
+            renown: 45,
+            ownEvidence: [
+              {
+                id: "ev:1:0",
+                kind: "physician_seal",
+                culpritDynastyId: "dyn_raven",
+                victimDynastyId: PLAYER_DYNASTY_ID,
+                fineGold: 65,
+                issuedAtMinute: 120,
+              },
+            ],
+          }
+        : d
+    ),
+    courtCases: [
+      {
+        id: "case:1:0",
+        evidenceId: "ev:0:0",
+        kind: "counterfeit_mark",
+        plaintiffDynastyId: "dyn_erasmus",
+        culpritDynastyId: "dyn_goldscale",
+        victimDynastyId: "dyn_bruno",
+        fineGold: 60,
+        status: "open",
+        openedAtMinute: 100,
+        closesAtMinute: 280,
+        closedAtMinute: null,
+        guiltyVotes: 1,
+        dismissVotes: 0,
+        voterDynastyIds: ["dyn_erasmus"],
+      },
+    ],
+  };
+  magistratWorld = applyPlayerCommand(magistratWorld, PLAYER_DYNASTY_ID, {
+    type: "castMagistratVote",
+    officeId: "peoples_tribune",
+    candidateDynastyId: PLAYER_DYNASTY_ID,
+  });
+  const magistrat = make(magistratWorld);
+  magistrat.openBook("magistrat");
+
+  // Live 25-second Fair Blitz Auction with a bid on the board.
+  const openedAuction = openFairAuction(base);
+  const auctionWorld = applyPlayerCommand(openedAuction, "dyn_goldscale", {
+    type: "placeAuctionBid",
+    auctionId: openedAuction.activeAuction!.id,
+    bidGold: 20,
+  });
+  const auction = make(auctionWorld);
+  auction.openModal("auction");
+
+  // Wharfside Syndicate with an operative in flight and scouted seasonal peril.
+  let syndicateWorld: WorldState = {
+    ...base,
+    dynasties: base.dynasties.map((d) =>
+      d.id === PLAYER_DYNASTY_ID
+        ? { ...d, gold: 240, secretBag: { ...d.secretBag, smuggledGoods: 2, scoutedDisasterSeason: 0 } }
+        : d
+    ),
+    districtWatches: ["mill_valley"],
+  };
+  syndicateWorld = applyPlayerCommand(syndicateWorld, PLAYER_DYNASTY_ID, {
+    type: "launchSyndicateOp",
+    opKind: "spy_ledger",
+    approachRoute: "wharf_alley",
+    targetDynastyId: "dyn_goldscale",
+  });
+  const syndicate = make(syndicateWorld);
+  syndicate.openModal("syndicate");
+
+  // 2v2 Co-op Book of Hours scene in live tactical play.
+  let sceneWorld = applyPlayerCommand(richCoop, PLAYER_DYNASTY_ID, {
+    type: "openBookScene",
+    kind: "public_disputation",
+    teamSize: 2,
+    stakeGold: 15,
+    opponentDynastyId: "dyn_goldscale",
+  });
+  sceneWorld = applyPlayerCommand(sceneWorld, `${PLAYER_DYNASTY_ID}:s2`, {
+    type: "joinBookScene",
+    sceneId: sceneWorld.activeScene!.id,
+    side: "A",
+  });
+  const scenes = make(sceneWorld);
+  scenes.openModal("scenes");
+
+  // Year Folio on Aged Vellum.
+  const folioWorld: WorldState = {
+    ...base,
+    yearFolios: [
+      {
+        year: 1,
+        theme: base.yearTheme,
+        burgomasterDynastyId: "dyn_goldscale",
+        tribuneDynastyId: "dyn_erasmus",
+        pactsSealedCount: 4,
+        convictionsCount: 1,
+        disasterSummary: [{ kind: "fire", targetDistrict: "market_suburb" }],
+        leadingRenownDynastyId: PLAYER_DYNASTY_ID,
+      },
+    ],
+  };
+  const folio = make(folioWorld);
+  folio.openModal("folio");
+
   return {
-    hud: make(base),
+    hud: make(auctionWorld),
     vote,
     homestead,
     landmark,
@@ -226,5 +363,10 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
     pacts,
     lineage,
     coalitions,
+    magistrat,
+    auction,
+    syndicate,
+    scenes,
+    folio,
   };
 }

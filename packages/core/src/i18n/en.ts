@@ -1,4 +1,5 @@
 import { EN_POLITICS_MESSAGES } from "./enPolitics";
+import { EN_SPRINT04_UI_MESSAGES } from "./enSprint04Ui";
 
 export const BASE_EN_MESSAGES = {
   "app.title": "Guildmark",
@@ -302,6 +303,6 @@ export const BASE_EN_MESSAGES = {
   "trigger.syndicate_alley": "Syndicate alley",
 } as const;
 
-export const EN_MESSAGES = { ...BASE_EN_MESSAGES, ...EN_POLITICS_MESSAGES } as const;
+export const EN_MESSAGES = { ...BASE_EN_MESSAGES, ...EN_POLITICS_MESSAGES, ...EN_SPRINT04_UI_MESSAGES } as const;
 
 export type I18nKey = keyof typeof EN_MESSAGES;

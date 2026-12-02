@@ -1,5 +1,6 @@
 import { KRONBURG_TOWN, resolveMsg, t } from "@guildmark/core";
-import { CloseButton, Rubric } from "../kit/Buttons";
+import { playFoley } from "../audio/foley";
+import { CloseButton, CodexButton, Rubric } from "../kit/Buttons";
 import { PLOT_ACTIVITIES } from "../play";
 import { useSelector, useStore } from "../store/store";
 import { ActivityList } from "./ActivityList";
@@ -21,6 +22,48 @@ export function LandmarkActivityModal() {
         </div>
         <CloseButton locale={locale} onClick={store.closeOverlays} />
       </header>
+      {plot.id === "plot_wharf_store" && (
+        <CodexButton
+          variant="primary"
+          onClick={() => {
+            playFoley("parchment");
+            store.openModal("syndicate");
+          }}
+        >
+          {t("syndicate.title", locale)}
+        </CodexButton>
+      )}
+      {plot.id === "plot_magistrat" && (
+        <div class="gm-row">
+          <CodexButton
+            variant="primary"
+            onClick={() => {
+              playFoley("parchment");
+              store.openBook("magistrat");
+            }}
+          >
+            {t("book.tab.magistrat", locale)}
+          </CodexButton>
+          <CodexButton
+            onClick={() => {
+              playFoley("parchment");
+              store.openModal("scenes");
+            }}
+          >
+            {t("scene.title", locale)}
+          </CodexButton>
+        </div>
+      )}
+      {plot.id === "plot_crossroads_inn" && (
+        <CodexButton
+          onClick={() => {
+            playFoley("parchment");
+            store.openModal("scenes");
+          }}
+        >
+          {t("scene.title", locale)}
+        </CodexButton>
+      )}
       <Rubric>{t("act.title", locale)}</Rubric>
       <ActivityList plotId={plot.id} kinds={PLOT_ACTIVITIES[plot.id]} />
     </aside>

@@ -692,14 +692,14 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
     expect(w.relations.length).toBeGreaterThan(0);
 
     const meta = await store.save("s03_v3", w);
-    expect(meta.schemaVersion).toBe(3);
+    expect(meta.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     const loaded = await store.loadSave("s03_v3");
-    expect(loaded.meta.schemaVersion).toBe(3);
+    expect(loaded.meta.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(loaded.world).toEqual(w);
 
     const metaFile = path.join(store.dir, "s03_v3.meta.json");
     const { schemaVersion: _v, ...v1Meta } = meta;
-    for (const [header, version] of [[{ ...meta, schemaVersion: 2 }, 2], [v1Meta, undefined]] as const) {
+    for (const [header, version] of [[{ ...meta, schemaVersion: 3 }, 3], [{ ...meta, schemaVersion: 2 }, 2], [v1Meta, undefined]] as const) {
       await fsp.writeFile(metaFile, JSON.stringify(header));
       expect((await store.loadSave("s03_v3")).meta.schemaVersion).toBe(version);
       expect((await store.listSaves()).map((s) => s.slot)).toEqual(["s03_v3"]);
@@ -731,5 +731,46 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
     expect(ok(legacy)).toBe(true);
     expect(ok({ ...w, activeAuction: { ...w.activeAuction!, leadingBidEscrowGold: 41 } })).toBe(false);
     expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w).replace('"contributions":{}', '"contributions":{"__proto__":1}'))).success).toBe(false);
+  });
+
+  it("saves and reloads a full Sprint 04 v4 chronicle (2v2 Book of Hours scene, court case, Year Folio)", async () => {
+    expect(SAVE_SCHEMA_VERSION).toBe(4);
+    const store = new SaveStore(path.join(tmp, "v4full"));
+    let w = createInitialWorld({ secret: SECRET, playerHouseSeatCount: 2 });
+    w = applyPlayerCommand(w, PLAYER_DYNASTY_ID, {
+      type: "openBookScene",
+      kind: "public_disputation",
+      teamSize: 2,
+      stakeGold: 10,
+      opponentDynastyId: "dyn_goldscale",
+    });
+    w = applyPlayerCommand(w, `${PLAYER_DYNASTY_ID}:s2`, {
+      type: "joinBookScene",
+      sceneId: w.activeScene!.id,
+      side: "A",
+    });
+    w = {
+      ...w,
+      yearFolios: [
+        {
+          year: 1,
+          theme: w.yearTheme,
+          burgomasterDynastyId: "dyn_goldscale",
+          tribuneDynastyId: "dyn_erasmus",
+          pactsSealedCount: 3,
+          convictionsCount: 1,
+          disasterSummary: [{ kind: "flood", targetDistrict: "mill_valley" }],
+          leadingRenownDynastyId: PLAYER_DYNASTY_ID,
+        },
+      ],
+    };
+    const meta = await store.save("s04_v4", w);
+    expect(meta.schemaVersion).toBe(4);
+    const loaded = await store.loadSave("s04_v4");
+    expect(loaded.meta.schemaVersion).toBe(4);
+    expect(loaded.world).toEqual(w);
+
+    const protoScene = JSON.stringify(w).replace('"committedMoves":{}', '"committedMoves":{"__proto__":"press"}');
+    expect(SavedWorldSchema.safeParse(JSON.parse(protoScene)).success).toBe(false);
   });
 });

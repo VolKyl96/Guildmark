@@ -44,6 +44,7 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     selectedWorkshopId: null,
     selectedPlotId: null,
     openBookTab: null,
+    activeModal: null,
     selectedMemberId: null,
     connectionInfo: { mode: bridge ? "desktop" : "standalone" },
     savedGames: [],
@@ -52,7 +53,7 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     hasActiveGame: false,
   };
 
-  const closed = { selectedWorkshopId: null, selectedPlotId: null, openBookTab: null };
+  const closed = { selectedWorkshopId: null, selectedPlotId: null, openBookTab: null, activeModal: null };
 
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let destroyed = false;
@@ -138,17 +139,24 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     openWorkshop(workshopId) {
       const workshop = state.worldView.workshops.find((w) => w.id === workshopId);
       if (!workshop) return;
-      setState({ selectedWorkshopId: workshop.id, selectedPlotId: workshop.plotId, openBookTab: null });
+      setState({ ...closed, selectedWorkshopId: workshop.id, selectedPlotId: workshop.plotId });
     },
     selectPlot(selectedPlotId) {
+      if (selectedPlotId === "plaza_market") {
+        setState({ ...closed, activeModal: "auction" });
+        return;
+      }
       const workshop = state.worldView.workshops.find((w) => w.plotId === selectedPlotId);
-      setState({ selectedPlotId, selectedWorkshopId: workshop?.id ?? null, openBookTab: null });
+      setState({ ...closed, selectedPlotId, selectedWorkshopId: workshop?.id ?? null });
     },
     selectMember(selectedMemberId) {
       setState({ selectedMemberId });
     },
     openBook(openBookTab) {
       setState({ ...closed, openBookTab });
+    },
+    openModal(activeModal) {
+      setState({ ...closed, activeModal });
     },
     closeOverlays() {
       setState(closed);

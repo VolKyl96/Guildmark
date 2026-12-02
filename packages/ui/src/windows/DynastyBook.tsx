@@ -5,11 +5,19 @@ import { useSelector, useStore, type BookTab } from "../store/store";
 import { CaravansTab } from "./book/CaravansTab";
 import { CoalitionsTab } from "./book/CoalitionsTab";
 import { LineageTab } from "./book/LineageTab";
+import { MagistratTab } from "./book/MagistratTab";
 import { PactsTab } from "./book/PactsTab";
 import { SeasonsTab } from "./book/SeasonsTab";
 
-const TABS: readonly BookTab[] = ["lineage", "seasons", "caravans", "coalitions", "pacts"];
-const PAGES = { lineage: LineageTab, seasons: SeasonsTab, caravans: CaravansTab, coalitions: CoalitionsTab, pacts: PactsTab };
+const TABS: readonly BookTab[] = ["lineage", "seasons", "caravans", "coalitions", "magistrat", "pacts"];
+const PAGES = {
+  lineage: LineageTab,
+  seasons: SeasonsTab,
+  caravans: CaravansTab,
+  coalitions: CoalitionsTab,
+  magistrat: MagistratTab,
+  pacts: PactsTab,
+};
 
 /** The manuscript spread of the House. */
 export function DynastyBook() {

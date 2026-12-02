@@ -31,6 +31,12 @@ export function TopBar() {
   const houseName = useSelector((s) => viewerOf(s.worldView)?.houseName ?? "");
   const primary = useSelector((s) => viewerOf(s.worldView)?.heraldry.primaryHex ?? "#7a1f1a");
   const accent = useSelector((s) => viewerOf(s.worldView)?.heraldry.accentHex ?? "#c9a24a");
+  const auctionSeconds = useSelector((s) => {
+    const a = s.worldView.activeAuction;
+    return a && !a.settled && s.worldView.minute < a.endsAtMinute
+      ? Math.ceil((a.endsAtMinute - s.worldView.minute) * 0.5)
+      : null;
+  });
 
   return (
     <header class="gm-card gm-topbar">
@@ -73,6 +79,18 @@ export function TopBar() {
           </div>
         </div>
       </div>
+      {auctionSeconds !== null && (
+        <CodexButton
+          variant="primary"
+          data-live-auction="true"
+          onClick={() => {
+            playFoley("coin");
+            store.openModal("auction");
+          }}
+        >
+          ⚖ {t("auction.live_pill", locale, { seconds: auctionSeconds })}
+        </CodexButton>
+      )}
       <div class="gm-segment" role="group" aria-label={t("hud.speed", locale)}>
         {PACES.map((option) => (
           <CodexButton

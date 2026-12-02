@@ -141,8 +141,35 @@
 /* Book of the House */
 .gm-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   border-bottom: 1px solid var(--hairline);
+}
+
+.gm-modal {
+  width: min(680px, 100%);
+}
+
+.gm-game .gm-modal {
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100% - 110px);
+}
+
+.gm-alert-banner {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--vermilion-bright);
+  background: rgba(179, 32, 44, 0.16);
+  color: var(--gold-bright);
+  font-size: var(--fs-body);
+}
+
+.gm-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
 }
 
 .gm-lineage {

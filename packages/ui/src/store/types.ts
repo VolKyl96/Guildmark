@@ -1,7 +1,8 @@
 import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Season, WorldState } from "@guildmark/core";
 
 export type Screen = "lobby" | "game" | "gallery" | "editor";
-export type BookTab = "lineage" | "seasons" | "caravans" | "coalitions" | "pacts";
+export type BookTab = "lineage" | "seasons" | "caravans" | "coalitions" | "magistrat" | "pacts";
+export type ActiveModal = "auction" | "syndicate" | "scenes" | "folio" | null;
 
 export interface StartGamePayload {
   readonly houseName: string;
@@ -51,6 +52,7 @@ export interface AppState {
   readonly selectedWorkshopId: string | null;
   readonly selectedPlotId: string | null;
   readonly openBookTab: BookTab | null;
+  readonly activeModal: ActiveModal;
   /** The kinsman a solo player commands; `null` = the seat's own member. */
   readonly selectedMemberId: string | null;
   readonly connectionInfo: ConnectionInfo;
@@ -88,6 +90,7 @@ export interface AppStore {
   openWorkshop(workshopId: string): void;
   selectPlot(plotId: string | null): void;
   openBook(tab: BookTab): void;
+  openModal(modal: Exclude<ActiveModal, null>): void;
   selectMember(memberId: string): void;
   closeOverlays(): void;
   destroy(): void;

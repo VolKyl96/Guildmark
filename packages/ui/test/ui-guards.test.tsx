@@ -321,6 +321,30 @@ describe("standalone store", () => {
     expect(store.joinInvite("https://evil.example/join")).toBe("invalid");
     expect(store.joinInvite(`guildmark://join/127.0.0.1:4100?t=${"a".repeat(32)}`)).toBe("desktop_only");
   });
+
+  it.each(LOCALES)("renders every Sprint 04 surface in #gallery cleanly and opens the Blitz Auction on plaza_market (%s)", (locale) => {
+    const store = createAppStore({ locale, screen: "gallery" });
+    const html = render(
+      <StoreContext.Provider value={store}>
+        <Gallery />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain('data-tab="magistrat"');
+    expect(html).toContain('data-window="auction"');
+    expect(html).toContain('data-window="syndicate"');
+    expect(html).toContain('data-scouted-disaster=');
+    expect(html).toContain('data-window="scenes"');
+    expect(html).toContain('data-window="folio"');
+    expect(html).toContain('data-charter-composer="true"');
+    expect(html).not.toContain('"secret"');
+
+    store.setScreen("game");
+    store.selectPlot("plaza_market");
+    expect(store.getState().activeModal).toBe("auction");
+    store.closeOverlays();
+    expect(store.getState().activeModal).toBeNull();
+    store.destroy();
+  });
 });
 
 describe("manual play ergonomics", () => {

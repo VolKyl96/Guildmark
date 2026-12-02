@@ -13,12 +13,16 @@ import { PanelErrorBoundary } from "./kit/ErrorBoundary";
 import { plotWindow } from "./play";
 import { useSelector, useStore } from "./store/store";
 import type { Screen } from "./store/types";
+import { BookOfHoursSceneModal } from "./windows/BookOfHoursSceneModal";
 import { DynastyBook } from "./windows/DynastyBook";
+import { FairAuctionModal } from "./windows/FairAuctionModal";
 import { HomesteadWindow } from "./windows/HomesteadWindow";
 import { LandmarkActivityModal } from "./windows/LandmarkActivityModal";
 import { PlotFoundingModal } from "./windows/PlotFoundingModal";
+import { SyndicateModal } from "./windows/SyndicateModal";
 import { TitleLobby } from "./windows/TitleLobby";
 import { WorkshopInspector } from "./windows/WorkshopInspector";
+import { YearFolioModal } from "./windows/YearFolioModal";
 
 /** Screens reachable by URL hash; leaving them clears the hash. */
 const HASH_SCREENS: Readonly<Record<string, Screen>> = { "#gallery": "gallery", "#editor": "editor" };
@@ -26,6 +30,12 @@ const hashScreen = (): Screen | undefined => (Object.hasOwn(HASH_SCREENS, locati
 const screenHash = (screen: Screen) => Object.keys(HASH_SCREENS).find((hash) => HASH_SCREENS[hash] === screen);
 
 const PLOT_WINDOWS = { homestead: HomesteadWindow, founding: PlotFoundingModal, landmark: LandmarkActivityModal };
+const MODALS = {
+  auction: FairAuctionModal,
+  syndicate: SyndicateModal,
+  scenes: BookOfHoursSceneModal,
+  folio: YearFolioModal,
+};
 
 /** Keeps the `#gallery` / `#editor` routes, document language and Escape key in step with the store. */
 function useShellBindings(): void {
@@ -74,6 +84,8 @@ function GameScreen() {
   const locale = useSelector((s) => s.locale);
   const workshopId = useSelector((s) => s.selectedWorkshopId);
   const bookOpen = useSelector((s) => s.openBookTab !== null);
+  const activeModal = useSelector((s) => s.activeModal);
+  const ModalPanel = activeModal && MODALS[activeModal];
   const plotId = useSelector((s) => s.selectedPlotId);
   const plotKind = useSelector((s) => plotWindow(s.worldView, s.selectedPlotId));
   const PlotPanel = plotKind && PLOT_WINDOWS[plotKind];
@@ -102,6 +114,11 @@ function GameScreen() {
       {bookOpen && (
         <PanelErrorBoundary key="book" locale={locale} onClose={store.closeOverlays}>
           <DynastyBook />
+        </PanelErrorBoundary>
+      )}
+      {ModalPanel && (
+        <PanelErrorBoundary key={`modal:${activeModal}`} locale={locale} onClose={store.closeOverlays}>
+          <ModalPanel />
         </PanelErrorBoundary>
       )}
     </div>

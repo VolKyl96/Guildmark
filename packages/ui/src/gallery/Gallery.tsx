@@ -11,11 +11,15 @@ import { PanelErrorBoundary } from "../kit/ErrorBoundary";
 import { SeasonWheel } from "../kit/SeasonWheel";
 import { WaxSeal } from "../kit/WaxSeal";
 import { StoreContext, useSelector, useStore, type AppStore } from "../store/store";
+import { BookOfHoursSceneModal } from "../windows/BookOfHoursSceneModal";
 import { DynastyBook } from "../windows/DynastyBook";
+import { FairAuctionModal } from "../windows/FairAuctionModal";
 import { HomesteadWindow } from "../windows/HomesteadWindow";
 import { LandmarkActivityModal } from "../windows/LandmarkActivityModal";
 import { PlotFoundingModal } from "../windows/PlotFoundingModal";
+import { SyndicateModal } from "../windows/SyndicateModal";
 import { WorkshopInspector } from "../windows/WorkshopInspector";
+import { YearFolioModal } from "../windows/YearFolioModal";
 import { createGalleryStores } from "./fixtures";
 
 function Stand({ title, locale, children }: { title: I18nKey; locale: Locale; children: ComponentChildren }) {
@@ -139,6 +143,28 @@ export function Gallery() {
       <Stand title="gallery.coalitions" locale={locale}>
         {provide(fixtures.coalitions, <DynastyBook />)}
       </Stand>
+
+      <Stand title="gallery.magistrat" locale={locale}>
+        {provide(fixtures.magistrat, <DynastyBook />)}
+      </Stand>
+
+      <div class="gm-gallery-pair">
+        <Stand title="gallery.auction" locale={locale}>
+          {provide(fixtures.auction, <FairAuctionModal />)}
+        </Stand>
+        <Stand title="gallery.syndicate" locale={locale}>
+          {provide(fixtures.syndicate, <SyndicateModal />)}
+        </Stand>
+      </div>
+
+      <div class="gm-gallery-pair">
+        <Stand title="gallery.scenes" locale={locale}>
+          {provide(fixtures.scenes, <BookOfHoursSceneModal />)}
+        </Stand>
+        <Stand title="gallery.folio" locale={locale}>
+          {provide(fixtures.folio, <YearFolioModal />)}
+        </Stand>
+      </div>
 
       <Stand title="gallery.book" locale={locale}>
         {provide(fixtures.pacts, <DynastyBook />)}
