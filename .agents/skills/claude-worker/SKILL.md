@@ -41,7 +41,7 @@ For each pending brief, the queue:
 3. The queue re-checks the gates on its own and sets `status: done` with `result: commit <hash>`, or sets `status: failed` with a reason and stops.
 
 Two more behaviours:
-- When one Claude profile hits its 5-hour limit, the queue switches to the other. When both are limited, it exits and resumes the same task on the next run.
+- When one Claude profile hits its 5-hour or weekly limit, the queue switches to the other. When both are limited, it exits and resumes the same task on the next run.
 - `.\scripts\run-tasks.ps1 -List` shows each brief's status. Logs are in `.tasks/logs/`.
 
 ## 3. Review (optional, when the quota allows)

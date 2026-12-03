@@ -28,7 +28,9 @@ $Profiles = @(
     @{ Name = 'default'; ConfigDir = $null },
     @{ Name = 'main'; ConfigDir = (Join-Path $env:USERPROFILE 'claude-main') }
 )
-$LimitPattern = "hit your limit|usage limit|rate.?limit|limit reached|resets at|quota"
+# Matches e.g. "You've hit your limit" and "You've hit your weekly limit · resets 11am".
+# Only the tail of the output is checked: the project itself talks about rate limits.
+$LimitPattern = "hit your (\w+ )?limit|usage limit|limit reached|resets (at )?\d"
 
 function Get-TaskMeta([string]$Path) {
     $text = [IO.File]::ReadAllText($Path)
@@ -108,7 +110,8 @@ function Invoke-Task($Task) {
         $log = Join-Path $LogDir "$($Task.Slug).$($prof.Name).log"
         Write-Host "  claude ($($prof.Name) profile) -> .tasks/logs/$(Split-Path $log -Leaf)"
         $result = Invoke-Claude $Task $prof $log
-        $limited = $result.ExitCode -ne 0 -and $result.Output -match $LimitPattern
+        $tail = $result.Output.Substring([Math]::Max(0, $result.Output.Length - 400))
+        $limited = $result.ExitCode -ne 0 -and $tail -match $LimitPattern
         if (-not $limited) { break }
         Write-Host "  $($prof.Name) profile hit its usage limit, trying the next one"
         $result = $null
