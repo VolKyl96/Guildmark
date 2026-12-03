@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { KRONBURG_TOWN, t, type Vec2 } from "@guildmark/core";
+import { getTownGraph, t, type TownId, type Vec2 } from "@guildmark/core";
 import type { StageEngine } from "@guildmark/renderer";
 import { activeKinsman } from "../play";
 import { useSelector, useStore, type AppState } from "../store/store";
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
 
-const clampToTown = (pt: Vec2): Vec2 => ({
-  x: clamp(pt.x, KRONBURG_TOWN.width),
-  y: clamp(pt.y, KRONBURG_TOWN.height),
-});
+const clampToTown = (pt: Vec2, townId: TownId): Vec2 => {
+  const town = getTownGraph(townId);
+  return {
+    x: clamp(pt.x, town.width),
+    y: clamp(pt.y, town.height),
+  };
+};
 
 /**
  * Hosts the PixiJS town. Snapshots are pushed imperatively from a plain store
@@ -35,7 +38,7 @@ export function StageViewport({ onEngine }: { readonly onEngine?: (engine: Stage
         onGroundClick: (pt) => {
           const { worldView, selectedMemberId } = store.getState();
           const memberId = activeKinsman(worldView, selectedMemberId)?.member.id;
-          store.dispatchCommand({ type: "moveHero", target: clampToTown(pt), ...(memberId ? { memberId } : {}) });
+          store.dispatchCommand({ type: "moveHero", target: clampToTown(pt, worldView.townId), ...(memberId ? { memberId } : {}) });
         },
         onSelectWorkshop: (workshopId) => store.openWorkshop(workshopId),
         onSelectPlot: (plotId) => store.selectPlot(plotId),

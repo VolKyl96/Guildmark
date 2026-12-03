@@ -1,16 +1,17 @@
 import { useMemo, useState } from "preact/hooks";
-import { KRONBURG_TOWN, t, type NavGraph } from "@guildmark/core";
+import { getTownGraph, t, TOWN_IDS, type NavGraph, type TownId } from "@guildmark/core";
 import { CodexButton, LocaleToggle } from "../kit/Buttons";
 import { useSelector, useStore } from "../store/store";
 import { EditorCanvas } from "./EditorCanvas";
 import { EditorInspector } from "./EditorInspector";
 import { analyze, EDITOR_TOOLS, type EditorTool, type Selection } from "./draft";
 
-/** `#editor`: draw Kronburg's streets, plazas, plots and gates against live validation and a fairness heatmap. */
+/** `#editor`: draw town streets, plazas, plots and gates against live validation and a fairness heatmap. */
 export function TownEditor() {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
-  const [graph, setGraph] = useState<NavGraph>(KRONBURG_TOWN);
+  const [townId, setTownId] = useState<TownId>("kronburg");
+  const [graph, setGraph] = useState<NavGraph>(() => getTownGraph("kronburg"));
   const [tool, setTool] = useState<EditorTool>("select");
   const [selected, setSelected] = useState<Selection | null>(null);
   const [showHeatmap, setShowHeatmap] = useState(true);
@@ -24,10 +25,22 @@ export function TownEditor() {
     setExported(null);
   };
 
+  const switchTown = (nextTown: TownId) => {
+    setTownId(nextTown);
+    change(getTownGraph(nextTown), null);
+  };
+
   return (
     <section class="gm-editor" data-window="editor">
       <header class="gm-window-head gm-editor-head">
         <h1 class="gm-title">{t("lobby.editor", locale)}</h1>
+        <div class="gm-segment" role="group" aria-label={t("lobby.town", locale)}>
+          {TOWN_IDS.map((id) => (
+            <CodexButton key={id} variant="ghost" data-editor-town={id} aria-pressed={townId === id} onClick={() => switchTown(id)}>
+              {t(`town.${id}`, locale)}
+            </CodexButton>
+          ))}
+        </div>
         <div class="gm-segment" role="group" aria-label={t("editor.tools", locale)}>
           {EDITOR_TOOLS.map((id) => (
             <CodexButton key={id} variant="ghost" data-tool={id} aria-pressed={tool === id} onClick={() => setTool(id)}>
@@ -50,7 +63,7 @@ export function TownEditor() {
         >
           {t("editor.export", locale)}
         </CodexButton>
-        <CodexButton variant="ghost" onClick={() => change(KRONBURG_TOWN, null)}>
+        <CodexButton variant="ghost" onClick={() => change(getTownGraph(townId), null)}>
           {t("editor.reset", locale)}
         </CodexButton>
         <LocaleToggle locale={locale} onChange={store.setLocale} />

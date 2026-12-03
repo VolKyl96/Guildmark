@@ -17,7 +17,7 @@ import { m, type Msg } from "../i18n/types";
 import type { Vec2, WorkshopKind } from "../nav/types";
 import { hashSeed32, hiddenRoll } from "../rng/prng";
 import { chronicleYearOf, DAY_START_MINUTE } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownGraph, type TownId } from "../towns/registry";
 import { rollSeasonDisaster } from "./disaster";
 import { initialCoalitions } from "../politics/coalitions";
 import { openCivicProject } from "../politics/civicProjects";
@@ -29,6 +29,7 @@ import type { Dynasty, Pact, WorldState } from "./types";
 
 export interface CreateWorldOptions {
   readonly worldId?: string;
+  readonly townId?: TownId;
   /** Host-only 32-bit secret; the host should supply it from a CSPRNG. */
   readonly secret?: number;
   readonly playerHouseName?: string;
@@ -44,8 +45,8 @@ export const HOLTZ_DYNASTY_ID = "dyn_holtz";
 export const ERASMUS_DYNASTY_ID = "dyn_erasmus";
 export const INITIAL_TREASURY_GOLD = 2640;
 
-export function plotDoorway(plotId: string): Vec2 {
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+export function plotDoorway(plotId: string, townId: TownId = "kronburg"): Vec2 {
+  const plot = getTownGraph(townId).plots.find((p) => p.id === plotId);
   if (!plot) throw new Error(`Unknown plot: ${plotId}`);
   return plot.doorway;
 }
@@ -226,7 +227,8 @@ export function makeWorkshop(
   minute: number,
   rawStock = 0,
   finishedStock = 0,
-  wear = 0
+  wear = 0,
+  townId: TownId = "kronburg"
 ): Workshop {
   const draft: Workshop = {
     id: workshopIdForPlot(plotId),
@@ -247,7 +249,7 @@ export function makeWorkshop(
     lastSaleMinute: null,
     lastSaleAmountGold: 0,
   };
-  const priced = { ...draft, priceGold: computeWorkshopMetrics(draft, owner).suggestedFairPriceGold };
+  const priced = { ...draft, priceGold: computeWorkshopMetrics(draft, owner, townId).suggestedFairPriceGold };
   return { ...priced, visualState: deriveYardVisualState(priced, minute) };
 }
 
@@ -268,7 +270,7 @@ const CUSTOMER_NAMES: readonly string[] = [
   "Ulrike", "Dietrich", "Ostap", "Yaryna", "Wilhelm", "Zofia", "Hassan", "Arvid",
 ];
 
-function makeCustomers(secret: number): TownCustomer[] {
+function makeCustomers(secret: number, townId: TownId): TownCustomer[] {
   const out: TownCustomer[] = [];
   let n = 0;
   for (const stratum of CUSTOMER_STRATA) {
@@ -282,7 +284,7 @@ function makeCustomers(secret: number): TownCustomer[] {
         stratum,
         homePlotId,
         purseGold: Math.ceil(STRATUM_PROFILES[stratum].budgetGold * 1.5),
-        position: plotDoorway(homePlotId),
+        position: plotDoorway(homePlotId, townId),
         travel: null,
         targetWorkshopId: null,
         state: "at_home",
@@ -294,9 +296,9 @@ function makeCustomers(secret: number): TownCustomer[] {
   return out;
 }
 
-function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
+function makeDynasty(seed: HouseSeed, _secret: number, townId: TownId): Dynasty {
   const members: DynastyMember[] = seed.members.map((mem) => ({ ...mem, ...DEFAULT_HEALTH_FIELDS }));
-  const pawns = makePawns(members, plotDoorway(seed.manorPlotId));
+  const pawns = makePawns(members, plotDoorway(seed.manorPlotId, townId));
   return {
     ...seed,
     servicePoints: ORIGIN_DEFS[seed.origin].startingServicePoints,
@@ -322,18 +324,32 @@ function makeDynasty(seed: HouseSeed, secret: number): Dynasty {
 }
 
 export function createInitialWorld(options: CreateWorldOptions = {}): WorldState {
+  const townId = options.townId ?? "kronburg";
+  const town = getTownGraph(townId);
   const secret = (options.secret ?? hashSeed32("guildmark:kronburg:default")) >>> 0;
   const origin = options.playerOrigin ?? "yeomen";
   const seatCount = options.playerHouseSeatCount ?? 1;
-  const dynasties = houseSeeds(options.playerHouseName ?? "Velmar", origin, seatCount).map((s) => makeDynasty(s, secret));
+  const dynasties = houseSeeds(options.playerHouseName ?? "Velmar", origin, seatCount).map((s) => makeDynasty(s, secret, townId));
   // Richer origins and extra seats (capital + pockets) draw from the treasury so world gold never varies.
   const originGoldDelta = ORIGIN_DEFS[origin].startingGold - ORIGIN_DEFS.yeomen.startingGold;
   const seatGoldDelta =
     startingGoldForSeats(0, seatCount) + (seatCount >= 2 ? seatCount * DEFAULT_POCKET_GOLD : 0);
 
-  const workshops: Workshop[] = seedsForOrigin(origin).map((ws) =>
-    makeWorkshop(ws.plotId, ws.kind, dynasties.find((d) => d.id === ws.owner)!, ws.name, ws.policy, DAY_START_MINUTE, 6, 8, 10)
-  );
+  const workshops: Workshop[] = seedsForOrigin(origin).map((ws) => {
+    const plotName = townId === "kronburg" ? ws.name : (town.plots.find((p) => p.id === ws.plotId)?.name ?? ws.name);
+    return makeWorkshop(
+      ws.plotId,
+      ws.kind,
+      dynasties.find((d) => d.id === ws.owner)!,
+      plotName,
+      ws.policy,
+      DAY_START_MINUTE,
+      6,
+      8,
+      10,
+      townId
+    );
+  });
 
   const pacts: Pact[] = [
     {
@@ -363,8 +379,8 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
   ];
 
   const world: WorldState = {
-    id: options.worldId ?? "world_kronburg",
-    townId: "kronburg",
+    id: options.worldId ?? `world_${townId}`,
+    townId,
     minute: DAY_START_MINUTE,
     pace: 1,
     secret,
@@ -377,17 +393,17 @@ export function createInitialWorld(options: CreateWorldOptions = {}): WorldState
     workshops,
     market: initialMarket(),
     caravans: [],
-    customers: makeCustomers(secret),
+    customers: makeCustomers(secret, townId),
     pacts,
     marriageProposals: [],
     pactProposals: [],
     supplyCarts: [],
     recentSales: [],
-    unrevealedDisaster: rollSeasonDisaster(secret, 0),
+    unrevealedDisaster: rollSeasonDisaster(secret, 0, townId),
     yearTheme: rollYearTheme(secret, chronicleYearOf(DAY_START_MINUTE)),
     relations: [],
     coalitions: initialCoalitions(dynasties),
-    magistrat: initialMagistrat({ dynasties, workshops }),
+    magistrat: initialMagistrat({ dynasties, workshops }, townId),
     civicProject: null,
     activeAuction: null,
     lastSpecialAuctionSeason: -1,

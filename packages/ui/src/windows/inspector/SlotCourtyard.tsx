@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import {
   getSlotOptionById,
   getSlotOptionsFor,
-  KRONBURG_TOWN,
+  getTownGraph,
   MASTER_SLOT_INDEX,
   maxGuildRankForKind,
   resolveMsg,
@@ -10,6 +10,7 @@ import {
   type DynastyView,
   type Locale,
   type SlotIndex,
+  type TownId,
   type Workshop,
   type YardSlotOption,
 } from "@guildmark/core";
@@ -30,10 +31,10 @@ function bonuses(option: YardSlotOption, locale: Locale): string {
 }
 
 /** Every requirement of an option, with whether this yard and house meet it (the host's rules). */
-function requirements(option: YardSlotOption, shop: Workshop, owner: DynastyView, locale: Locale) {
+function requirements(option: YardSlotOption, shop: Workshop, owner: DynastyView, locale: Locale, townId: TownId) {
   const out: { readonly text: string; readonly met: boolean }[] = [];
   if (option.requiresWaterwheel) {
-    const wheel = KRONBURG_TOWN.plots.find((p) => p.id === shop.plotId)?.hasWaterwheel === true;
+    const wheel = getTownGraph(townId).plots.find((p) => p.id === shop.plotId)?.hasWaterwheel === true;
     out.push({ text: t("inspector.waterwheel", locale), met: wheel });
   }
   const mark = option.requiresGuildmarkRank;
@@ -56,12 +57,13 @@ export interface SlotCourtyardProps {
   readonly owner: DynastyView;
   readonly editable: boolean;
   readonly onEquip: (slotIndex: SlotIndex, optionId: string) => void;
+  readonly townId?: TownId;
   /** Gallery and tests open a given slot. */
   readonly initialSlot?: SlotIndex;
 }
 
 /** The courtyard seen from above: three fitting plots, the Master Module, and what each can hold. */
-export function SlotCourtyard({ shop, locale, owner, editable, onEquip, initialSlot = 0 }: SlotCourtyardProps) {
+export function SlotCourtyard({ shop, locale, owner, editable, onEquip, townId = "kronburg", initialSlot = 0 }: SlotCourtyardProps) {
   const [active, setActive] = useState<SlotIndex>(initialSlot);
   return (
     <div class="gm-courtyard">
@@ -90,7 +92,7 @@ export function SlotCourtyard({ shop, locale, owner, editable, onEquip, initialS
       <ul class="gm-slot-options">
         {getSlotOptionsFor(shop.kind, active).map((option) => {
           const installed = shop.slots[active] === option.id;
-          const needs = requirements(option, shop, owner, locale);
+          const needs = requirements(option, shop, owner, locale, townId);
           return (
             <li key={option.id}>
               <div>

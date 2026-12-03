@@ -1,9 +1,11 @@
 import {
   computeWatchPatrolsForView,
-  KRONBURG_TOWN,
+  getTownGraph,
+  getTownProfile,
   type AmbientLightState,
   type DistrictId,
   type PlotSpot,
+  type TownId,
   type Vec2,
 } from "@guildmark/core";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
@@ -18,7 +20,7 @@ const LANTERN_AMBER = 0xffc46b;
 const VEIL_BLEED_PX = 2400;
 const MAX_VEIL_ALPHA = 0.92;
 
-const ALWAYS_LIT = new Set(["plot_magistrat", "plot_cathedral", "plot_guildhall", "plot_crossroads_inn"]);
+const ALWAYS_LIT = new Set(["plot_magistrat", "plot_cathedral", "plot_guildhall", "plot_customs_quay", "plot_crossroads_inn"]);
 
 interface PlotLights {
   readonly yard: WorkshopYard;
@@ -41,16 +43,17 @@ export class NightLightLayer extends Container {
   private readonly plotLights: PlotLights[] = [];
   private readonly lanterns: Sprite[] = [];
   private readonly fireHalos: { readonly district: DistrictId; readonly sprite: Sprite }[] = [];
-  private patrolDistrict: DistrictId = "market_suburb";
+  private patrolDistrict: DistrictId;
   private districtWatches: readonly DistrictId[] = [];
   private fireDistrict: DistrictId | null = null;
   private readonly lanternRoot = new Container();
   private clock = 0;
 
-  constructor(private readonly glow: Texture, yards: Iterable<WorkshopYard>) {
+  constructor(private readonly glow: Texture, yards: Iterable<WorkshopYard>, private readonly townId: TownId = "kronburg") {
     super();
     this.eventMode = "none";
-    const { width, height } = KRONBURG_TOWN;
+    this.patrolDistrict = getTownProfile(townId).defaultPatrolDistrict;
+    const { width, height } = getTownGraph(townId);
     this.veil
       .rect(-VEIL_BLEED_PX, -VEIL_BLEED_PX, width + 2 * VEIL_BLEED_PX, height + 2 * VEIL_BLEED_PX)
       .fill(0xffffff);
@@ -124,7 +127,7 @@ export class NightLightLayer extends Container {
   }
 
   private watchPositions(worldMinute: number): readonly Vec2[] {
-    return computeWatchPatrolsForView(worldMinute, this.patrolDistrict, this.districtWatches);
+    return computeWatchPatrolsForView(worldMinute, this.patrolDistrict, this.districtWatches, this.townId);
   }
 
   /** Rebuilds the window glow after a yard's building changed shape. */

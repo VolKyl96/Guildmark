@@ -1,10 +1,10 @@
 /** Pure rules the windows share: who is being commanded, what a plot opens, why a deed is unavailable. */
 import {
   ACTIVITY_DEFS,
+  getTownGraph,
   GUILD_ADULT_AGE,
   GUILD_RANK_DEFS,
   hasCondition,
-  KRONBURG_TOWN,
   mentorPupil,
   PARLOUR_SUPPER_GOLD,
   planActivity,
@@ -18,6 +18,7 @@ import {
   type HeroPawnView,
   type Locale,
   type PlayerWorldView,
+  type TownId,
   type WorkshopKind,
 } from "@guildmark/core";
 import { viewerOf } from "./selectors";
@@ -56,6 +57,7 @@ export function canPay(view: PlayerWorldView, me: DynastyView, memberId: string,
 export const PLOT_ACTIVITIES: Readonly<Record<string, readonly ActivityKind[]>> = {
   plot_guildhall: ["guild_schooling", "guild_exam"],
   plot_magistrat: ["town_errand", "watch_patrol", "square_speech"],
+  plot_customs_quay: ["town_errand", "watch_patrol"],
   plot_cathedral: ["cathedral_prayer"],
   plot_wharf_store: ["river_fish"],
   plot_east_pasture: ["forage_herbs"],
@@ -67,8 +69,8 @@ export const PLOT_ACTIVITIES: Readonly<Record<string, readonly ActivityKind[]>> 
 };
 
 /** Workshop kinds a vacant plot accepts; empty when nothing may be built there. */
-export function buildableKinds(plotId: string, allKinds: readonly WorkshopKind[]): readonly WorkshopKind[] {
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+export function buildableKinds(plotId: string, allKinds: readonly WorkshopKind[], townId: TownId = "kronburg"): readonly WorkshopKind[] {
+  const plot = getTownGraph(townId).plots.find((p) => p.id === plotId);
   if (!plot) return [];
   if (plot.kind === "workshop") return allKinds;
   return plot.defaultWorkshopType ? [plot.defaultWorkshopType] : [];
@@ -76,7 +78,7 @@ export function buildableKinds(plotId: string, allKinds: readonly WorkshopKind[]
 
 /** A manor plot no house lives in or lets out (the view twin of core `isVacantManor`). */
 export function isVacantManor(view: PlayerWorldView, plotId: string): boolean {
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+  const plot = getTownGraph(view.townId).plots.find((p) => p.id === plotId);
   return (
     plot?.kind === "manor" &&
     !view.dynasties.some((d) => d.manorPlotId === plotId || d.homestead.leasedPlotIds.includes(plotId))
@@ -89,7 +91,7 @@ export type PlotWindow = "homestead" | "founding" | "landmark";
 export function plotWindow(view: PlayerWorldView, plotId: string | null): PlotWindow | null {
   if (plotId === null || view.workshops.some((w) => w.plotId === plotId)) return null;
   if (viewerOf(view)?.manorPlotId === plotId) return "homestead";
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+  const plot = getTownGraph(view.townId).plots.find((p) => p.id === plotId);
   if (!plot) return null;
   if (plot.kind === "manor") return isVacantManor(view, plotId) ? "homestead" : null;
   if (plot.kind === "workshop" || plot.defaultWorkshopType) return "founding";

@@ -1,8 +1,10 @@
 import {
-  KRONBURG_TOWN,
+  getTownGraph,
   resolveMsg,
   segmentsIntersect,
+  type ForbiddenBarrier,
   type Locale,
+  type TownId,
   type TravelState,
   type Vec2,
   type WalkRoute,
@@ -19,9 +21,18 @@ interface Ripple {
   readonly phase: number;
 }
 
-/** Brook, plazas, streets, bridges, gates and the hero's route lines. */
+function offsetPolyline(pts: readonly Vec2[], offset: number): Vec2[] {
+  return pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: p.x - ((b.y - a.y) / len) * offset, y: p.y + ((b.x - a.x) / len) * offset };
+  });
+}
+
+/** River/brook channels, plazas, streets, bridges, gates and the hero's route lines. */
 export class WaterRoadLayer extends Container {
-  private readonly brook = KRONBURG_TOWN.barriers.find((b) => b.id === "brook_main")!.polyline;
+  private readonly brooks: readonly ForbiddenBarrier[];
   private readonly current = new Graphics();
   private readonly ripples: Ripple[] = [];
   private readonly travelRoute = new Graphics();
@@ -31,27 +42,31 @@ export class WaterRoadLayer extends Container {
   private sinceRedraw = CURRENT_REDRAW_SEC;
   private travelKey = "";
 
-  constructor(locale: Locale) {
+  constructor(locale: Locale, private readonly townId: TownId = "kronburg") {
     super();
     this.eventMode = "none";
+    const town = getTownGraph(this.townId);
+    this.brooks = town.barriers.filter((b) => b.kind === "brook");
 
     const water = new Graphics();
     const round = { cap: "round", join: "round" } as const;
-    polyline(water, this.brook, { width: 66, color: 0x7d7a55, ...round });
-    polyline(water, this.brook, { width: 54, color: INK, alpha: 0.75, ...round });
-    polyline(water, this.brook, { width: 50, color: 0x3f6469, ...round });
-    polyline(water, this.brook, { width: 26, color: 0x2f4f58, ...round });
-    this.paintBanks(water);
+    for (const b of this.brooks) {
+      polyline(water, b.polyline, { width: 66, color: 0x7d7a55, ...round });
+      polyline(water, b.polyline, { width: 54, color: INK, alpha: 0.75, ...round });
+      polyline(water, b.polyline, { width: 50, color: 0x3f6469, ...round });
+      polyline(water, b.polyline, { width: 26, color: 0x2f4f58, ...round });
+      this.paintBanks(water, b);
+    }
     this.addChild(water, this.current);
     this.addRipples();
 
     const roads = new Graphics();
-    paintPlazas(roads);
-    paintStreets(roads);
-    for (const gate of KRONBURG_TOWN.triggers) paintGate(roads, gate);
+    paintPlazas(roads, town);
+    paintStreets(roads, town);
+    for (const gate of town.triggers) paintGate(roads, gate);
     this.addChild(roads, this.travelRoute, this.hoverRoute);
 
-    KRONBURG_TOWN.triggers.forEach((gate, index) => {
+    town.triggers.forEach((gate, index) => {
       const text = new Text({
         text: resolveMsg(gate.label, locale),
         style: { fontFamily: "EB Garamond, serif", fontSize: 14, fontStyle: "italic", fill: PARCHMENT, stroke: { color: INK, width: 3 } },
@@ -64,8 +79,9 @@ export class WaterRoadLayer extends Container {
   }
 
   setLocale(locale: Locale): void {
+    const triggers = getTownGraph(this.townId).triggers;
     for (const { text, index } of this.gateLabels) {
-      text.text = resolveMsg(KRONBURG_TOWN.triggers[index].label, locale);
+      text.text = resolveMsg(triggers[index].label, locale);
     }
   }
 
@@ -102,19 +118,21 @@ export class WaterRoadLayer extends Container {
     if (this.sinceRedraw < CURRENT_REDRAW_SEC) return;
     this.sinceRedraw = 0;
     this.current.clear();
-    for (const [offset, speed] of [[-14, 1], [0, 1.35], [13, 0.8]] as const) {
-      const lane = this.brook.map((p) => ({ x: p.x, y: p.y + offset }));
-      dashedPolyline(this.current, lane, 20, 46, { width: 1.6, color: 0xa9c9c4, alpha: 0.45 }, this.flowClock * FLOW_PX_PER_SEC * speed);
+    for (const b of this.brooks) {
+      for (const [offset, speed] of [[-14, 1], [0, 1.35], [13, 0.8]] as const) {
+        const lane = offsetPolyline(b.polyline, offset);
+        dashedPolyline(this.current, lane, 20, 46, { width: 1.6, color: 0xa9c9c4, alpha: 0.45 }, this.flowClock * FLOW_PX_PER_SEC * speed);
+      }
     }
   }
 
-  private paintBanks(g: Graphics): void {
-    walkPolyline(this.brook, 23, (pt, t, i) => {
+  private paintBanks(g: Graphics, barrier: ForbiddenBarrier): void {
+    walkPolyline(barrier.polyline, 26, (pt, t, i) => {
       const side = i % 2 === 0 ? 1 : -1;
-      const off = 29 + jitter("bank", i) * 7;
+      const off = 29 + jitter(`${barrier.id}-bank`, i) * 7;
       const x = pt.x - t.y * off * side;
       const y = pt.y + t.x * off * side;
-      if (jitter("bank-kind", i) < 0.55) {
+      if (jitter(`${barrier.id}-kind`, i) < 0.55) {
         for (let r = -1; r <= 1; r++) {
           g.moveTo(x + r * 3, y + 3).lineTo(x + r * 5, y - 9 - jitter("reed", i + r) * 6).stroke({ width: 1.4, color: 0x4f5e2e });
         }
@@ -124,31 +142,34 @@ export class WaterRoadLayer extends Container {
     });
   }
 
-  /** Whitewater where bridge piers and the eastern ford break the current. */
+  /** Whitewater where bridge piers and fords break the river channels. */
   private addRipples(): void {
-    const crossings = KRONBURG_TOWN.barriers.find((b) => b.id === "brook_main")!.allowedSplineIds;
-    for (const id of crossings) {
-      const sp = KRONBURG_TOWN.splines.find((s) => s.id === id)!;
-      const hit = this.crossingPoint(sp.controlPoints);
-      if (!hit) continue;
-      const reach = sp.widthPx / 2 + 10;
-      for (let i = 0; i < 6; i++) {
-        const g = new Graphics()
-          .moveTo(-9, 0)
-          .quadraticCurveTo(0, -6, 9, 0)
-          .stroke({ width: 2, color: 0xe6f0ea, cap: "round" });
-        g.position.set(hit.x + (i % 2 === 0 ? -reach : reach) + (jitter(id, i) - 0.5) * 10, hit.y - 18 + i * 7);
-        this.addChild(g);
-        this.ripples.push({ g, phase: jitter(`${id}-phase`, i) });
+    const town = getTownGraph(this.townId);
+    for (const barrier of this.brooks) {
+      for (const id of barrier.allowedSplineIds) {
+        const sp = town.splines.find((s) => s.id === id);
+        if (!sp) continue;
+        const hit = this.crossingPoint(sp.controlPoints, barrier.polyline);
+        if (!hit) continue;
+        const reach = sp.widthPx / 2 + 10;
+        for (let i = 0; i < 6; i++) {
+          const g = new Graphics()
+            .moveTo(-9, 0)
+            .quadraticCurveTo(0, -6, 9, 0)
+            .stroke({ width: 2, color: 0xe6f0ea, cap: "round" });
+          g.position.set(hit.x + (i % 2 === 0 ? -reach : reach) + (jitter(id, i) - 0.5) * 10, hit.y - 18 + i * 7);
+          this.addChild(g);
+          this.ripples.push({ g, phase: jitter(`${id}-phase`, i) });
+        }
       }
     }
   }
 
-  private crossingPoint(path: readonly Vec2[]): Vec2 | null {
+  private crossingPoint(path: readonly Vec2[], river: readonly Vec2[]): Vec2 | null {
     for (let i = 0; i < path.length - 1; i++) {
-      for (let j = 0; j < this.brook.length - 1; j++) {
-        const a = this.brook[j];
-        const b = this.brook[j + 1];
+      for (let j = 0; j < river.length - 1; j++) {
+        const a = river[j];
+        const b = river[j + 1];
         if (!segmentsIntersect(path[i], path[i + 1], a, b)) continue;
         const rx = path[i + 1].x - path[i].x;
         const ry = path[i + 1].y - path[i].y;

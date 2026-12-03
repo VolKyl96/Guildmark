@@ -1,4 +1,4 @@
-import { KRONBURG_TOWN, type AmbientLightState, type Season } from "@guildmark/core";
+import { getTownGraph, type AmbientLightState, type Season, type TownId } from "@guildmark/core";
 import { Container, Graphics, type Sprite, type Texture } from "pixi.js";
 import { jitter, walkPolyline } from "../paint";
 import { glowSprite } from "./glowTexture";
@@ -31,7 +31,7 @@ function wrap(v: number, span: number): number {
 }
 
 /**
- * Atmosphere in two planes: `this` (cloud shadows, brook mist) sits under the
+ * Atmosphere in two planes: `this` (cloud shadows, river/brook mist) sits under the
  * night veil, `particles` drift above the scene.
  */
 export class WeatherLayer extends Container {
@@ -42,7 +42,7 @@ export class WeatherLayer extends Container {
   private season: Season | null = null;
   private clock = 0;
 
-  constructor(glow: Texture) {
+  constructor(glow: Texture, private readonly townId: TownId = "kronburg") {
     super();
     this.eventMode = "none";
     this.particles.eventMode = "none";
@@ -51,13 +51,14 @@ export class WeatherLayer extends Container {
       this.clouds.push(cloud);
       this.addChild(cloud);
     }
-    const brook = KRONBURG_TOWN.barriers.find((b) => b.id === "brook_main")!.polyline;
-    walkPolyline(brook, 150, (pt, tangent, i) => {
-      const ribbon = glowSprite(glow, 0xe8eef0, 270, 62);
-      ribbon.position.set(pt.x, pt.y + (jitter("mist", i) - 0.5) * 30);
-      ribbon.rotation = Math.atan2(tangent.y, tangent.x) + (tangent.x < 0 ? Math.PI : 0);
-      this.mist.addChild(ribbon);
-    });
+    for (const brook of getTownGraph(this.townId).barriers.filter((b) => b.kind === "brook")) {
+      walkPolyline(brook.polyline, 160, (pt, tangent, i) => {
+        const ribbon = glowSprite(glow, 0xe8eef0, 270, 62);
+        ribbon.position.set(pt.x, pt.y + (jitter(`${brook.id}-mist`, i) - 0.5) * 30);
+        ribbon.rotation = Math.atan2(tangent.y, tangent.x) + (tangent.x < 0 ? Math.PI : 0);
+        this.mist.addChild(ribbon);
+      });
+    }
     this.addChild(this.mist);
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const flake = new Graphics();
@@ -80,7 +81,7 @@ export class WeatherLayer extends Container {
 
   update(dtSeconds: number, ambient: AmbientLightState, minuteOfDay: number): void {
     this.clock += dtSeconds;
-    const { width, height } = KRONBURG_TOWN;
+    const { width, height } = getTownGraph(this.townId);
     const daylight = Math.max(0, 1 - ambient.darkness * 2.5);
     this.clouds.forEach((cloud, i) => {
       cloud.visible = daylight > 0.01;
@@ -89,9 +90,10 @@ export class WeatherLayer extends Container {
       cloud.y = jitter("cloud-y", i) * height;
     });
 
-    const mist = Math.max(0, 1 - Math.abs(minuteOfDay - DAWN_MINUTE) / MIST_SPAN_MINUTES);
+    const mistSpan = this.townId === "nebelsteg" ? MIST_SPAN_MINUTES * 1.4 : MIST_SPAN_MINUTES;
+    const mist = Math.max(0, 1 - Math.abs(minuteOfDay - DAWN_MINUTE) / mistSpan);
     this.mist.visible = mist > 0.01;
-    this.mist.alpha = mist * 0.65;
+    this.mist.alpha = mist * (this.townId === "nebelsteg" ? 0.78 : 0.65);
     if (this.mist.visible) this.mist.x = Math.sin(this.clock * 0.18) * 26;
 
     const style = PARTICLES[this.season!];

@@ -16,7 +16,7 @@ import { guildVotingWeight } from "../politics/coalitions";
 import { trustBetween } from "../politics/diplomacy";
 import type { ClientCommand } from "../protocol/schemas";
 import { DAY_START_MINUTE, minuteOfDay, seasonOf } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownGraph } from "../towns/registry";
 import { ACTIVITY_REACH_PX } from "../world/activities";
 import { applyPlayerCommand } from "../world/commands";
 import { plotDoorway } from "../world/create";
@@ -100,7 +100,7 @@ function yards(t: Turn): void {
     const policy = t.a.policies[ws0.kind];
     if (policy && ws0.policy !== policy) act(t, { type: "setPolicy", workshopId: ws0.id, policy });
     const ws1 = t.world.workshops.find((w) => w.id === ws0.id)!;
-    const fair = Math.max(1, Math.round(computeWorkshopMetrics(ws1, house(t)).suggestedFairPriceGold * t.a.priceFactor));
+    const fair = Math.max(1, Math.round(computeWorkshopMetrics(ws1, house(t), t.world.townId).suggestedFairPriceGold * t.a.priceFactor));
     if (ws1.priceGold !== fair) act(t, { type: "setPrice", workshopId: ws1.id, priceGold: fair });
     for (const slotIndex of [0, 1, 2, 3] as const) {
       const ws = t.world.workshops.find((w) => w.id === ws0.id)!;
@@ -150,7 +150,7 @@ function trade(t: Turn): void {
 function expand(t: Turn): void {
   const kind = t.a.expandKind;
   if (!kind || spendable(t) < workshopFoundingCost(t.world, house(t), kind) + t.a.goldReserve * 2) return;
-  const plot = KRONBURG_TOWN.plots.find((p) => p.kind === "workshop" && !t.world.workshops.some((w) => w.plotId === p.id));
+  const plot = getTownGraph(t.world.townId).plots.find((p) => p.kind === "workshop" && !t.world.workshops.some((w) => w.plotId === p.id));
   if (plot) act(t, { type: "foundWorkshop", plotId: plot.id, kind });
 }
 
@@ -183,7 +183,7 @@ function guilds(t: Turn): void {
 
 /** At the place: start the deed. Elsewhere: walk there (the next turn starts it). */
 function goDo(t: Turn, pawn: MemberPawn, plotId: string, kind: ActivityKind, targetWorkshopId?: string): void {
-  const door = plotDoorway(plotId);
+  const door = plotDoorway(plotId, t.world.townId);
   if (dist(pawn.position, door) > ARRIVE_PX) {
     act(t, { type: "moveHero", memberId: pawn.memberId, target: door });
     return;
@@ -219,7 +219,9 @@ function deeds(t: Turn): void {
     const slot = Math.floor(t.world.minute / BOT_TURN_PERIOD_MINUTES) + house(t).pawns.indexOf(now);
     const kind = t.world.townTreasuryGold < 500 ? "hired_shift" : t.a.streetWork[slot % t.a.streetWork.length];
     if (kind === "hired_shift") {
-      const yard = t.world.workshops.filter((w) => w.ownerDynastyId !== t.id).sort((x, y) => dist(now.position, plotDoorway(x.plotId)) - dist(now.position, plotDoorway(y.plotId)))[0];
+      const yard = t.world.workshops
+        .filter((w) => w.ownerDynastyId !== t.id)
+        .sort((x, y) => dist(now.position, plotDoorway(x.plotId, t.world.townId)) - dist(now.position, plotDoorway(y.plotId, t.world.townId)))[0];
       if (yard) goDo(t, now, yard.plotId, kind, yard.id);
     } else if (STREET_PLACES[kind]) goDo(t, now, STREET_PLACES[kind], kind);
   }

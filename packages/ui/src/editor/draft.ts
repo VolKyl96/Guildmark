@@ -1,6 +1,8 @@
 import {
   analyzeTownFairness,
   getSampledSplines,
+  getTownProfile,
+  isTownId,
   m,
   snapToWalkable,
   t,
@@ -91,7 +93,8 @@ export function addPlaza(graph: NavGraph, at: Vec2): [NavGraph, Selection] {
     ["w", -hw + inset, 0],
   ] as const;
   const nodes = entries.map(([side, dx, dy]) => ({ id: `${id}_${side}`, x: at.x + dx, y: at.y + dy, plazaId: id }));
-  const plaza = { id, name: msg("editor.new_plaza"), district: "market_suburb" as const, polygon, entryNodeIds: nodes.map((n) => n.id), surface: "paved" as const };
+  const district = getTownProfile(isTownId(graph.id) ? graph.id : "kronburg").defaultPatrolDistrict;
+  const plaza = { id, name: msg("editor.new_plaza"), district, polygon, entryNodeIds: nodes.map((n) => n.id), surface: "paved" as const };
   return [{ ...graph, nodes: [...graph.nodes, ...nodes], plazas: [...graph.plazas, plaza] }, { kind: "plaza", id }];
 }
 
@@ -127,7 +130,7 @@ export function addPlot(graph: NavGraph, at: Vec2): [NavGraph, Selection] {
     id,
     name: msg("editor.new_plot"),
     kind: "workshop",
-    district: "market_suburb",
+    district: getTownProfile(isTownId(graph.id) ? graph.id : "kronburg").defaultPatrolDistrict,
     center: at,
     size: { w, h },
     doorway,

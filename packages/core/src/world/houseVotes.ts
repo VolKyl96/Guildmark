@@ -18,7 +18,7 @@ import { getSlotOptionById } from "../economy/workshops";
 import { acceptPactCost, isActivePact, openPactProposal, proposePactCost, sealPactProposal } from "../politics/pacts";
 import { breachPact } from "./stepSupplyCarts";
 import type { WorkshopKind } from "../nav/types";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownGraph, type TownId } from "../towns/registry";
 import { makeWorkshop, plotDoorway } from "./create";
 import { caravanDispatchQuote, launchCaravan } from "./stepCaravans";
 import type { Dynasty, WorldState } from "./types";
@@ -45,7 +45,7 @@ export function workshopFoundingCost(
 
 /** A manor plot nobody lives in or lets out. */
 export function isVacantManor(world: WorldState, plotId: string): boolean {
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+  const plot = getTownGraph(world.townId).plots.find((p) => p.id === plotId);
   return (
     plot?.kind === "manor" &&
     !world.dynasties.some((d) => d.manorPlotId === plotId || d.homestead.leasedPlotIds.includes(plotId))
@@ -58,9 +58,10 @@ function replaceDynasty(world: WorldState, next: Dynasty): WorldState {
 
 /** Gold cost when `action` can run for `dyn` right now; `null` when it cannot. Ignores affordability. */
 function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): number | null {
+  const town = getTownGraph(world.townId);
   switch (action.kind) {
     case "foundWorkshop": {
-      const plot = KRONBURG_TOWN.plots.find((p) => p.id === action.plotId);
+      const plot = town.plots.find((p) => p.id === action.plotId);
       if (!plot || world.workshops.some((w) => w.plotId === plot.id)) return null;
       if (plot.kind !== "workshop" && plot.defaultWorkshopType !== action.workshopKind) return null;
       return canDynastyOperateKind(dyn, action.workshopKind) ? workshopFoundingCost(world, dyn, action.workshopKind) : null;
@@ -70,7 +71,7 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
       const opt = getSlotOptionById(action.optionId);
       if (!ws || ws.ownerDynastyId !== dyn.id || !opt) return null;
       if (opt.workshopKind !== ws.kind || opt.slotIndex !== action.slotIndex || ws.slots[action.slotIndex] === opt.id) return null;
-      if (opt.requiresWaterwheel && !KRONBURG_TOWN.plots.find((p) => p.id === ws.plotId)?.hasWaterwheel) return null;
+      if (opt.requiresWaterwheel && !town.plots.find((p) => p.id === ws.plotId)?.hasWaterwheel) return null;
       if (dyn.guildmarkRank < (opt.requiresGuildmarkRank ?? 0)) return null;
       if (opt.requiresGuildRank !== undefined && (maxGuildRankForKind(dyn, ws.kind) ?? -1) < opt.requiresGuildRank) return null;
       return opt.installCostGold;
@@ -116,8 +117,8 @@ function actionCost(world: WorldState, dyn: Dynasty, action: HouseVoteAction): n
 function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, action: HouseVoteAction): WorldState {
   switch (action.kind) {
     case "foundWorkshop": {
-      const plot = KRONBURG_TOWN.plots.find((p) => p.id === action.plotId)!;
-      const ws = makeWorkshop(plot.id, action.workshopKind, dyn, plot.name, "standard", world.minute);
+      const plot = getTownGraph(world.townId).plots.find((p) => p.id === action.plotId)!;
+      const ws = makeWorkshop(plot.id, action.workshopKind, dyn, plot.name, "standard", world.minute, 0, 0, 0, world.townId);
       // A sitting People's Tribune who opens a workshop is no longer a free house.
       return reconcileMagistrat({ ...world, workshops: [...world.workshops, ws] });
     }
@@ -170,14 +171,14 @@ function applyEffects(before: WorldState, world: WorldState, dyn: Dynasty, actio
       return replaceDynasty(world, { ...dyn, homestead });
     }
     case "relocateManor":
-      return replaceDynasty(world, relocatedHouse(dyn, action.plotId));
+      return replaceDynasty(world, relocatedHouse(dyn, action.plotId, world.townId));
   }
 }
 
 /** The family moves to `plotId`, lets out the old manor, and idle members at home walk in with it. */
-function relocatedHouse(dyn: Dynasty, plotId: string): Dynasty {
-  const oldDoor = plotDoorway(dyn.manorPlotId);
-  const newDoor = plotDoorway(plotId);
+function relocatedHouse(dyn: Dynasty, plotId: string, townId: TownId): Dynasty {
+  const oldDoor = plotDoorway(dyn.manorPlotId, townId);
+  const newDoor = plotDoorway(plotId, townId);
   const pawns = dyn.pawns.map((p) =>
     !p.travel && !p.activeTask && dist(p.position, oldDoor) <= ACTIVITY_REACH_PX ? { ...p, position: newDoor } : p
   );

@@ -3,7 +3,7 @@ import { HEIRLOOM_BONUS, hasHeirloom } from "../dynasty/heirlooms";
 import type { Msg } from "../i18n/types";
 import type { WorkshopKind } from "../nav/types";
 import { isWorkshopShiftMinute } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownProfile, type TownId } from "../towns/registry";
 import type { Dynasty } from "../world/types";
 import { guildOfWorkshop } from "./guilds";
 import { getSlotOptionById, type YardSlotOption } from "./slotCatalog";
@@ -125,7 +125,8 @@ function clamp(x: number, lo: number, hi: number): number {
 
 export function computeWorkshopMetrics(
   workshop: Workshop,
-  ownerDynasty: Pick<Dynasty, "members" | "traditions" | "guildmarkRank"> & Partial<Pick<Dynasty, "heirlooms">>
+  ownerDynasty: Pick<Dynasty, "members" | "traditions" | "guildmarkRank"> & Partial<Pick<Dynasty, "heirlooms">>,
+  townId: TownId = "kronburg"
 ): WorkshopMetrics {
   const profile = WORKSHOP_KIND_PROFILES[workshop.kind];
   const opts = installedSlotOptions(workshop);
@@ -143,9 +144,10 @@ export function computeWorkshopMetrics(
   const traitQuality = hasTrait("golden_hands") ? 1 : 0;
   const traitPrice = hasTrait("keen_merchant") ? 1.1 : 1;
   const traditionQuality = ownerDynasty.traditions.includes("steel_stamp") ? 1 : 0;
+  const town = getTownProfile(townId);
   const brook =
     ownerDynasty.traditions.includes("brook_guild") &&
-    KRONBURG_TOWN.plots.find((p) => p.id === workshop.plotId)?.district === "mill_valley";
+    town.graph.plots.find((p) => p.id === workshop.plotId)?.district === town.waterCraftDistrict;
   const heirloomQuality =
     (hasHeirloom(ownerDynasty, "guildmark_matrix") ? HEIRLOOM_BONUS.matrixQuality : 0) +
     (hasHeirloom(ownerDynasty, "first_master_hammer") && guildOfWorkshop(workshop.kind) === "craftsmen"

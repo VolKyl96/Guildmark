@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS } from "@guildmark/core";
+import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS, TownIdSchema } from "@guildmark/core";
 import { SavedOwnEvidence, savedSyndicateWorldShape } from "./saveWorldSyndicate";
 import { SavedAuction, SavedCivicProject, SavedMagistrat, SavedPact, SavedPactProposal, SavedSupplyCart } from "./saveWorldPolitics";
 import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, goodShape, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
@@ -22,7 +22,7 @@ export const SaveSlotSchema = SafeIdSchema.refine((s) => /^[A-Za-z0-9_-]+$/.test
 export const SaveMetaSchema = z
   .object({
     slot: SaveSlotSchema,
-    townId: z.literal("kronburg"),
+    townId: TownIdSchema.default("kronburg"),
     houseName: z.string().min(1).max(80),
     year: z.number().finite().int().min(0).max(100_000),
     season: z.enum(SEASONS),
@@ -37,7 +37,7 @@ export type SaveMeta = z.infer<typeof SaveMetaSchema>;
 export const SavedWorldSchema = z
   .object({
     id: SafeIdSchema,
-    townId: z.literal("kronburg"),
+    townId: TownIdSchema.default("kronburg"),
     minute: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
     pace: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(4)]),
     secret: z.number().finite().int().min(0).max(0xffffffff),

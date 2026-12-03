@@ -1,7 +1,7 @@
 import {
   canDynastyOperateKind,
+  getTownGraph,
   guildOfWorkshop,
-  KRONBURG_TOWN,
   resolveMsg,
   t,
   WORKSHOP_GUILD,
@@ -23,10 +23,10 @@ export function PlotFoundingModal() {
   const locale = useSelector((s) => s.locale);
   const view = useSelector((s) => s.worldView);
   const plotId = useSelector((s) => s.selectedPlotId);
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+  const plot = getTownGraph(view.townId).plots.find((p) => p.id === plotId);
   const me = viewerOf(view);
   if (!plot || !me || !view) return null;
-  const kinds = buildableKinds(plot.id, ALL_KINDS);
+  const kinds = buildableKinds(plot.id, ALL_KINDS, view.townId);
   // A guild quota statute may double the fee for some crafts.
   const cost = (kind: WorkshopKind) => workshopFoundingCost(view, me, kind);
   const poor = kinds.length > 0 && kinds.every((kind) => me.gold < cost(kind));

@@ -11,7 +11,7 @@ import { executeSeasonalOrders, spoilMerchantStock } from "../economy/market";
 import { MAX_WEAR } from "../economy/workshops";
 import { advanceTravel, DEFAULT_WALK_SPEED_PX_PER_MIN } from "../nav/pathfinder";
 import { chronicleYearOf, DAY_START_MINUTE, MINUTES_PER_DAY, minuteOfDay, yearOf } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownGraph } from "../towns/registry";
 import { stepCivicSeason } from "../politics/civicProjects";
 import {
   activeDecree,
@@ -46,10 +46,10 @@ export const LEASE_DAWN_RENT_GOLD = 8;
 export const CIVIC_PILLAR_RENT_GOLD = 3;
 export const MAX_STEP_MINUTES = MINUTES_PER_DAY;
 
-const GATE_TOLL_IDS = new Set(KRONBURG_TOWN.triggers.filter((t) => t.type === "gate_toll").map((t) => t.id));
-
 /** Pawn walking + gate tolls under the customs tariff (seat pocket first, else house chest -> treasury when affordable). */
 function stepHeroes(world: WorldState): WorldState {
+  const town = getTownGraph(world.townId);
+  const gateTollIds = new Set(town.triggers.filter((t) => t.type === "gate_toll").map((t) => t.id));
   const paved = activeDecree(world) === "paved_highways" ? PAVED_HIGHWAYS_SPEED : 1;
   let treasury = world.townTreasuryGold;
   let seats = world.tableSeats;
@@ -63,10 +63,10 @@ function stepHeroes(world: WorldState): WorldState {
     const pawns = d.pawns.map((p) => {
       const travel0 = p.travel;
       if (!travel0) return p;
-      const travel = advanceTravel(travel0, 1, speed, KRONBURG_TOWN.triggers);
+      const travel = advanceTravel(travel0, 1, speed, town.triggers);
       const before = new Set(travel0.passedTriggers);
       for (const id of travel.passedTriggers) {
-        if (before.has(id) || !GATE_TOLL_IDS.has(id)) continue;
+        if (before.has(id) || !gateTollIds.has(id)) continue;
         const si = seats.findIndex((s) => s.dynastyId === d.id && s.memberId === p.memberId);
         if (si >= 0 && seats[si].pocketGold >= toll) {
           seats = seats.map((s, i) => (i === si ? { ...s, pocketGold: s.pocketGold - toll } : s));
@@ -91,7 +91,7 @@ function stepDisaster(world: WorldState): WorldState {
     const kennels = new Set(out.dynasties.filter((d) => hasSoundYard(d.homestead, "watch_kennel")).map((d) => d.id));
     const cisterns = activeDecree(out) === "fire_cisterns" ? FIRE_CISTERNS_DAMAGE : 1;
     const workshops = out.workshops.map((w) => {
-      if (plotDistrict(w.plotId) !== dis.targetDistrict) return w;
+      if (plotDistrict(w.plotId, out.townId) !== dis.targetDistrict) return w;
       // A sound watch kennel halves fire and frost wear on its house's yards.
       // Fire Cisterns (decree) halve wear and flood losses town-wide.
       const guard = (kennels.has(w.ownerDynastyId) ? 0.5 : 1) * cisterns;
@@ -104,7 +104,7 @@ function stepDisaster(world: WorldState): WorldState {
   const season = seasonIndexOf(out.minute);
   const disSeason = Number(out.unrevealedDisaster.id.split(":")[1]);
   if (out.unrevealedDisaster.revealed && season > disSeason) {
-    out = { ...out, unrevealedDisaster: rollSeasonDisaster(out.secret, season) };
+    out = { ...out, unrevealedDisaster: rollSeasonDisaster(out.secret, season, out.townId) };
   }
   return out;
 }

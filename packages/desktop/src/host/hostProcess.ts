@@ -13,6 +13,7 @@ import {
   type HouseSeatCount,
   type OriginId,
   type PlayerWorldView,
+  type TownId,
   type WorldState,
 } from "@guildmark/core";
 import { LocalHostMessageSchema, type LocalHostMessage, type LocalHostOutbound } from "./messages";
@@ -105,7 +106,7 @@ export class GuildmarkHost implements GameTable {
         if (this.world) this.commit(applyPlayerCommand(this.world, this.hostSeatId, msg.command, true));
         return;
       case "startGame":
-        this.startGame(msg.houseName, msg.origin, msg.houseSeatCount);
+        this.startGame(msg.houseName, msg.origin, msg.houseSeatCount, msg.townId);
         return;
       case "loadGame":
         return reply(msg.requestId, async () => {
@@ -120,7 +121,13 @@ export class GuildmarkHost implements GameTable {
         });
       case "listSaves":
         return reply(msg.requestId, async () =>
-          (await this.saves.listSaves()).map((m) => ({ slot: m.slot, houseName: m.houseName, year: m.year, season: m.season }))
+          (await this.saves.listSaves()).map((m) => ({
+            slot: m.slot,
+            houseName: m.houseName,
+            year: m.year,
+            season: m.season,
+            ...(m.townId !== "kronburg" ? { townId: m.townId } : {}),
+          }))
         );
       case "getInviteUri":
         return reply(msg.requestId, () => this.inviteUri());
@@ -131,12 +138,18 @@ export class GuildmarkHost implements GameTable {
     }
   }
 
-  private startGame(houseNameRaw: string, origin: OriginId = "yeomen", houseSeatCount: HouseSeatCount = 1): void {
+  private startGame(
+    houseNameRaw: string,
+    origin: OriginId = "yeomen",
+    houseSeatCount: HouseSeatCount = 1,
+    townId: TownId = "kronburg"
+  ): void {
     const name = stripHousePrefix(houseNameRaw.trim());
     const secret = this.options.createSecret?.() ?? randomBytes(4).readUInt32BE(0);
     this.setWorld(
       createInitialWorld({
         secret,
+        townId,
         playerOrigin: origin,
         playerHouseSeatCount: houseSeatCount,
         ...(name ? { playerHouseName: name } : {}),

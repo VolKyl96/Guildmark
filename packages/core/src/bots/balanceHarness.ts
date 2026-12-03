@@ -13,6 +13,7 @@ import {
   type OriginId,
 } from "../economy/guilds";
 import { DAYS_PER_YEAR, MINUTES_PER_DAY } from "../time/clock";
+import type { TownId } from "../towns/registry";
 import { createInitialWorld, PLAYER_DYNASTY_ID } from "../world/create";
 import { stepWorld } from "../world/step";
 import { totalWorldGold, type Dynasty, type WorldState } from "../world/types";
@@ -21,6 +22,7 @@ import { isBotTurn, runBotTurn } from "./stepBots";
 export interface BalanceScenarioOptions {
   readonly years: number;
   readonly playerOrigin: OriginId;
+  readonly townId?: TownId;
   /** Plays the player's house with its origin's bot archetype. */
   readonly drivePlayerWithAi?: boolean;
   readonly secret?: number;
@@ -70,7 +72,11 @@ function worthOf(world: WorldState, d: Dynasty): number {
 }
 
 export function runBalanceScenario(options: BalanceScenarioOptions): BalanceReport {
-  const start = createInitialWorld({ secret: options.secret ?? 0x5eed2b07, playerOrigin: options.playerOrigin });
+  const start = createInitialWorld({
+    secret: options.secret ?? 0x5eed2b07,
+    playerOrigin: options.playerOrigin,
+    ...(options.townId ? { townId: options.townId } : {}),
+  });
   const minutes = Math.max(0, Math.floor(options.years)) * DAYS_PER_YEAR * MINUTES_PER_DAY;
   const yearMinutes = DAYS_PER_YEAR * MINUTES_PER_DAY;
   const totalGold0 = totalWorldGold(start);

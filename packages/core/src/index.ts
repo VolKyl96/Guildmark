@@ -5,6 +5,8 @@ export * from "./rng/prng";
 export * from "./i18n/index";
 export * from "./nav/index";
 export * from "./towns/kronburg";
+export * from "./towns/nebelsteg";
+export * from "./towns/registry";
 export * from "./towns/validate";
 export * from "./towns/fairness";
 export * from "./dynasty/traits";

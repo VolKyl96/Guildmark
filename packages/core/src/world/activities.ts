@@ -16,7 +16,7 @@ import { dist } from "../nav/spline";
 import type { Vec2 } from "../nav/types";
 import { byId } from "../rng/prng";
 import { MINUTES_PER_DAY } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownGraph, type TownId } from "../towns/registry";
 import { plotDoorway } from "./create";
 import { RECENT_SALES_CAP, type ActiveTask, type ActivityKind, type Dynasty, type WorldState } from "./types";
 
@@ -61,28 +61,30 @@ export function isActivityKind(kind: string): kind is ActivityKind {
   return Object.hasOwn(ACTIVITY_DEFS, kind);
 }
 
-const near = (pos: Vec2, plotId: string, reach = ACTIVITY_REACH_PX) => dist(pos, plotDoorway(plotId)) <= reach;
-const inPlaza = (pos: Vec2, plazaId: string) =>
-  KRONBURG_TOWN.plazas.some((p) => p.id === plazaId && pointInPolygon(pos, p.polygon));
-const nearSpline = (pos: Vec2, splineId: string, reach: number) =>
-  KRONBURG_TOWN.splines.some((s) => s.id === splineId && s.controlPoints.some((c) => dist(pos, c) <= reach));
+const near = (townId: TownId, pos: Vec2, plotId: string, reach = ACTIVITY_REACH_PX) =>
+  dist(pos, plotDoorway(plotId, townId)) <= reach;
+const inPlaza = (townId: TownId, pos: Vec2, plazaId: string) =>
+  getTownGraph(townId).plazas.some((p) => p.id === plazaId && pointInPolygon(pos, p.polygon));
+const nearSpline = (townId: TownId, pos: Vec2, splineId: string, reach: number) =>
+  getTownGraph(townId).splines.some((s) => s.id === splineId && s.controlPoints.some((c) => dist(pos, c) <= reach));
 
 /** Where the pawn must stand, for activities tied to fixed places. */
-const PLACES: Partial<Record<ActivityKind, (pos: Vec2) => boolean>> = {
-  town_errand: (p) => near(p, "plot_magistrat"),
-  watch_patrol: (p) => near(p, "plot_magistrat") || inPlaza(p, "plaza_market"),
-  forage_herbs: (p) => near(p, "plot_east_pasture", OUTSKIRTS_REACH_PX) || near(p, "ws_vacant_valley", OUTSKIRTS_REACH_PX),
-  woodcut_fuel: (p) => near(p, "plot_ne_mine", OUTSKIRTS_REACH_PX) || near(p, "ws_south_farmstead", OUTSKIRTS_REACH_PX),
-  river_fish: (p) => near(p, "plot_wharf_store", OUTSKIRTS_REACH_PX) || nearSpline(p, "sp_east_ford", OUTSKIRTS_REACH_PX),
-  guild_schooling: (p) => near(p, "plot_guildhall"),
-  guild_exam: (p) => near(p, "plot_guildhall"),
-  cathedral_prayer: (p) => near(p, "plot_cathedral"),
-  tavern_toast: (p) => near(p, "plot_crossroads_inn"),
-  square_speech: (p) => near(p, "plot_magistrat") || inPlaza(p, "plaza_upper"),
+const PLACES: Partial<Record<ActivityKind, (townId: TownId, pos: Vec2) => boolean>> = {
+  town_errand: (t, p) => near(t, p, "plot_magistrat"),
+  watch_patrol: (t, p) => near(t, p, "plot_magistrat") || inPlaza(t, p, "plaza_market"),
+  forage_herbs: (t, p) => near(t, p, "plot_east_pasture", OUTSKIRTS_REACH_PX) || near(t, p, "ws_vacant_valley", OUTSKIRTS_REACH_PX),
+  woodcut_fuel: (t, p) => near(t, p, "plot_ne_mine", OUTSKIRTS_REACH_PX) || near(t, p, "ws_south_farmstead", OUTSKIRTS_REACH_PX),
+  river_fish: (t, p) => near(t, p, "plot_wharf_store", OUTSKIRTS_REACH_PX) || nearSpline(t, p, "sp_east_ford", OUTSKIRTS_REACH_PX),
+  guild_schooling: (t, p) => near(t, p, "plot_guildhall"),
+  guild_exam: (t, p) => near(t, p, "plot_guildhall"),
+  cathedral_prayer: (t, p) => near(t, p, "plot_cathedral"),
+  tavern_toast: (t, p) => near(t, p, "plot_crossroads_inn"),
+  square_speech: (t, p) => near(t, p, "plot_magistrat") || inPlaza(t, p, "plaza_upper"),
 };
 
 /** What planning reads; a `PlayerWorldView` satisfies it, so the UI shows the rules the host enforces. */
 export interface ActivityWorld {
+  readonly townId?: TownId;
   readonly workshops: WorldState["workshops"];
   readonly dynasties: readonly (Pick<Dynasty, "id" | "manorPlotId" | "homestead"> & {
     readonly members: readonly Pick<DynastyMember, "id" | "ageYears">[];
@@ -108,6 +110,7 @@ export function planActivity(
   kind: ActivityKind,
   request: ActivityRequest
 ): ActivityPlan | null {
+  const townId = world.townId ?? "kronburg";
   const { targetWorkshopId, targetGuild } = request;
   if ((targetGuild !== undefined) !== (kind === "guild_schooling")) return null;
   const target = targetWorkshopId === undefined ? undefined : world.workshops.find((w) => w.id === targetWorkshopId);
@@ -115,29 +118,29 @@ export function planActivity(
   const { escrowGold } = ACTIVITY_DEFS[kind];
 
   if (kind === "hired_shift") {
-    if (!target || target.ownerDynastyId === dynastyId || !near(position, target.plotId)) return null;
+    if (!target || target.ownerDynastyId === dynastyId || !near(townId, position, target.plotId)) return null;
     if (hasVendetta(world, dynastyId, target.ownerDynastyId)) return null;
     return { escrowGold, targetWorkshopId: target.id };
   }
   if (kind === "visit_physician") {
     if (target && target.kind !== "apothecary") return null;
     const clinic = target ?? world.workshops.find((w) => w.plotId === "ws_upper_apothecary" && w.kind === "apothecary");
-    if (!near(position, clinic?.plotId ?? "ws_upper_apothecary")) return null;
+    if (!near(townId, position, clinic?.plotId ?? "ws_upper_apothecary")) return null;
     return { escrowGold, ...(clinic ? { targetWorkshopId: clinic.id } : {}) };
   }
   if (kind === "home_rest" || kind === "family_supper") {
     if (kind === "home_rest" && hasCondition(member, "rested")) return null;
     const dyn = world.dynasties.find((d) => d.id === dynastyId);
-    if (!dyn || !near(position, dyn.manorPlotId)) return null;
+    if (!dyn || !near(townId, position, dyn.manorPlotId)) return null;
     const hosted = kind === "family_supper" && roomTier(dyn.homestead, "parlour") > 0;
     return { escrowGold: hosted ? PARLOUR_SUPPER_GOLD : escrowGold };
   }
   if (kind === "mentor_heir") {
     const dyn = world.dynasties.find((d) => d.id === dynastyId);
-    if (member.ageYears < GUILD_ADULT_AGE || !dyn || !near(position, dyn.manorPlotId)) return null;
+    if (member.ageYears < GUILD_ADULT_AGE || !dyn || !near(townId, position, dyn.manorPlotId)) return null;
     return mentorPupil(dyn.members) ? { escrowGold } : null;
   }
-  if (!PLACES[kind]?.(position)) return null;
+  if (!PLACES[kind]?.(townId, position)) return null;
 
   if (kind === "guild_schooling") {
     if (member.ageYears < GUILD_ADULT_AGE || (member.guild === targetGuild && member.guildRank >= 1)) return null;
@@ -194,7 +197,7 @@ function completeShift(world: WorldState, dynastyId: string, memberId: string, t
     owner.gold >= wage
       ? addGold(addGold(world, owner.id, -wage), dynastyId, wage)
       : payFromTreasury(world, dynastyId, wage);
-  const batch = computeWorkshopMetrics(yard, owner).batchMinutes;
+  const batch = computeWorkshopMetrics(yard, owner, world.townId).batchMinutes;
   out = patchWorkshop(out, yard.id, (w) => ({ ...w, progressMinutes: w.progressMinutes + batch * 0.5 }));
   const xp = studyTradeXp(worker.homestead, 35);
   return patchMember(out, dynastyId, memberId, (x) => ({ ...x, tradeXp: x.tradeXp + xp }));

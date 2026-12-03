@@ -146,7 +146,7 @@ export function stepWorkshops(world: WorldState): WorldState {
       if (units > 0) ws = { ...ws, rawStock: ws.rawStock + units };
     }
     if (ws.rawStock >= 1 && ws.finishedStock < ws.maxFinishedStock) {
-      const metrics = computeWorkshopMetrics(ws, owner);
+      const metrics = computeWorkshopMetrics(ws, owner, world.townId);
       const harvest = bountiful && (ws.kind === "farmstead" || ws.kind === "pasture") ? 1 : 0;
       let progress = ws.progressMinutes + 1;
       let raw = ws.rawStock;
@@ -219,7 +219,7 @@ function chooseShop(
     if (shop.priceGold > c.purseGold) continue;
     const owner = owners.get(shop.ownerDynastyId);
     if (!owner) continue;
-    const route = plotToPlotRoute(c.homePlotId, shop.plotId);
+    const route = plotToPlotRoute(c.homePlotId, shop.plotId, world.townId);
     const whim = hiddenRoll(world.secret, `cust:whim:${c.id}:${shop.kind}:${world.minute}`) * CUSTOMER_WHIM_SCORE;
     const fakeRank = shop.counterfeitTargetDynastyId === undefined ? 0 : (owners.get(shop.counterfeitTargetDynastyId)?.guildmarkRank ?? 0);
     const s = scoreShop(shop, owner, c.stratum, route.totalLengthPx, season, world.yearTheme, statuteFor(world, shop.kind), boycotts.get(owner.id), fakeRank) + whim;
@@ -245,7 +245,7 @@ export function stepCustomers(world: WorldState): WorldState {
       if (!shift || world.minute < c.cooldownUntilMinute || c.purseGold <= 0) return c;
       const shop = chooseShop(world, shopMap, c, owners, seasonOf(world.minute), boycotts);
       if (!shop) return { ...c, cooldownUntilMinute: world.minute + 60 };
-      const travel = startTravel(plotToPlotRoute(c.homePlotId, shop.plotId));
+      const travel = startTravel(plotToPlotRoute(c.homePlotId, shop.plotId, world.townId));
       return { ...c, state: "going_to_shop", targetWorkshopId: shop.id, travel, position: travel.position };
     }
 
@@ -261,7 +261,7 @@ export function stepCustomers(world: WorldState): WorldState {
         purse -= price;
         const owner = owners.get(shop.ownerDynastyId)!;
         const feast = statuteFor(world, shop.kind) === "hallmark_feast" ? HALLMARK_FEAST_HONOR : 0;
-        owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner), feast));
+        owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner, world.townId), feast));
         creditSale(ledger, shop.ownerDynastyId, price);
         shopMap.set(shop.id, {
           ...shop,
@@ -279,7 +279,7 @@ export function stepCustomers(world: WorldState): WorldState {
         });
       }
       const shopPlot = shop?.plotId ?? c.homePlotId;
-      const back = startTravel(plotToPlotRoute(shopPlot, c.homePlotId));
+      const back = startTravel(plotToPlotRoute(shopPlot, c.homePlotId, world.townId));
       return {
         ...c,
         purseGold: purse,

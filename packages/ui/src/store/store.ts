@@ -85,9 +85,14 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     setScreen(screen) {
       if (screen !== state.screen) setState({ ...closed, screen });
     },
-    startNewGame(houseName, origin, houseSeatCount) {
+    startNewGame(houseName, origin, houseSeatCount, townId) {
       setState({ ...closed, selectedMemberId: null, screen: "game", hasActiveGame: true });
-      const payload = { houseName, ...(origin ? { origin } : {}), ...(houseSeatCount ? { houseSeatCount } : {}) };
+      const payload = {
+        houseName,
+        ...(origin ? { origin } : {}),
+        ...(houseSeatCount ? { houseSeatCount } : {}),
+        ...(townId ? { townId } : {}),
+      };
       if (bridge) bridge.startGame?.(payload);
       else session.startNewGame(payload);
     },

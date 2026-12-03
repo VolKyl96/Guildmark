@@ -1,10 +1,11 @@
 import {
   ambientLightAt,
   findWalkRoute,
-  KRONBURG_TOWN,
+  getTownGraph,
   minuteOfDay,
   type Locale,
   type PlayerWorldView,
+  type TownId,
   type Vec2,
 } from "@guildmark/core";
 import "pixi.js/unsafe-eval";
@@ -30,6 +31,7 @@ const MAX_FRAME_SECONDS = 0.1;
  */
 export class StageEngine {
   private locale: Locale;
+  private townId: TownId = "kronburg";
   private app: Application | null = null;
   private scene: StageScene | null = null;
   private camera: Camera2D | null = null;
@@ -69,14 +71,13 @@ export class StageEngine {
     this.app = app;
     container.appendChild(app.canvas);
 
-    this.scene = new StageScene(this.locale, (plotId) => {
-      this.pendingPlotPress = plotId;
-    });
+    const town = getTownGraph(this.townId);
+    this.scene = this.buildScene(this.townId);
     app.stage.addChild(this.scene);
 
     this.camera = new Camera2D({
-      worldWidth: KRONBURG_TOWN.width,
-      worldHeight: KRONBURG_TOWN.height,
+      worldWidth: town.width,
+      worldHeight: town.height,
       onWorldClick: (point) => this.handleClick(point),
       onWorldHover: (point) => {
         this.hoverPoint = point;
@@ -98,7 +99,7 @@ export class StageEngine {
     const start = this.pendingCenter;
     if (start) this.camera.centerOn(start.point, start.zoom);
     else if (!this.centerOnViewerHero()) {
-      this.camera.centerOn({ x: KRONBURG_TOWN.width / 2, y: KRONBURG_TOWN.height / 2 }, 1);
+      this.camera.centerOn({ x: town.width / 2, y: town.height / 2 }, 1);
     }
     this.pendingCenter = null;
     app.ticker.add(this.tick);
@@ -107,19 +108,38 @@ export class StageEngine {
   setWorldView(view: PlayerWorldView): void {
     if (this.destroyed) return;
     const previous = this.view;
+    const townChanged = view.townId !== this.townId;
     const replaced =
       previous !== null &&
-      (previous.id !== view.id || previous.viewerDynastyId !== view.viewerDynastyId || view.minute < previous.minute);
-    if (replaced) {
-      this.sales.reset();
+      (townChanged || previous.id !== view.id || previous.viewerDynastyId !== view.viewerDynastyId || view.minute < previous.minute);
+    this.townId = view.townId;
+    if (replaced) this.sales.reset();
+    if (townChanged && this.app && this.scene) {
+      const old = this.scene;
+      this.app.stage.removeChild(old);
+      old.destroy({ children: true });
+      old.disposeTextures();
+      this.scene = this.buildScene(this.townId);
+      this.scene.sorted.setSelectedPlot(this.selectedPlotId);
+      this.app.stage.addChild(this.scene);
+    } else if (replaced) {
       this.scene?.sorted.clearPawns();
     }
     this.view = view;
     this.clock.observe(view.minute, view.pace, performance.now());
     if (!this.scene) return;
     this.applyView(view);
-    // First snapshot after mount: open on the player's own hero.
-    if (previous === null && !this.hostCentered) this.centerOnViewerHero();
+    if ((previous === null && !this.hostCentered) || townChanged) this.centerOnViewerHero();
+  }
+
+  private buildScene(townId: TownId): StageScene {
+    return new StageScene(
+      this.locale,
+      (plotId) => {
+        this.pendingPlotPress = plotId;
+      },
+      townId
+    );
   }
 
   setLocale(locale: Locale): void {
@@ -211,6 +231,6 @@ export class StageEngine {
     if (!this.hoverDirty) return;
     this.hoverDirty = false;
     const target = this.hoverPoint;
-    scene.roads.setHoverRoute(target && hero ? findWalkRoute(KRONBURG_TOWN, hero.foot, target) : null);
+    scene.roads.setHoverRoute(target && hero ? findWalkRoute(getTownGraph(this.townId), hero.foot, target) : null);
   }
 }

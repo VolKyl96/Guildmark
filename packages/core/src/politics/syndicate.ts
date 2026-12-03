@@ -11,7 +11,7 @@ import { projectOntoSegment } from "../nav/spline";
 import type { DistrictId, Vec2, WalkRoute } from "../nav/types";
 import { hiddenRoll } from "../rng/prng";
 import { minuteOfDay } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { districtsForTown, getTownGraph, getTownProfile, type TownId } from "../towns/registry";
 import { plotDoorway } from "../world/create";
 import { seasonIndexOf } from "../world/disaster";
 import type { Dynasty, WorldState } from "../world/types";
@@ -27,13 +27,9 @@ export const SYNDICATE_OP_FEES: Readonly<Record<SyndicateOpKind, number>> = {
   spy_ledger: 16, forge_guildmark: 20, smuggle_cargo: 18, sabotage_yard: 24, night_poison: 28,
 };
 export const NIGHT_ONLY_OPS: ReadonlySet<SyndicateOpKind> = new Set(["sabotage_yard", "night_poison"]);
-export const APPROACH_WAYPOINTS: Readonly<Record<ApproachRouteId, Vec2>> = {
-  wharf_alley: { x: 920, y: 1250 },
-  mill_bridge: { x: 1120, y: 875 },
-  shadow_climb: { x: 535, y: 565 },
-};
+export const APPROACH_WAYPOINTS: Readonly<Record<ApproachRouteId, Vec2>> = getTownProfile("kronburg").approachWaypoints;
 export const SYNDICATE_DEN_PLOT = "plot_wharf_store";
-/** Smugglers' drop beyond the Imperial gate (far end of `sp_imperial_gate_road`). */
+/** Default Kronburg smugglers' drop beyond the Imperial gate. */
 export const SMUGGLE_DROP: Vec2 = { x: 2240, y: 1340 };
 export const STAMINA_REFRESH_MINUTES: readonly number[] = [18 * 60, 6 * 60];
 export const LANTERN_CATCH_PX = 68;
@@ -62,9 +58,10 @@ export interface SyndicateOrder {
 }
 
 /** One walk: den -> approach waypoint -> destination. */
-export function routeVia(waypoint: Vec2, dest: Vec2): WalkRoute {
-  const a = findWalkRoute(KRONBURG_TOWN, plotDoorway(SYNDICATE_DEN_PLOT), waypoint);
-  const b = findWalkRoute(KRONBURG_TOWN, waypoint, dest);
+export function routeVia(waypoint: Vec2, dest: Vec2, townId: TownId = "kronburg"): WalkRoute {
+  const town = getTownGraph(townId);
+  const a = findWalkRoute(town, plotDoorway(SYNDICATE_DEN_PLOT, townId), waypoint);
+  const b = findWalkRoute(town, waypoint, dest);
   return {
     ...a,
     requestedTarget: b.requestedTarget,
@@ -80,23 +77,24 @@ export function routeVia(waypoint: Vec2, dest: Vec2): WalkRoute {
 type Plan = { readonly dest: Vec2; readonly targetDynastyId: string | null; readonly targetWorkshopId: string | null };
 
 function planOp(world: WorldState, actor: Dynasty, o: SyndicateOrder): Plan | null {
+  const townId = world.townId;
   const rival = o.targetDynastyId !== undefined && o.targetDynastyId !== actor.id ? world.dynasties.find((d) => d.id === o.targetDynastyId) : undefined;
   const ws = o.targetWorkshopId === undefined ? undefined : world.workshops.find((w) => w.id === o.targetWorkshopId);
   switch (o.opKind) {
     case "spy_ledger":
-      return rival && !ws ? { dest: plotDoorway(rival.manorPlotId), targetDynastyId: rival.id, targetWorkshopId: null } : null;
+      return rival && !ws ? { dest: plotDoorway(rival.manorPlotId, townId), targetDynastyId: rival.id, targetWorkshopId: null } : null;
     case "forge_guildmark":
       return rival && ws && ws.ownerDynastyId === actor.id && rival.guildmarkRank > actor.guildmarkRank
-        ? { dest: plotDoorway(ws.plotId), targetDynastyId: rival.id, targetWorkshopId: ws.id }
+        ? { dest: plotDoorway(ws.plotId, townId), targetDynastyId: rival.id, targetWorkshopId: ws.id }
         : null;
     case "smuggle_cargo":
-      return o.targetDynastyId === undefined && !ws ? { dest: SMUGGLE_DROP, targetDynastyId: null, targetWorkshopId: null } : null;
+      return o.targetDynastyId === undefined && !ws ? { dest: getTownProfile(townId).smuggleDrop, targetDynastyId: null, targetWorkshopId: null } : null;
     case "sabotage_yard":
       return ws && ws.ownerDynastyId !== actor.id && (o.targetDynastyId === undefined || o.targetDynastyId === ws.ownerDynastyId)
-        ? { dest: plotDoorway(ws.plotId), targetDynastyId: ws.ownerDynastyId, targetWorkshopId: ws.id }
+        ? { dest: plotDoorway(ws.plotId, townId), targetDynastyId: ws.ownerDynastyId, targetWorkshopId: ws.id }
         : null;
     case "night_poison":
-      return rival && !ws && rival.pawns.length > 0 ? { dest: plotDoorway(rival.manorPlotId), targetDynastyId: rival.id, targetWorkshopId: null } : null;
+      return rival && !ws && rival.pawns.length > 0 ? { dest: plotDoorway(rival.manorPlotId, townId), targetDynastyId: rival.id, targetWorkshopId: null } : null;
   }
 }
 
@@ -108,7 +106,8 @@ export function launchSyndicateOp(world: WorldState, actor: Dynasty, order: Synd
   if (world.operatives.filter((op) => op.ownerDynastyId === actor.id).length >= MAX_OPERATIVES_PER_HOUSE) return world;
   const plan = planOp(world, actor, order);
   if (!plan) return world;
-  const travel = startTravel(routeVia(APPROACH_WAYPOINTS[order.approachRoute], plan.dest));
+  const waypoint = getTownProfile(world.townId).approachWaypoints[order.approachRoute];
+  const travel = startTravel(routeVia(waypoint, plan.dest, world.townId));
   let n = 0;
   while (world.operatives.some((op) => op.id === `op:${world.minute}:${n}`)) n++;
   const op: SyndicateOperative = {
@@ -122,12 +121,13 @@ export function launchSyndicateOp(world: WorldState, actor: Dynasty, order: Synd
 
 /** Neighbourhood watch for the rest of the season: 25 gold to the town treasury. */
 export function fundDistrictWatch(world: WorldState, actor: Dynasty, district: DistrictId): WorldState {
+  if (!districtsForTown(world.townId).includes(district)) return world;
   if (world.districtWatches.includes(district) || actor.gold < DISTRICT_WATCH_GOLD) return world;
   return {
     ...world,
     townTreasuryGold: world.townTreasuryGold + DISTRICT_WATCH_GOLD,
     districtWatches: [...world.districtWatches, district],
-    dynasties: world.dynasties.map((d) => (d.id === actor.id ? { ...d, gold: d.gold - DISTRICT_WATCH_GOLD } : d)),
+    dynasties: world.dynasties.map((d) => (d.id === actor.id ? { ...d, gold: actor.gold - DISTRICT_WATCH_GOLD } : d)),
   };
 }
 
@@ -152,7 +152,7 @@ function caught(world: WorldState, op: SyndicateOperative, from: Vec2, to: Vec2,
   const target = world.dynasties.find((d) => d.id === op.targetDynastyId);
   if (target && hasSoundYard(target.homestead, "watch_kennel")) {
     const ws = world.workshops.find((w) => w.id === op.targetWorkshopId && w.ownerDynastyId === target.id);
-    const posts = [plotDoorway(target.manorPlotId), ...(ws ? [plotDoorway(ws.plotId)] : [])];
+    const posts = [plotDoorway(target.manorPlotId, world.townId), ...(ws ? [plotDoorway(ws.plotId, world.townId)] : [])];
     if (posts.some((p) => nearPath(p, from, to, KENNEL_CATCH_PX))) return true;
   }
   if (op.opKind === "smuggle_cargo" && gateCrossed && !isDuskOrNight(world.minute)) {
@@ -222,10 +222,11 @@ export function stepSyndicate(world: WorldState): WorldState {
     };
   }
   if (out.operatives.length === 0) return out;
+  const triggers = getTownGraph(out.townId).triggers;
   const ops = out.operatives;
   out = { ...out, operatives: [] };
   for (const op of ops) {
-    const travel = advanceTravel(op.travel, 1, DEFAULT_WALK_SPEED_PX_PER_MIN, KRONBURG_TOWN.triggers);
+    const travel = advanceTravel(op.travel, 1, DEFAULT_WALK_SPEED_PX_PER_MIN, triggers);
     const gateCrossed = travel.passedTriggers.includes("trig_imperial_gate") && !op.travel.passedTriggers.includes("trig_imperial_gate");
     if (caught(out, op, op.position, travel.position, gateCrossed)) out = intercept(out, op);
     else if (travel.done) out = complete(out, op);

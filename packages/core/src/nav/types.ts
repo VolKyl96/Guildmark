@@ -15,7 +15,15 @@ export const SURFACE_SPEED_FACTORS: Record<SurfaceClass, number> = {
   ford: 0.4,
 };
 
-export type DistrictId = "upper_terrace" | "mill_valley" | "market_suburb" | "outskirts";
+export type DistrictId =
+  | "upper_terrace"
+  | "mill_valley"
+  | "market_suburb"
+  | "outskirts"
+  | "island_citadel"
+  | "craft_spit"
+  | "harbor_wharves"
+  | "river_meadows";
 
 export interface NavNode {
   readonly id: string;

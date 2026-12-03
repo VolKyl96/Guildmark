@@ -1,10 +1,19 @@
-import { KRONBURG_TOWN, type DynastyView, type Locale, type PlayerWorldView, type Season, type Vec2 } from "@guildmark/core";
+import {
+  getTownGraph,
+  getTownProfile,
+  type DynastyView,
+  type Locale,
+  type PlayerWorldView,
+  type Season,
+  type TownId,
+  type Vec2,
+} from "@guildmark/core";
 import { Container, Graphics, Rectangle } from "pixi.js";
 import { CaravanCart } from "../sprites/CaravanCart";
 import { roadCaravans } from "../sprites/caravanMotion";
 import { CitizenPawn, type PawnKind, type PawnSnapshot } from "../sprites/CitizenPawn";
-import { AUCTION_PAVILION_SPOT, drawAuctionPavilion } from "../sprites/sprint04Props";
-import { paintTrees, plantTrees } from "../sprites/trees";
+import { drawAuctionPavilion } from "../sprites/sprint04Props";
+import { paintTrees, plantTrees, type Tree } from "../sprites/trees";
 import { conditionBadge, isHearthSmoking, pawnMark } from "../sprites/visualState";
 import { WorkshopYard } from "../sprites/WorkshopYard";
 
@@ -19,14 +28,18 @@ export class WorldSortedLayer extends Container {
   private readonly pawns = new Map<string, CitizenPawn>();
   private readonly carts = new Map<string, CaravanCart>();
   private readonly auctionPavilion = new Container();
-  private readonly trees = plantTrees();
+  private readonly auctionSpot: Vec2;
+  private readonly trees: Tree[];
   private season: Season | null = null;
 
-  constructor(locale: Locale, onPlotPress: (plotId: string) => void) {
+  constructor(locale: Locale, onPlotPress: (plotId: string) => void, townId: TownId = "kronburg") {
     super();
     this.sortableChildren = true;
     this.overlay.eventMode = "none";
-    for (const plot of KRONBURG_TOWN.plots) {
+    const town = getTownGraph(townId);
+    this.auctionSpot = getTownProfile(townId).auctionPavilionSpot;
+    this.trees = plantTrees(townId);
+    for (const plot of town.plots) {
       const yard = new WorkshopYard(plot, locale, onPlotPress);
       this.yards.set(plot.id, yard);
       this.addChild(...yard.parts);
@@ -36,8 +49,8 @@ export class WorldSortedLayer extends Container {
     const pavilionArt = new Graphics();
     drawAuctionPavilion(pavilionArt);
     this.auctionPavilion.addChild(pavilionArt);
-    this.auctionPavilion.position.set(AUCTION_PAVILION_SPOT.x, AUCTION_PAVILION_SPOT.y);
-    this.auctionPavilion.zIndex = AUCTION_PAVILION_SPOT.y;
+    this.auctionPavilion.position.set(this.auctionSpot.x, this.auctionSpot.y);
+    this.auctionPavilion.zIndex = this.auctionSpot.y;
     this.auctionPavilion.eventMode = "static";
     this.auctionPavilion.cursor = "pointer";
     this.auctionPavilion.hitArea = new Rectangle(-42, -78, 84, 86);
@@ -157,7 +170,7 @@ export class WorldSortedLayer extends Container {
       if (pawn.visible && pawn.kind.type !== "operative") add(pawn.foot);
     }
     for (const cart of this.carts.values()) add(cart.foot);
-    if (this.auctionPavilion.visible) add(AUCTION_PAVILION_SPOT);
+    if (this.auctionPavilion.visible) add(this.auctionSpot);
     return out;
   }
 

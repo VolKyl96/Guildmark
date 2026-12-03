@@ -41,7 +41,7 @@ export function ActivityList({ plotId, kinds, workshopId }: ActivityListProps) {
           variant="primary"
           data-walk
           onClick={() => {
-            const command = { type: "moveHero", target: plotDoorway(plotId), memberId: who.member.id } as const;
+            const command = { type: "moveHero", target: plotDoorway(plotId, view.townId), memberId: who.member.id } as const;
             if (store.dispatchCommand(command)) playFoley("parchment");
           }}
         >

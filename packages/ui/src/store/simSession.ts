@@ -53,13 +53,14 @@ export function createSimSession(
     view,
     /** The local player owns the table, so host commands are allowed. */
     apply: (command: AnyCommand) => commit(applyPlayerCommand(world, PLAYER_DYNASTY_ID, command, true)),
-    startNewGame({ houseName, origin, houseSeatCount }: StartGamePayload) {
+    startNewGame({ houseName, origin, houseSeatCount, townId }: StartGamePayload) {
       const name = stripHousePrefix(houseName);
       const secret = globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
       world = createInitialWorld({
         secret,
         playerOrigin: origin,
         playerHouseSeatCount: houseSeatCount,
+        ...(townId ? { townId } : {}),
         ...(name ? { playerHouseName: name } : {}),
       });
       publish(view());

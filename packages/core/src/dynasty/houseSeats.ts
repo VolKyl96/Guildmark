@@ -223,9 +223,10 @@ export function ensureHouseSeats(world: WorldState): WorldState {
   const relations = (world as { relations?: readonly HouseRelation[] }).relations ?? [];
   const coalitions = (world as { coalitions?: GuildCoalitions }).coalitions ?? initialCoalitions(dynasties);
   const sprint04 = world as Partial<WorldState>;
+  const townId = sprint04.townId ?? "kronburg";
   return ensureWorldHealth({
-    ...world, dynasties, tableSeats, workshops, market, caravans, marriageProposals, yearTheme, relations, coalitions,
-    magistrat: sprint04.magistrat ?? initialMagistrat({ dynasties, workshops }),
+    ...world, townId, dynasties, tableSeats, workshops, market, caravans, marriageProposals, yearTheme, relations, coalitions,
+    magistrat: sprint04.magistrat ?? initialMagistrat({ dynasties, workshops }, townId),
     civicProject: sprint04.civicProject ?? dormantCivicProject(seasonIndexOf(world.minute)),
     activeAuction: sprint04.activeAuction ?? null,
     lastSpecialAuctionSeason: sprint04.lastSpecialAuctionSeason ?? -1,

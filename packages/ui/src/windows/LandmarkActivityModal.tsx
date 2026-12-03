@@ -1,4 +1,4 @@
-import { KRONBURG_TOWN, resolveMsg, t } from "@guildmark/core";
+import { getTownGraph, resolveMsg, t } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CloseButton, CodexButton, Rubric } from "../kit/Buttons";
 import { PLOT_ACTIVITIES } from "../play";
@@ -9,8 +9,9 @@ import { ActivityList } from "./ActivityList";
 export function LandmarkActivityModal() {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
+  const townId = useSelector((s) => s.worldView.townId);
   const plotId = useSelector((s) => s.selectedPlotId);
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === plotId);
+  const plot = getTownGraph(townId).plots.find((p) => p.id === plotId);
   if (!plot || !Object.hasOwn(PLOT_ACTIVITIES, plot.id)) return null;
 
   return (
@@ -33,7 +34,7 @@ export function LandmarkActivityModal() {
           {t("syndicate.title", locale)}
         </CodexButton>
       )}
-      {plot.id === "plot_magistrat" && (
+      {(plot.id === "plot_magistrat" || plot.id === "plot_customs_quay") && (
         <div class="gm-row">
           <CodexButton
             variant="primary"

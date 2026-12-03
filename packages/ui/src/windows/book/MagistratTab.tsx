@@ -3,7 +3,7 @@ import {
   canHoldMagistratOffice,
   CIVIC_PILLAR_KEYS,
   civicVoteWeight,
-  DISTRICT_IDS,
+  districtsForTown,
   GATE_TARIFF_IDS,
   GOOD_DEFS,
   GUILD_IDS,
@@ -96,7 +96,7 @@ export function MagistratTab() {
           <Choice
             label={t("magistrat.patrol_label", locale)}
             value={magistrat.patrolDistrict}
-            options={DISTRICT_IDS.map((d) => [d, t(`district.${d}`, locale)] as const)}
+            options={districtsForTown(view.townId).map((d) => [d, t(`district.${d}`, locale)] as const)}
             onChange={(district) => {
               if (store.dispatchCommand({ type: "setWatchDistrict", district })) playFoley("parchment");
             }}

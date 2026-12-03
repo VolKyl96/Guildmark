@@ -12,6 +12,7 @@ import type { MerchantStock, SeasonalOrder, TownMarketState } from "../economy/m
 import type { Workshop } from "../economy/workshops";
 import type { Msg } from "../i18n/types";
 import type { DistrictId, TravelState, Vec2 } from "../nav/types";
+import type { TownId } from "../towns/registry";
 import type { Season } from "../time/clock";
 import type { GuildCoalitions } from "../politics/coalitions";
 import type { HouseRelation } from "../politics/diplomacy";
@@ -177,7 +178,7 @@ export const RECENT_SALES_CAP = 24;
 
 export interface WorldState {
   readonly id: string;
-  readonly townId: "kronburg";
+  readonly townId: TownId;
   readonly minute: number;
   readonly pace: WorldPace;
   /** Host-only 32-bit secret seed. NEVER exposed by `viewFor`. */

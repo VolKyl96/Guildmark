@@ -1,4 +1,4 @@
-import { KRONBURG_TOWN, sampleSpline, type TriggerGate, type Vec2, type WaySpline } from "@guildmark/core";
+import { KRONBURG_TOWN, sampleSpline, type NavGraph, type TriggerGate, type Vec2, type WaySpline } from "@guildmark/core";
 import type { Graphics } from "pixi.js";
 import { INK, jitter, dashedPolyline, polyline, walkPolyline } from "../paint";
 
@@ -6,8 +6,8 @@ const STONE = 0xb7ab94;
 const STONE_DARK = 0x6f6454;
 const EARTH = 0x9a7c56;
 
-export function paintPlazas(g: Graphics): void {
-  for (const plaza of KRONBURG_TOWN.plazas) {
+export function paintPlazas(g: Graphics, town: NavGraph = KRONBURG_TOWN): void {
+  for (const plaza of town.plazas) {
     const poly = [...plaza.polygon];
     g.poly(poly).fill(STONE);
     // Radiating paving joints.
@@ -82,9 +82,9 @@ function paintSpline(g: Graphics, sp: WaySpline, pts: readonly Vec2[]): void {
   }
 }
 
-export function paintStreets(g: Graphics): void {
+export function paintStreets(g: Graphics, town: NavGraph = KRONBURG_TOWN): void {
   // Bridges last so decks sit above any road they meet.
-  const ordered = [...KRONBURG_TOWN.splines].sort((a, b) => Number(!!a.isBridge) - Number(!!b.isBridge));
+  const ordered = [...town.splines].sort((a, b) => Number(!!a.isBridge) - Number(!!b.isBridge));
   for (const sp of ordered) {
     const pts = sampleSpline(sp.controlPoints, 8);
     if (!sp.isBridge) {

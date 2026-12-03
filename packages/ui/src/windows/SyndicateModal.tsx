@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import {
   APPROACH_ROUTES,
-  DISTRICT_IDS,
+  districtsForTown,
   DISTRICT_WATCH_GOLD,
   isDuskOrNight,
   NIGHT_ONLY_OPS,
@@ -154,7 +154,7 @@ export function SyndicateModal() {
         </div>
       )}
       <div class="gm-row">
-        {DISTRICT_IDS.map((district) => {
+        {districtsForTown(view.townId).map((district) => {
           const lit = view.districtWatches.includes(district);
           return (
             <CodexButton

@@ -106,7 +106,7 @@ export function homeRest(world: WorldState, actor: Dynasty, memberId: string): W
   const member = actor.members.find((mem) => mem.id === memberId);
   if (!member || !needsCare(member)) return world;
   const pawn = actor.pawns.find((p) => p.memberId === memberId);
-  if (pawn && (pawn.travel || pawn.activeTask || dist(pawn.position, plotDoorway(actor.manorPlotId)) > HOME_REACH_PX)) {
+  if (pawn && (pawn.travel || pawn.activeTask || dist(pawn.position, plotDoorway(actor.manorPlotId, world.townId)) > HOME_REACH_PX)) {
     return world;
   }
   const dawn = nextDawnMinute(world.minute);

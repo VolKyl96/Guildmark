@@ -1,4 +1,4 @@
-import { minuteOfDay, seasonOf, type AmbientLightState, type Locale, type PlayerWorldView } from "@guildmark/core";
+import { minuteOfDay, seasonOf, type AmbientLightState, type Locale, type PlayerWorldView, type TownId } from "@guildmark/core";
 import { Container, type Texture } from "pixi.js";
 import { createGlowTexture } from "./layers/glowTexture";
 import { NightLightLayer } from "./layers/NightLightLayer";
@@ -9,19 +9,20 @@ import { WorldSortedLayer } from "./layers/WorldSortedLayer";
 
 /** The world container the camera transforms: owns layer order and per-frame fan-out. */
 export class StageScene extends Container {
-  readonly terrain = new TerrainLayer();
+  readonly terrain: TerrainLayer;
   readonly roads: WaterRoadLayer;
   readonly sorted: WorldSortedLayer;
   readonly weather: WeatherLayer;
   readonly night: NightLightLayer;
   private readonly glow: Texture = createGlowTexture();
 
-  constructor(locale: Locale, onPlotPress: (plotId: string) => void) {
+  constructor(locale: Locale, onPlotPress: (plotId: string) => void, readonly townId: TownId = "kronburg") {
     super();
-    this.roads = new WaterRoadLayer(locale);
-    this.sorted = new WorldSortedLayer(locale, onPlotPress);
-    this.weather = new WeatherLayer(this.glow);
-    this.night = new NightLightLayer(this.glow, this.sorted.yards.values());
+    this.terrain = new TerrainLayer(townId);
+    this.roads = new WaterRoadLayer(locale, townId);
+    this.sorted = new WorldSortedLayer(locale, onPlotPress, townId);
+    this.weather = new WeatherLayer(this.glow, townId);
+    this.night = new NightLightLayer(this.glow, this.sorted.yards.values(), townId);
     // Bottom to top. Coins, status badges and selection stay readable above the night.
     this.addChild(
       this.terrain,

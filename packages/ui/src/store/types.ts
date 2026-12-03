@@ -1,4 +1,4 @@
-import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Season, WorldState } from "@guildmark/core";
+import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Season, TownId, WorldState } from "@guildmark/core";
 
 export type Screen = "lobby" | "game" | "gallery" | "editor";
 export type BookTab = "lineage" | "seasons" | "caravans" | "coalitions" | "magistrat" | "pacts";
@@ -8,6 +8,7 @@ export interface StartGamePayload {
   readonly houseName: string;
   readonly origin?: OriginId;
   readonly houseSeatCount?: HouseSeatCount;
+  readonly townId?: TownId;
 }
 
 export interface ConnectionInfo {
@@ -16,6 +17,7 @@ export interface ConnectionInfo {
 
 export interface SavedGameSummary {
   readonly slot: string;
+  readonly townId?: TownId;
   readonly houseName: string;
   readonly year: number;
   readonly season: Season;
@@ -79,7 +81,7 @@ export interface AppStore {
   dispatchCommand(command: AnyCommand): boolean;
   setLocale(locale: Locale): void;
   setScreen(screen: Screen): void;
-  startNewGame(houseName: string, origin?: OriginId, houseSeatCount?: HouseSeatCount): void;
+  startNewGame(houseName: string, origin?: OriginId, houseSeatCount?: HouseSeatCount, townId?: TownId): void;
   loadGame(slot: string): void;
   /** Resolves false when saving is unavailable or the host refused. */
   saveGame(slot?: string): Promise<boolean>;

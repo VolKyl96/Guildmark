@@ -1,10 +1,11 @@
 import { UK_POLITICS_MESSAGES, type PoliticsKey } from "./ukPolitics";
 import { UK_SPRINT04_UI_MESSAGES } from "./ukSprint04Ui";
+import { UK_SPRINT05_MESSAGES, type Sprint05Key } from "./ukSprint05";
 import type { I18nKey } from "./en";
 
 type Sprint04UiKey = keyof typeof UK_SPRINT04_UI_MESSAGES;
 
-export const BASE_UK_MESSAGES: Record<Exclude<I18nKey, PoliticsKey | Sprint04UiKey>, string> = {
+export const BASE_UK_MESSAGES: Record<Exclude<I18nKey, PoliticsKey | Sprint04UiKey | Sprint05Key>, string> = {
   "app.title": "Guildmark",
   "app.subtitle": "Літопис Кронбурга-на-Струмку",
   "town.kronburg": "Кронбург-на-Струмку",
@@ -310,4 +311,5 @@ export const UK_MESSAGES: Record<I18nKey, string> = {
   ...BASE_UK_MESSAGES,
   ...UK_POLITICS_MESSAGES,
   ...UK_SPRINT04_UI_MESSAGES,
+  ...UK_SPRINT05_MESSAGES,
 };

@@ -10,7 +10,7 @@ import { findWalkRoute, startTravel } from "../nav/pathfinder";
 import { AnyCommandSchema, HOST_COMMAND_TYPES, type AnyCommand } from "../protocol/schemas";
 import { castGuildVote, enactGuildStatute } from "../politics/coalitions";
 import { DIPLOMACY_DELTAS, recordDiplomacyDaily } from "../politics/diplomacy";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownGraph } from "../towns/registry";
 import { healMember, homeRest } from "./healing";
 import { repairHome, stockWinterCellar } from "./homeCommands";
 import { castHouseVote, runHouseAction } from "./houseVotes";
@@ -69,7 +69,7 @@ export function applyPlayerCommand(
     case "moveHero": {
       const pawn = pawnFor(cmd.memberId);
       if (!pawn || pawn.activeTask) return world;
-      const route = findWalkRoute(KRONBURG_TOWN, pawn.position, cmd.target);
+      const route = findWalkRoute(getTownGraph(world.townId), pawn.position, cmd.target);
       if (route.segments.length === 0) return world;
       return replaceDynasty(world, withPawn(actor, { ...pawn, travel: startTravel(route) }));
     }

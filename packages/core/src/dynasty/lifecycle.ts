@@ -59,9 +59,11 @@ function headGuild(dyn: Dynasty): GuildId | null {
   return dyn.members.find((x) => x.isHead)?.guild ?? (Object.hasOwn(ORIGIN_DEFS, dyn.origin) ? ORIGIN_DEFS[dyn.origin].guild : null);
 }
 
+import type { TownId } from "../towns/registry";
+
 /** Coming of age: every adult without a pawn gets one at the manor door, and a guildless one joins the head's guild as apprentice. */
-function ensureAdultPawns(dyn: Dynasty, guild: GuildId | null): Dynasty {
-  const door = plotDoorway(dyn.manorPlotId);
+function ensureAdultPawns(dyn: Dynasty, guild: GuildId | null, townId: TownId): Dynasty {
+  const door = plotDoorway(dyn.manorPlotId, townId);
   const isNew = (x: DynastyMember) => isAdult(x) && !dyn.pawns.some((p) => p.memberId === x.id);
   const missing = dyn.members.filter(isNew);
   if (missing.length === 0) return dyn;
@@ -189,7 +191,7 @@ function ensureSuccession(world: WorldState, dyn0: Dynasty, year: number, guild:
     };
     dyn = { ...dyn, members: [...dyn.members, kin] };
   }
-  dyn = ensureAdultPawns(dyn, guild);
+  dyn = ensureAdultPawns(dyn, guild, world.townId);
 
   const adults = dyn.members.filter(isAdult);
   const eldest = (xs: readonly DynastyMember[]) => [...xs].sort((a, b) => b.ageYears - a.ageYears || byId(a, b))[0];
@@ -237,7 +239,7 @@ export function stepYearLifecycle(world0: WorldState): WorldState {
     const guild = headGuild(d0);
     const headSpouseId = d0.members.find((x) => x.isHead)?.spouseMemberId ?? null;
     let dyn: Dynasty = { ...d0, members: d0.members.map((x) => ({ ...x, ageYears: x.ageYears + 1 })) };
-    dyn = births(world, ensureAdultPawns(dyn, guild), year);
+    dyn = births(world, ensureAdultPawns(dyn, guild, world.townId), year);
     const passed = elderPassing(world, dyn, year);
     world = passed.world;
     dyn = ensureSuccession(world, passed.dyn, year, guild, headSpouseId);

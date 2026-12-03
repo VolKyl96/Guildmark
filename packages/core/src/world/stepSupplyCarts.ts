@@ -53,7 +53,7 @@ function dispatchCart(world: WorldState, pact: Pact): WorldState {
   const units = Math.min(SUPPLY_CART_MAX_UNITS, from.finishedStock, room);
   const gold = units * c.unitPriceGold;
   if (buyer.gold < gold) return world;
-  const travel = startTravel(plotToPlotRoute(from.plotId, to.plotId));
+  const travel = startTravel(plotToPlotRoute(from.plotId, to.plotId, world.townId));
   const base = `cart:${world.minute}`;
   let n = 0;
   while (world.supplyCarts.some((sc) => sc.id === `${base}:${n}`)) n++;

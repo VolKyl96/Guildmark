@@ -1,8 +1,8 @@
 import {
   CIVIC_PILLAR_RENT_GOLD,
+  getTownGraph,
   HOMESTEAD_YARD_DEFS,
   HOMESTEAD_YARD_IDS,
-  KRONBURG_TOWN,
   LEASE_DAWN_RENT_GOLD,
   nextYardCost,
   RELOCATE_MANOR_COST_GOLD,
@@ -13,12 +13,13 @@ import {
   type DynastyView,
   type Locale,
   type PlayerWorldView,
+  type TownId,
 } from "@guildmark/core";
 import { CodexButton, Rubric } from "../kit/Buttons";
 import { isVacantManor } from "../play";
 
-const plotName = (id: string, locale: Locale) => {
-  const plot = KRONBURG_TOWN.plots.find((p) => p.id === id);
+const plotName = (id: string, townId: TownId, locale: Locale) => {
+  const plot = getTownGraph(townId).plots.find((p) => p.id === id);
   return plot ? resolveMsg(plot.name, locale) : id;
 };
 
@@ -32,7 +33,7 @@ export interface HomesteadEstateProps {
 /** Courtyard upgrades, Upper Terrace relocation and the houses let out for dawn rent. */
 export function HomesteadEstate({ view, me, locale, send }: HomesteadEstateProps) {
   const home = me.homestead;
-  const vacant = KRONBURG_TOWN.plots.filter((p) => isVacantManor(view, p.id));
+  const vacant = getTownGraph(view.townId).plots.filter((p) => isVacantManor(view, p.id));
   const rent = LEASE_DAWN_RENT_GOLD + (me.traditions.includes("civic_pillar") ? CIVIC_PILLAR_RENT_GOLD : 0);
   const canMove = home.level >= RELOCATE_MIN_HOME_LEVEL;
 
@@ -88,7 +89,7 @@ export function HomesteadEstate({ view, me, locale, send }: HomesteadEstateProps
         <ul class="gm-sales">
           {home.leasedPlotIds.map((id) => (
             <li key={id} class="gm-num" data-lease={id}>
-              {t("home.lease_line", locale, { plot: plotName(id, locale), gold: rent })}
+              {t("home.lease_line", locale, { plot: plotName(id, view.townId, locale), gold: rent })}
             </li>
           ))}
         </ul>

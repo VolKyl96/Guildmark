@@ -5,28 +5,20 @@
 import { getSampledSplines } from "../nav/pathfinder";
 import { polylineLength, slicePolylineByArc } from "../nav/spline";
 import type { DistrictId, Vec2 } from "../nav/types";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownProfile, type TownId } from "../towns/registry";
 import type { WorldState } from "../world/types";
 
 export const WATCH_BASE_BEATS = ["sp_sub_north_to_market", "sp_smithy_to_mill", "sp_stone_bridge"] as const;
 export const WATCH_PX_PER_GAME_MINUTE = 9;
-/** Extra beat walked in the Captain of the Watch's chosen district. */
-export const CAPTAIN_BEATS: Readonly<Record<DistrictId, string>> = {
-  upper_terrace: "sp_west_climb",
-  mill_valley: "sp_mill_to_ne",
-  market_suburb: "sp_wharf_alley",
-  outskirts: "sp_imperial_gate_road",
-};
-/** Stationary lantern of a funded neighbourhood watch. */
-export const DISTRICT_WATCH_POSTS: Readonly<Record<DistrictId, Vec2>> = {
-  upper_terrace: { x: 580, y: 350 },
-  mill_valley: { x: 1120, y: 715 },
-  market_suburb: { x: 1060, y: 1180 },
-  outskirts: { x: 1920, y: 1250 },
-};
+/** Default Kronburg Captain beats, kept exported for tests. */
+export const CAPTAIN_BEATS: Readonly<Partial<Record<DistrictId, string>>> = getTownProfile("kronburg").captainBeats;
+/** Default Kronburg stationary lantern posts, kept exported for tests. */
+export const DISTRICT_WATCH_POSTS: Readonly<Partial<Record<DistrictId, Vec2>>> = getTownProfile("kronburg").districtWatchPosts;
 
-function beatPosition(splineId: string, minute: number, phase: number): Vec2 {
-  const points = getSampledSplines(KRONBURG_TOWN).get(splineId)!.points;
+function beatPosition(townId: TownId, splineId: string, minute: number, phase: number): Vec2 {
+  const town = getTownProfile(townId).graph;
+  const smp = getSampledSplines(town).get(splineId) ?? getSampledSplines(town).values().next().value!;
+  const points = smp.points;
   const length = polylineLength(points);
   // Ping-pong along the beat.
   const travelled = (minute * WATCH_PX_PER_GAME_MINUTE + phase * 137) % (length * 2);
@@ -39,12 +31,28 @@ function beatPosition(splineId: string, minute: number, phase: number): Vec2 {
 export function computeWatchPatrolsForView(
   minute: number,
   patrolDistrict: DistrictId,
-  districtWatches: readonly DistrictId[]
+  districtWatches: readonly DistrictId[],
+  townId: TownId = "kronburg"
 ): readonly Vec2[] {
-  const beats = [...WATCH_BASE_BEATS, CAPTAIN_BEATS[patrolDistrict]];
-  return [...beats.map((id, i) => beatPosition(id, minute, i)), ...districtWatches.map((d) => DISTRICT_WATCH_POSTS[d])];
+  const profile = getTownProfile(townId);
+  const captainSpline = profile.captainBeats[patrolDistrict] ?? profile.captainBeats[profile.defaultPatrolDistrict]!;
+  const beats = [...profile.watchBaseBeats, captainSpline];
+  const posts = districtWatches.flatMap((d) => {
+    const at = profile.districtWatchPosts[d];
+    return at ? [at] : [];
+  });
+  return [...beats.map((id, i) => beatPosition(townId, id, minute, i)), ...posts];
 }
 
-export function computeWatchLanterns(world: Pick<WorldState, "minute" | "magistrat" | "districtWatches">): readonly Vec2[] {
-  return computeWatchPatrolsForView(world.minute, world.magistrat?.patrolDistrict ?? "market_suburb", world.districtWatches ?? []);
+export function computeWatchLanterns(
+  world: Pick<WorldState, "minute" | "magistrat" | "districtWatches"> & Partial<Pick<WorldState, "townId">>
+): readonly Vec2[] {
+  const townId = world.townId ?? "kronburg";
+  const defaultDistrict = getTownProfile(townId).defaultPatrolDistrict;
+  return computeWatchPatrolsForView(
+    world.minute,
+    world.magistrat?.patrolDistrict ?? defaultDistrict,
+    world.districtWatches ?? [],
+    townId
+  );
 }

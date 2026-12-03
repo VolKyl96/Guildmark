@@ -1,9 +1,9 @@
 import {
   DISTANT_CITIES,
   getSlotOptionById,
+  getTownGraph,
   HOME_LEVEL_DEFS,
   HOMESTEAD_YARD_DEFS,
-  KRONBURG_TOWN,
   resolveMsg,
   ROOM_DEFS,
   t,
@@ -20,13 +20,14 @@ import { viewerOf } from "../selectors";
 import { useSelector, useStore } from "../store/store";
 
 function describe(action: HouseVoteAction, view: PlayerWorldView, locale: Locale): string {
+  const town = getTownGraph(view.townId);
   const named = (name: { uk: string; en: string } | undefined, fallback: string) =>
     name ? resolveMsg(name, locale) : fallback;
   switch (action.kind) {
     case "foundWorkshop":
       return t("vote.found", locale, {
         name: `${t(`workshop.${action.workshopKind}`, locale)} · ${named(
-          KRONBURG_TOWN.plots.find((p) => p.id === action.plotId)?.name,
+          town.plots.find((p) => p.id === action.plotId)?.name,
           action.plotId
         )}`,
       });
@@ -69,7 +70,7 @@ function describe(action: HouseVoteAction, view: PlayerWorldView, locale: Locale
       return t("vote.buildYard", locale, { name: resolveMsg(HOMESTEAD_YARD_DEFS[action.upgradeId].name, locale) });
     case "relocateManor":
       return t("vote.relocateManor", locale, {
-        name: named(KRONBURG_TOWN.plots.find((p) => p.id === action.plotId)?.name, action.plotId),
+        name: named(town.plots.find((p) => p.id === action.plotId)?.name, action.plotId),
       });
   }
 }

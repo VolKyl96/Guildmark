@@ -30,7 +30,7 @@ export function WorkshopInspector({ initialSlot }: { readonly initialSlot?: Slot
   if (!shop || !owner) return null;
 
   const mine = viewerOf(view)?.id === owner.id;
-  const metrics = computeWorkshopMetrics(shop, owner);
+  const metrics = computeWorkshopMetrics(shop, owner, view.townId);
   const send = (command: AnyCommand, cue: FoleyCue = "parchment") => {
     if (store.dispatchCommand(command)) playFoley(cue);
   };
@@ -54,6 +54,7 @@ export function WorkshopInspector({ initialSlot }: { readonly initialSlot?: Slot
         shop={shop}
         locale={locale}
         owner={owner}
+        townId={view.townId}
         initialSlot={initialSlot}
         editable={mine}
         onEquip={(slotIndex, optionId) => send({ type: "equipSlot", workshopId: shop.id, slotIndex, optionId }, "coin")}

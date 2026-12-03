@@ -1,8 +1,9 @@
 import type { ComponentChildren } from "preact";
 import {
+  districtsForTown,
+  isTownId,
   resolveMsg,
   t,
-  type DistrictId,
   type Locale,
   type NavGraph,
   type PlotKind,
@@ -25,7 +26,6 @@ export interface EditorInspectorProps {
   readonly onChange: (graph: NavGraph, select?: Selection | null) => void;
 }
 
-const DISTRICTS: readonly DistrictId[] = ["upper_terrace", "mill_valley", "market_suburb", "outskirts"];
 const SURFACES: readonly SurfaceClass[] = ["paved", "cobble_climb", "lane", "trail", "ford"];
 const PLOT_KINDS: readonly PlotKind[] = ["civic", "manor", "workshop", "tavern", "resource"];
 const TRIGGER_TYPES: readonly TriggerGateType[] = ["gate_toll", "syndicate_alley"];
@@ -58,6 +58,7 @@ function Toggle({ label, checked, onSet }: { label: string; checked: boolean; on
 
 /** Property sheet for the selected entity, live validation report and manor fairness table. */
 export function EditorInspector({ graph, selected, validation, fairness, locale, onChange }: EditorInspectorProps) {
+  const districts = districtsForTown(isTownId(graph.id) ? graph.id : "kronburg");
   const L = (key: Parameters<typeof t>[0], params?: Readonly<Record<string, string | number>>) => t(key, locale, params);
   const opts = <T extends string>(ids: readonly T[], prefix: string) =>
     ids.map((id) => [id, L(`${prefix}.${id}` as Parameters<typeof t>[0])] as const);
@@ -77,7 +78,7 @@ export function EditorInspector({ graph, selected, validation, fairness, locale,
       sheet = (
         <>
           <Choice label={L("editor.kind")} value={p.kind} options={opts(PLOT_KINDS, "plot_kind")} onChange={(kind) => patch("plots", { kind })} />
-          <Choice label={L("editor.district")} value={p.district} options={opts(DISTRICTS, "district")} onChange={(district) => patch("plots", { district })} />
+          <Choice label={L("editor.district")} value={p.district} options={opts(districts, "district")} onChange={(district) => patch("plots", { district })} />
           <Toggle label={L("editor.waterwheel")} checked={!!p.hasWaterwheel} onSet={(hasWaterwheel) => patch("plots", { hasWaterwheel })} />
           {xy(p.center, (to) => onChange(dragTo(graph, selected, "plot", to)))}
         </>
@@ -100,7 +101,7 @@ export function EditorInspector({ graph, selected, validation, fairness, locale,
     if (pl)
       sheet = (
         <>
-          <Choice label={L("editor.district")} value={pl.district} options={opts(DISTRICTS, "district")} onChange={(district) => patch("plazas", { district })} />
+          <Choice label={L("editor.district")} value={pl.district} options={opts(districts, "district")} onChange={(district) => patch("plazas", { district })} />
           <Choice label={L("editor.surface")} value={pl.surface} options={opts(SURFACES, "surface")} onChange={(surface) => patch("plazas", { surface })} />
         </>
       );

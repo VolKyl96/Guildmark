@@ -5,8 +5,10 @@ import {
   PLAYER_DYNASTY_ID,
   seatIdFor,
   t,
+  TOWN_IDS,
   type HouseSeatCount,
   type OriginId,
+  type TownId,
 } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, LocaleToggle, Rubric } from "../kit/Buttons";
@@ -33,6 +35,7 @@ export function TitleLobby() {
   const hasActiveGame = useSelector((s) => s.hasActiveGame);
   const [houseName, setHouseName] = useState(DEFAULT_HOUSE);
   const [inviteResult, setInviteResult] = useState<InviteResult | null>(null);
+  const [townId, setTownId] = useState<TownId>("kronburg");
   const [origin, setOrigin] = useState<OriginId>("yeomen");
   const [seatCount, setSeatCount] = useState<HouseSeatCount>(1);
   const [seatId, setSeatId] = useState("");
@@ -57,9 +60,18 @@ export function TitleLobby() {
           onSubmit={(event) => {
             event.preventDefault();
             playFoley("seal");
-            store.startNewGame(houseName, origin, seatCount);
+            store.startNewGame(houseName, origin, seatCount, townId);
           }}
         >
+          <span class="gm-aux">{t("lobby.town", locale)}</span>
+          <div class="gm-segment" role="group" aria-label={t("lobby.town", locale)}>
+            {TOWN_IDS.map((id) => (
+              <CodexButton key={id} variant="ghost" data-town={id} aria-pressed={townId === id} onClick={() => setTownId(id)}>
+                {t(`town.${id}`, locale)}
+              </CodexButton>
+            ))}
+          </div>
+          <p class="gm-aux gm-reason">{t(`town.${townId}.desc`, locale)}</p>
           <label>
             <span>{t("lobby.house_name", locale)}</span>
             <input value={houseName} maxLength={24} onInput={(e) => setHouseName(e.currentTarget.value)} />
@@ -92,6 +104,7 @@ export function TitleLobby() {
                     year: save.year,
                     season: t(`season.${save.season}`, locale),
                   })}
+                  {` · ${t(`town.${save.townId ?? "kronburg"}`, locale)}`}
                 </span>
                 <CodexButton onClick={() => store.loadGame(save.slot)}>{t("lobby.continue", locale)}</CodexButton>
               </li>

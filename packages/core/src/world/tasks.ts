@@ -149,7 +149,7 @@ export function completeDueHeroTasks(world: WorldState): WorldState {
         workshops = workshops.map((w) => {
           if (w.id !== task.targetWorkshopId) return w;
           if (task.kind === "repair_hearth") return { ...w, wear: 0 };
-          const metrics = computeWorkshopMetrics(w, dyn);
+          const metrics = computeWorkshopMetrics(w, dyn, out.townId);
           return {
             ...w,
             progressMinutes: w.progressMinutes + metrics.batchMinutes * 0.5,

@@ -2,7 +2,7 @@
 import { spendEnergy } from "../dynasty/health";
 import { m, type Msg } from "../i18n/types";
 import { seasonOf } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { getTownProfile } from "../towns/registry";
 import { seasonIndexOf } from "../world/disaster";
 import type { Dynasty, WorldState } from "../world/types";
 import { grantServicePoints, isFreeHouse } from "./freeman";
@@ -58,19 +58,18 @@ export function canDispatchFreeCompany(world: WorldState, actor: Dynasty): boole
   );
 }
 
-const MILL_VALLEY_PLOTS: ReadonlySet<string> = new Set(
-  KRONBURG_TOWN.plots.filter((p) => p.district === "mill_valley").map((p) => p.id)
-);
-
 function contractEffect(world: WorldState, id: FreeCompanyContractId): WorldState {
   switch (id) {
     case "harvest_drive":
       return { ...world, market: { stocks: { ...world.market.stocks, grain: world.market.stocks.grain + 4 } } };
-    case "dike_shoring":
+    case "dike_shoring": {
+      const town = getTownProfile(world.townId);
+      const waterPlots = new Set(town.graph.plots.filter((p) => p.district === town.waterCraftDistrict).map((p) => p.id));
       return {
         ...world,
-        workshops: world.workshops.map((w) => (MILL_VALLEY_PLOTS.has(w.plotId) ? { ...w, wear: Math.max(0, w.wear - 8) } : w)),
+        workshops: world.workshops.map((w) => (waterPlots.has(w.plotId) ? { ...w, wear: Math.max(0, w.wear - 8) } : w)),
       };
+    }
     case "rebuild_brigade": {
       const worst = new Set(
         [...world.workshops]

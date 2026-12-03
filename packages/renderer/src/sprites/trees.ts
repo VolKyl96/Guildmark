@@ -1,4 +1,4 @@
-import { KRONBURG_TOWN, projectOntoPolyline, sampleSpline, type Season, type Vec2 } from "@guildmark/core";
+import { getTownGraph, projectOntoPolyline, sampleSpline, type Season, type TownId, type Vec2 } from "@guildmark/core";
 import { Graphics } from "pixi.js";
 import { INK, jitter, SEASON_PALETTES } from "../paint";
 
@@ -9,21 +9,32 @@ interface Grove {
   readonly count: number;
 }
 
-const GROVES: readonly Grove[] = [
-  // Eastern forest beyond the pastures.
-  { center: { x: 2280, y: 950 }, spreadX: 100, spreadY: 260, count: 26 },
-  { center: { x: 2130, y: 1070 }, spreadX: 150, spreadY: 110, count: 14 },
-  { center: { x: 1900, y: 1500 }, spreadX: 340, spreadY: 70, count: 16 },
-  // Brookside and terrace landmarks.
-  { center: { x: 300, y: 780 }, spreadX: 190, spreadY: 100, count: 12 },
-  { center: { x: 1750, y: 380 }, spreadX: 190, spreadY: 100, count: 12 },
-  { center: { x: 130, y: 330 }, spreadX: 60, spreadY: 170, count: 5 },
-];
+const GROVES: Readonly<Record<TownId, readonly Grove[]>> = {
+  kronburg: [
+    // Eastern forest beyond the pastures.
+    { center: { x: 2280, y: 950 }, spreadX: 100, spreadY: 260, count: 26 },
+    { center: { x: 2130, y: 1070 }, spreadX: 150, spreadY: 110, count: 14 },
+    { center: { x: 1900, y: 1500 }, spreadX: 340, spreadY: 70, count: 16 },
+    // Brookside and terrace landmarks.
+    { center: { x: 300, y: 780 }, spreadX: 190, spreadY: 100, count: 12 },
+    { center: { x: 1750, y: 380 }, spreadX: 190, spreadY: 100, count: 12 },
+    { center: { x: 130, y: 330 }, spreadX: 60, spreadY: 170, count: 5 },
+  ],
+  nebelsteg: [
+    // River-meadow alders & bog pines along the North Bank and Eastern Holm.
+    { center: { x: 2270, y: 240 }, spreadX: 90, spreadY: 140, count: 18 },
+    { center: { x: 1710, y: 170 }, spreadX: 130, spreadY: 95, count: 12 },
+    { center: { x: 2240, y: 700 }, spreadX: 95, spreadY: 180, count: 16 },
+    // Harbor copses & west-shore willows.
+    { center: { x: 240, y: 1200 }, spreadX: 140, spreadY: 220, count: 18 },
+    { center: { x: 1820, y: 1440 }, spreadX: 310, spreadY: 75, count: 14 },
+  ],
+};
 
 const CLEARANCE_PX = 44;
 
-function isClear(p: Vec2): boolean {
-  const { splines, barriers, plots, width, height } = KRONBURG_TOWN;
+function isClear(townId: TownId, p: Vec2): boolean {
+  const { splines, barriers, plots, width, height } = getTownGraph(townId);
   if (p.x < 24 || p.x > width - 24 || p.y < 48 || p.y > height - 12) return false;
   const lines = [...splines.map((s) => sampleSpline(s.controlPoints, 8)), ...barriers.map((b) => b.polyline)];
   if (lines.some((line) => projectOntoPolyline(p, line).distanceSq < CLEARANCE_PX * CLEARANCE_PX)) return false;
@@ -64,16 +75,16 @@ function paintTree(tree: Tree, season: Season, seed: number): void {
 }
 
 /** Depth-sorted landmark trees, scattered deterministically and kept off roads and water. */
-export function plantTrees(): Tree[] {
+export function plantTrees(townId: TownId = "kronburg"): Tree[] {
   const trees: Tree[] = [];
-  GROVES.forEach((grove, gi) => {
+  GROVES[townId].forEach((grove, gi) => {
     for (let i = 0; i < grove.count; i++) {
-      const scope = `tree-${gi}`;
+      const scope = `${townId}-tree-${gi}`;
       const pos = {
         x: grove.center.x + (jitter(`${scope}-x`, i) - 0.5) * 2 * grove.spreadX,
         y: grove.center.y + (jitter(`${scope}-y`, i) - 0.5) * 2 * grove.spreadY,
       };
-      if (!isClear(pos)) continue;
+      if (!isClear(townId, pos)) continue;
       const g = new Graphics();
       g.eventMode = "none";
       g.position.set(pos.x, pos.y);

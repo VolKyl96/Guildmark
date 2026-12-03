@@ -21,6 +21,7 @@ import type { Workshop } from "../economy/workshops";
 import type { TravelState, Vec2 } from "../nav/types";
 import type { CourtCase, CourtEvidence, SyndicateOperative, Vendetta, WergildProposal } from "../politics/syndicateIds";
 import type { DistrictId } from "../nav/types";
+import type { TownId } from "../towns/registry";
 import type { YearFolio } from "../world/yearFolio";
 import type { BookSceneState, SceneMoveId } from "../world/sceneIds";
 import type { ActiveTask, DisasterKind, DynastySecretBag, HeroTaskKind, Pact, UnrevealedDisaster, WorldPace, WorldSaleEvent } from "../world/types";
@@ -114,7 +115,7 @@ export interface CaravanView
 
 export interface PlayerWorldView {
   readonly id: string;
-  readonly townId: "kronburg";
+  readonly townId: TownId;
   readonly viewerDynastyId: string | null;
   readonly viewerSeatId: string | null;
   readonly viewerMemberId: string | null;

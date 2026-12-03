@@ -6,7 +6,7 @@ import { FREE_COMPANY_CONTRACT_IDS } from "../economy/freeCompany";
 import { DISTANT_CITY_IDS } from "../economy/caravans";
 import { GOOD_IDS, type GoodId } from "../economy/goods";
 import { SEASONS } from "../time/clock";
-import { KRONBURG_TOWN } from "../towns/kronburg";
+import { MAX_WORLD_HEIGHT, MAX_WORLD_WIDTH, TOWN_IDS } from "../towns/registry";
 import { HERO_TASK_KINDS } from "../world/types";
 
 export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
@@ -37,10 +37,12 @@ export const SafeIdSchema = z
   .regex(SAFE_ID_PATTERN)
   .refine((s) => isSafeKey(s), { message: "forbidden id" });
 
+export const TownIdSchema = z.enum(TOWN_IDS);
+
 export const Vec2Schema = z
   .object({
-    x: z.number().finite().min(0).max(KRONBURG_TOWN.width),
-    y: z.number().finite().min(0).max(KRONBURG_TOWN.height),
+    x: z.number().finite().min(0).max(MAX_WORLD_WIDTH),
+    y: z.number().finite().min(0).max(MAX_WORLD_HEIGHT),
   })
   .strict();
 

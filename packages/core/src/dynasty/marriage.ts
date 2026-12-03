@@ -208,7 +208,7 @@ export function acceptMarriage(world: WorldState, proposalId: string): WorldStat
     ...receiving.members.map((x) => (x.id === b0.staying.id ? { ...x, spouseMemberId: newcomer.id } : x)),
     newcomer,
   ];
-  const pawn = { memberId: newcomer.id, position: plotDoorway(receiving.manorPlotId), travel: null, activeTask: null };
+  const pawn = { memberId: newcomer.id, position: plotDoorway(receiving.manorPlotId, out.townId), travel: null, activeTask: null };
   out = replaceDynasty(out, withPawns({ ...receiving, members }, [...receiving.pawns, pawn]));
 
   const pact = charterPact(out, mp, b0);

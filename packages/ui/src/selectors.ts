@@ -37,12 +37,12 @@ const FALLBACK_DISTANCE_PX = 400;
 
 /** `explainShopAttraction` for each stratum, walking from that stratum's average home. */
 export function stratumDraw(view: PlayerWorldView, shop: Workshop, owner: DynastyView): StratumDraw[] {
-  const door = plotDoorway(shop.plotId);
+  const door = plotDoorway(shop.plotId, view.townId);
   return CUSTOMER_STRATA.map((stratum) => {
     const walks = view.customers
       .filter((c) => c.stratum === stratum)
       .map((c) => {
-        const home = plotDoorway(c.homePlotId);
+        const home = plotDoorway(c.homePlotId, view.townId);
         return Math.hypot(home.x - door.x, home.y - door.y);
       });
     const distance = walks.length > 0 ? walks.reduce((a, b) => a + b, 0) / walks.length : FALLBACK_DISTANCE_PX;

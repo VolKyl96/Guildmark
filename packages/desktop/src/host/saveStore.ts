@@ -53,7 +53,7 @@ async function writeAtomic(file: string, contents: string): Promise<void> {
   await renameWithRetry(tmp, file);
 }
 
-async function readValidated<T>(file: string, schema: z.ZodType<T>): Promise<T | null> {
+async function readValidated<T>(file: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>): Promise<T | null> {
   try {
     const parsed = schema.safeParse(JSON.parse(await fsp.readFile(file, "utf8")));
     return parsed.success ? parsed.data : null;
@@ -63,7 +63,10 @@ async function readValidated<T>(file: string, schema: z.ZodType<T>): Promise<T |
 }
 
 /** Reads `file`, falling back to `file.prev` when missing, truncated, or invalid. */
-async function readWithFallback<T>(file: string, schema: z.ZodType<T>): Promise<{ value: T; fromPrev: boolean } | null> {
+async function readWithFallback<T>(
+  file: string,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>
+): Promise<{ value: T; fromPrev: boolean } | null> {
   const primary = await readValidated(file, schema);
   if (primary !== null) return { value: primary, fromPrev: false };
   const prev = await readValidated(`${file}.prev`, schema);

@@ -5,6 +5,7 @@
 import { isFreeHouse } from "../economy/freeman";
 import type { GoodId } from "../economy/goods";
 import type { DistrictId } from "../nav/types";
+import { districtsForTown, getTownProfile, type TownId } from "../towns/registry";
 import type { Dynasty, WorldState } from "../world/types";
 
 /** Treasury gold that municipal payouts never touch, so street customers always get dawn stipends. */
@@ -23,7 +24,16 @@ export type TownDecreeId = (typeof TOWN_DECREE_IDS)[number];
 export const GATE_TARIFF_IDS = ["low", "normal", "high"] as const;
 export type GateTariffId = (typeof GATE_TARIFF_IDS)[number];
 
-export const DISTRICT_IDS = ["upper_terrace", "mill_valley", "market_suburb", "outskirts"] as const satisfies readonly DistrictId[];
+export const DISTRICT_IDS = [
+  "upper_terrace",
+  "mill_valley",
+  "market_suburb",
+  "outskirts",
+  "island_citadel",
+  "craft_spit",
+  "harbor_wharves",
+  "river_meadows",
+] as const satisfies readonly DistrictId[];
 
 export interface MagistratSeatState {
   readonly officeId: MagistratOfficeId;
@@ -89,7 +99,10 @@ export function electMagistratOffice(
   return ranked[0]?.[0] ?? null;
 }
 
-export function initialMagistrat(world: Pick<WorldState, "dynasties" | "workshops">): MagistratState {
+export function initialMagistrat(
+  world: Pick<WorldState, "dynasties" | "workshops">,
+  townId: TownId = "kronburg"
+): MagistratState {
   const seat = (officeId: MagistratOfficeId): MagistratSeatState => ({
     officeId,
     holderDynastyId: electMagistratOffice(world, officeId, {}),
@@ -103,7 +116,7 @@ export function initialMagistrat(world: Pick<WorldState, "dynasties" | "workshop
       peoples_tribune: seat("peoples_tribune"),
     },
     decree: "standard_charter",
-    patrolDistrict: "market_suburb",
+    patrolDistrict: getTownProfile(townId).defaultPatrolDistrict,
     gateTariff: "normal",
   };
 }
@@ -156,7 +169,9 @@ function withLever(world: WorldState, actor: Dynasty, officeId: MagistratOfficeI
 export const enactTownDecree = (world: WorldState, actor: Dynasty, decree: TownDecreeId) =>
   withLever(world, actor, "burgomaster", { decree });
 export const setWatchDistrict = (world: WorldState, actor: Dynasty, patrolDistrict: DistrictId) =>
-  withLever(world, actor, "watch_captain", { patrolDistrict });
+  districtsForTown(world.townId).includes(patrolDistrict)
+    ? withLever(world, actor, "watch_captain", { patrolDistrict })
+    : world;
 export const setGateTariff = (world: WorldState, actor: Dynasty, gateTariff: GateTariffId) =>
   withLever(world, actor, "customs_warden", { gateTariff });
 
