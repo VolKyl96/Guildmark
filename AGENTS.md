@@ -2,6 +2,8 @@
 
 Welcome to **Guildmark** (`@guildmark/*`) — a desktop multiplayer & singleplayer medieval craft, business-model, and dynasty strategy game built with **TypeScript, Electron, PixiJS v8 (WebGPU/WebGL), and Preact**.
 
+Which AI subscription does what, and what to do when a limit runs out: see [`TOOLING.md`](./TOOLING.md).
+
 Before planning, editing, or reviewing code, **always read [`CLAUDE.md`](./CLAUDE.md)** (the Engineering Constitution) alongside [`ARCHITECTURE.md`](./ARCHITECTURE.md) and [`GAME_DESIGN_CORE.md`](./GAME_DESIGN_CORE.md). Every invariant in `CLAUDE.md` applies unconditionally to all agents (Antigravity local, Antigravity Remote Agents in cloud sandboxes, and Claude Code workers).
 
 ---
