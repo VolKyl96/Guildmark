@@ -7,6 +7,7 @@ import {
   GuildIdSchema,
   HeroTaskKindSchema,
   OriginIdSchema,
+  OutskirtsChoiceIdSchema,
   RoomIdSchema,
   SafeIdSchema,
   SeasonSchema,
@@ -140,6 +141,14 @@ export const DispatchCaravanCommandSchema = z
   })
   .strict();
 
+export const ChooseOutskirtsEncounterCommandSchema = z
+  .object({
+    type: z.literal("chooseOutskirtsEncounter"),
+    encounterId: SafeIdSchema,
+    choice: OutskirtsChoiceIdSchema,
+  })
+  .strict();
+
 export const ClientCommandSchema = z.discriminatedUnion("type", [
   MoveHeroCommandSchema,
   SetPriceCommandSchema,
@@ -162,6 +171,7 @@ export const ClientCommandSchema = z.discriminatedUnion("type", [
   SetSeasonalOrderCommandSchema,
   ClearSeasonalOrderCommandSchema,
   DispatchCaravanCommandSchema,
+  ChooseOutskirtsEncounterCommandSchema,
   ProposeMarriageCommandSchema,
   RespondMarriageCommandSchema,
   CancelMarriageProposalCommandSchema,

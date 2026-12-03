@@ -6,9 +6,9 @@ import {
   type Workshop,
 } from "../economy/workshops";
 import { WORKSHOP_RECIPES, type GoodId } from "../economy/goods";
-import { recordSaleGuildmarkProgress } from "../economy/guildmark";
+import { gainHonor, recordSaleGuildmarkProgress } from "../economy/guildmark";
 import { guildOfWorkshop } from "../economy/guilds";
-import { buyFromMarket, MARKET_ABUNDANT_ABOVE, sellToMarket } from "../economy/market";
+import { buyFromMarket, consumeMerchantStock, MARKET_ABUNDANT_ABOVE, sellToMarket, stockCount } from "../economy/market";
 import { advanceTravel, startTravel } from "../nav/pathfinder";
 import type { WorkshopKind } from "../nav/types";
 import { byId, hiddenRoll } from "../rng/prng";
@@ -20,6 +20,9 @@ import { GRAND_FAIR_CARAVAN_STIPEND_GOLD } from "./yearThemes";
 import { closeLoanCuts, openLoanCuts, takeLoanCut, type LoanCut } from "../politics/counterLoans";
 import { boycottsAgainst } from "../politics/pacts";
 import { RECENT_SALES_CAP, type Dynasty, type WorldSaleEvent, type WorldState } from "./types";
+
+export const CARMINE_CLOTH_BONUS = 1;
+export const CARMINE_DYE_HONOR = 8;
 
 /** Mutable per-minute ledger; every transfer debits and credits the same integer. */
 interface GoldLedger {
@@ -157,7 +160,14 @@ export function stepWorkshops(world: WorldState): WorldState {
         const jointSupply = statuteFor(world, ws.kind) === "joint_supply" ? JOINT_SUPPLY_INPUT_SAVE : 0;
         const spared = hiddenRoll(world.secret, `save:${ws.id}:${world.minute}`) < Math.min(0.5, metrics.inputSaveChance + jointSupply);
         if (!spared) raw -= 1;
-        finished = Math.min(ws.maxFinishedStock, finished + metrics.outputUnits + harvest);
+        const dyed = ws.kind === "weavery" && stockCount(owner.merchantStock, "carmine") >= 1;
+        if (dyed) {
+          owners.set(
+            owner.id,
+            gainHonor({ ...owner, merchantStock: consumeMerchantStock(owner.merchantStock, "carmine", 1) }, CARMINE_DYE_HONOR, world.workshops)
+          );
+        }
+        finished = Math.min(ws.maxFinishedStock, finished + metrics.outputUnits + harvest + (dyed ? CARMINE_CLOTH_BONUS : 0));
         wear = Math.min(MAX_WEAR, wear + metrics.wearPerBatch);
       }
       ws = { ...ws, progressMinutes: progress, rawStock: raw, finishedStock: finished, wear };
@@ -194,8 +204,9 @@ export function stepWorkshops(world: WorldState): WorldState {
     const visualState = deriveYardVisualState(ws, world.minute);
     return visualState === ws.visualState ? ws : { ...ws, visualState };
   });
+  const updatedDynasties = world.dynasties.map((d) => owners.get(d.id)!);
 
-  return closeLoanCuts({ ...world, ...closeLedger(world.dynasties, ledger), market, workshops }, ledger.loans);
+  return closeLoanCuts({ ...world, ...closeLedger(updatedDynasties, ledger), market, workshops }, ledger.loans);
 }
 
 /**
@@ -261,7 +272,7 @@ export function stepCustomers(world: WorldState): WorldState {
         purse -= price;
         const owner = owners.get(shop.ownerDynastyId)!;
         const feast = statuteFor(world, shop.kind) === "hallmark_feast" ? HALLMARK_FEAST_HONOR : 0;
-        owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner, world.townId), feast));
+        owners.set(owner.id, recordSaleGuildmarkProgress(owner, shop, computeWorkshopMetrics(shop, owner, world.townId), feast, world.workshops));
         creditSale(ledger, shop.ownerDynastyId, price);
         shopMap.set(shop.id, {
           ...shop,

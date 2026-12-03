@@ -11,4 +11,11 @@ export const UK_SPRINT05_MESSAGES: Record<Sprint05Key, string> = {
   "district.craft_spit": "Реміснича Коса",
   "district.harbor_wharves": "Причали Туманного Броду",
   "district.river_meadows": "Зарічні Луки",
+  "caravan.return_cargo": "Зворотний дар: +{units} {good}",
+  "caravan.overseas_stock": "Заморська скриня",
+  "caravan.overseas_empty": "У заморській скрині Дому ще немає рідкісних дарів.",
+  "inspector.signature_ware": "Фірмова марка: {ware}",
+  "encounter.rubric": "Пригода на околицях",
+  "encounter.member": "Рідня в дорозі: {name}",
+  "encounter.expires": "Час на рішення: {minutes} хв",
 };

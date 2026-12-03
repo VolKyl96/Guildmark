@@ -18,6 +18,7 @@ import { DynastyBook } from "./windows/DynastyBook";
 import { FairAuctionModal } from "./windows/FairAuctionModal";
 import { HomesteadWindow } from "./windows/HomesteadWindow";
 import { LandmarkActivityModal } from "./windows/LandmarkActivityModal";
+import { OutskirtsEncounterModal } from "./windows/OutskirtsEncounterModal";
 import { PlotFoundingModal } from "./windows/PlotFoundingModal";
 import { SyndicateModal } from "./windows/SyndicateModal";
 import { TitleLobby } from "./windows/TitleLobby";
@@ -100,6 +101,9 @@ function GameScreen() {
       <LedgerDock />
       <PanelErrorBoundary key="votes" locale={locale}>
         <HouseVoteBanner />
+      </PanelErrorBoundary>
+      <PanelErrorBoundary key="encounter" locale={locale}>
+        <OutskirtsEncounterModal />
       </PanelErrorBoundary>
       {PlotPanel && (
         <PanelErrorBoundary key={`plot:${plotId}`} locale={locale} onClose={store.closeOverlays}>

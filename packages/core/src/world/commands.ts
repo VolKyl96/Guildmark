@@ -12,6 +12,7 @@ import { castGuildVote, enactGuildStatute } from "../politics/coalitions";
 import { DIPLOMACY_DELTAS, recordDiplomacyDaily } from "../politics/diplomacy";
 import { getTownGraph } from "../towns/registry";
 import { healMember, homeRest } from "./healing";
+import { resolveOutskirtsEncounter } from "./encounters";
 import { repairHome, stockWinterCellar } from "./homeCommands";
 import { castHouseVote, runHouseAction } from "./houseVotes";
 import { applyPoliticsCommand } from "./politicsCommands";
@@ -106,6 +107,8 @@ export function applyPlayerCommand(
       const { type: _type, ...order } = cmd;
       return house({ kind: "dispatchCaravan", ...order });
     }
+    case "chooseOutskirtsEncounter":
+      return resolveOutskirtsEncounter(world, actor.id, cmd.encounterId, cmd.choice);
     case "electHouseHead":
       return house({ kind: "electHouseHead", memberId: cmd.memberId });
     case "proposeMarriage": {

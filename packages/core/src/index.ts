@@ -49,6 +49,7 @@ export * from "./world/routes";
 export * from "./world/stepEconomy";
 export * from "./world/stepCaravans";
 export * from "./world/activities";
+export * from "./world/encounters";
 export * from "./world/tasks";
 export * from "./world/houseVotes";
 export * from "./world/healing";

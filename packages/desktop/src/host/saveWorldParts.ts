@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CARAVAN_PHASES, CellarGoodIdSchema, DIPLOMACY_MEMORY_KINDS, GuildStatuteIdSchema, MAX_DIPLOMACY_MEMORIES, MAX_TRUST, HOMESTEAD_YARD_IDS, HomesteadYardIdSchema, MAX_CELLAR_UNITS, MAX_MATURED_SEASONS, TraditionIdSchema, DistantCityIdSchema, MAX_CARAVAN_UNITS, CONDITION_IDS, GOOD_IDS, GoodIdSchema, MAX_ORDER_UNITS, MAX_SEASONAL_ORDERS, SeasonSchema, type GoodId, FamilyRoleSchema, GuildIdSchema, HeroTaskKindSchema, MAX_HEALTH, MAX_DOWRY_GOLD, MAX_PACT_COLLATERAL_GOLD, PactClauseOfferSchema, MIN_HEALTH, RoomIdSchema, SafeIdSchema, TRAIT_IDS, type TraitId, WorkshopKindSchema, type WorldState } from "@guildmark/core";
+import { ALL_STOCK_GOOD_IDS, CARAVAN_PHASES, CellarGoodIdSchema, DIPLOMACY_MEMORY_KINDS, GuildStatuteIdSchema, MAX_DIPLOMACY_MEMORIES, MAX_TRUST, HOMESTEAD_YARD_IDS, HomesteadYardIdSchema, MAX_CELLAR_UNITS, MAX_MATURED_SEASONS, TraditionIdSchema, DistantCityIdSchema, MAX_CARAVAN_UNITS, CONDITION_IDS, GOOD_IDS, GoodIdSchema, MAX_ORDER_UNITS, MAX_SEASONAL_ORDERS, OutskirtsActivityKindSchema, OutskirtsEncounterIdSchema, SeasonSchema, type GoodId, type StockGoodId, FamilyRoleSchema, GuildIdSchema, HeroTaskKindSchema, MAX_HEALTH, MAX_DOWRY_GOLD, MAX_PACT_COLLATERAL_GOLD, PactClauseOfferSchema, MIN_HEALTH, RoomIdSchema, SafeIdSchema, TRAIT_IDS, type TraitId, WorkshopKindSchema } from "@guildmark/core";
 
 export const IdObject = z.object({ id: SafeIdSchema }).passthrough();
 export const MAX_ENTITIES = 4096;
@@ -85,6 +85,18 @@ export const SavedCellarBatch = z
 export const GoodUnits = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER);
 export const goodShape = <T extends z.ZodTypeAny>(value: T) =>
   Object.fromEntries(GOOD_IDS.map((g) => [g, value])) as Record<GoodId, T>;
+export const stockGoodShape = <T extends z.ZodTypeAny>(value: T) =>
+  Object.fromEntries(ALL_STOCK_GOOD_IDS.map((g) => [g, value])) as Record<StockGoodId, T>;
+export const SavedOutskirtsEncounter = z
+  .object({
+    id: SafeIdSchema,
+    encounterId: OutskirtsEncounterIdSchema,
+    memberId: SafeIdSchema,
+    activityKind: OutskirtsActivityKindSchema,
+    createdAtMinute: MinuteValue,
+    expiresAtMinute: MinuteValue,
+  })
+  .strict();
 /** The tick loop prices and trades these, so unknown goods or seasons must not load. */
 export const SavedMarket = z.object({ stocks: z.object(goodShape(GoodUnits)).strict() });
 export const SavedSeasonalOrders = z

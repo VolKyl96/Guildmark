@@ -4,6 +4,8 @@ import {
   MAX_PRICE_GOLD,
   MAX_WEAR,
   resolveMsg,
+  resolveSignatureWare,
+  SIGNATURE_WARE_DEFS,
   t,
   WORKSHOP_POLICIES,
   type AnyCommand,
@@ -31,6 +33,8 @@ export function WorkshopInspector({ initialSlot }: { readonly initialSlot?: Slot
 
   const mine = viewerOf(view)?.id === owner.id;
   const metrics = computeWorkshopMetrics(shop, owner, view.townId);
+  const sigWareId = resolveSignatureWare(owner, view.workshops);
+  const sigWare = sigWareId && SIGNATURE_WARE_DEFS[sigWareId].workshopKinds.includes(shop.kind) ? SIGNATURE_WARE_DEFS[sigWareId] : null;
   const send = (command: AnyCommand, cue: FoleyCue = "parchment") => {
     if (store.dispatchCommand(command)) playFoley(cue);
   };
@@ -65,6 +69,12 @@ export function WorkshopInspector({ initialSlot }: { readonly initialSlot?: Slot
         value={owner.guildmarkHonor}
         max={GUILDMARK_HONOR_PER_RANK}
       />
+      {sigWare && (
+        <div class="gm-note" data-signature-ware={sigWare.id}>
+          <strong>{t("inspector.signature_ware", locale, { ware: resolveMsg(sigWare.name, locale) })}</strong>
+          <div class="gm-aux">{resolveMsg(sigWare.desc, locale)}</div>
+        </div>
+      )}
       <VisitorDeeds shop={shop} mine={mine} />
 
       <Rubric>{t("inspector.policy", locale)}</Rubric>

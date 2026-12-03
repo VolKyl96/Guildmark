@@ -8,7 +8,9 @@ import {
   type DistantCityId,
 } from "../economy/caravans";
 import { GOOD_DEFS, type GoodId } from "../economy/goods";
+import { resolveSignatureWare } from "../economy/guildmark";
 import { canDynastyOperateKind } from "../economy/guilds";
+import { addMerchantStock } from "../economy/market";
 import { advanceTravel, DEFAULT_WALK_SPEED_PX_PER_MIN, findWalkRoute, startTravel } from "../nav/pathfinder";
 import { activeDecree, PAVED_HIGHWAYS_SPEED } from "../politics/magistrat";
 import { hasCaravanConvoy } from "../politics/pacts";
@@ -37,7 +39,7 @@ export function caravanDispatchQuote(
   world: Pick<WorldState, "workshops" | "market" | "minute" | "townTreasuryGold"> & Partial<Pick<WorldState, "magistrat" | "pacts">> & {
     readonly caravans: readonly Pick<CaravanExpedition, "ownerDynastyId">[];
   },
-  dyn: Pick<Dynasty, "id" | "members" | "guildmarkRank">,
+  dyn: Pick<Dynasty, "id" | "members" | "guildmarkRank"> & Partial<Pick<Dynasty, "signatureWare">>,
   order: CaravanOrder
 ): CaravanSpreadQuote | null {
   // Orders also arrive from saved house votes, so the city key is re-checked here.
@@ -58,6 +60,7 @@ export function caravanDispatchQuote(
     guildmarkRank: dyn.guildmarkRank,
     gateTariff: world.magistrat?.gateTariff,
     convoy: hasCaravanConvoy(world, dyn.id),
+    signatureWare: resolveSignatureWare(dyn, world.workshops),
   });
   const backing = world.townTreasuryGold + quote.cargoCostGold + quote.freightGold + quote.guardGold;
   return backing >= quote.grossRevenueGold ? quote : null;
@@ -103,7 +106,7 @@ export function launchCaravan(world: WorldState, dyn: Dynasty, order: CaravanOrd
   };
 }
 
-/** Pays the owner and unloads the imports: a safe cart fills the house stock, a robbed one only the town market. */
+/** Pays the owner and unloads the imports: a safe cart fills the house stock (cheap import + overseas cargo), a robbed one only the town market. */
 function arrive(world: WorldState, c: CaravanExpedition): WorldState {
   const city = DISTANT_CITIES[c.cityId];
   const owner = world.dynasties.find((d) => d.id === c.ownerDynastyId);
@@ -111,13 +114,14 @@ function arrive(world: WorldState, c: CaravanExpedition): WorldState {
   const toHouse = owner !== undefined && !c.ambushed;
   const dynasties = world.dynasties.map((d) => {
     if (d !== owner) return d;
+    const withImport = toHouse
+      ? addMerchantStock(addMerchantStock(d.merchantStock, good, CARAVAN_IMPORT_UNITS), city.returnCargo, city.returnCargoUnits)
+      : d.merchantStock;
     return {
       ...d,
       gold: d.gold + c.payoutEscrowGold,
       renown: d.renown + (c.ambushed ? 0 : city.renownBonus),
-      merchantStock: toHouse
-        ? { ...d.merchantStock, [good]: (d.merchantStock[good] ?? 0) + CARAVAN_IMPORT_UNITS }
-        : d.merchantStock,
+      merchantStock: withImport,
     };
   });
   return {

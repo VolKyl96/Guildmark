@@ -7,9 +7,13 @@ import {
   GOOD_DEFS,
   GOOD_IDS,
   MAX_CARAVAN_UNITS,
+  OVERSEAS_GOOD_DEFS,
+  OVERSEAS_GOOD_IDS,
   quoteCaravanSpread,
   resolveMsg,
+  resolveSignatureWare,
   seasonOf,
+  stockCount,
   t,
   type DistantCityId,
   type GoodId,
@@ -36,6 +40,7 @@ export function CaravansTab() {
 
   const house = view.workshops.find((w) => w.ownerDynastyId === me.id && w.kind === "trading_house");
   const city = DISTANT_CITIES[cityId];
+  const signatureWare = resolveSignatureWare(me, view.workshops);
   const quote = quoteCaravanSpread({
     market: view.market,
     season: seasonOf(view.minute),
@@ -45,11 +50,14 @@ export function CaravansTab() {
     armedGuard,
     guildmarkRank: me.guildmarkRank,
     gateTariff: view.magistrat.gateTariff,
+    signatureWare,
   });
   const open = house !== undefined && canDynastyOperateKind(me, "trading_house");
   const order = { tradingHouseId: house?.id ?? "", cityId, cargoGood, units, armedGuard };
   const allowed = open && caravanDispatchQuote(view, me, order) !== null;
   const poor = me.gold < quote.totalOutlayGold;
+  const heldStock = me.merchantStock ?? {};
+  const overseasHeld = OVERSEAS_GOOD_IDS.filter((g) => stockCount(heldStock, g) > 0);
 
   return (
     <div class="gm-caravans">
@@ -62,6 +70,11 @@ export function CaravansTab() {
       </div>
       <div class="gm-aux">
         {t("caravan.days", locale, { days: city.daysAbroad, risk: Math.round(city.banditRisk * 100) })}
+        {" · "}
+        {t("caravan.return_cargo", locale, {
+          units: city.returnCargoUnits,
+          good: resolveMsg(OVERSEAS_GOOD_DEFS[city.returnCargo].name, locale),
+        })}
       </div>
       <div class="gm-row">
         <Choice
@@ -93,6 +106,19 @@ export function CaravansTab() {
       <p class="gm-aux gm-reason">
         {!open ? t("caravan.locked", locale) : !allowed ? t("caravan.blocked", locale) : poor ? t("found.gold", locale) : ""}
       </p>
+
+      <Rubric>{t("caravan.overseas_stock", locale)}</Rubric>
+      {overseasHeld.length === 0 ? (
+        <p class="gm-aux">{t("caravan.overseas_empty", locale)}</p>
+      ) : (
+        <div class="gm-row" data-overseas-stock>
+          {overseasHeld.map((g) => (
+            <span key={g} class="gm-aux gm-num">
+              {resolveMsg(OVERSEAS_GOOD_DEFS[g].name, locale)}: <strong>{stockCount(heldStock, g)}</strong>
+            </span>
+          ))}
+        </div>
+      )}
 
       <Rubric>{t("caravan.active", locale)}</Rubric>
       <CaravanTracker caravans={view.caravans.filter((c) => c.ownerDynastyId === me.id)} locale={locale} />

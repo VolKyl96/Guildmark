@@ -29,6 +29,7 @@ import { stepPactDeadlines, stepSupplyCarts } from "./stepSupplyCarts";
 import { expirePactProposals } from "../politics/pacts";
 import { payDawnStipends, stepCustomers, stepDawnTithes, stepWorkshops } from "./stepEconomy";
 import { expireHouseVotes } from "./houseVotes";
+import { expireOutskirtsEncounters } from "./encounters";
 import { completeDueHeroTasks } from "./tasks";
 import type { Dynasty, WorldState } from "./types";
 import { rollYearTheme } from "./yearThemes";
@@ -145,6 +146,7 @@ function stepOneMinute(world0: WorldState): WorldState {
   world = expireHouseVotes(world);
   world = expireMarriageProposals(world);
   world = expirePactProposals(world);
+  world = expireOutskirtsEncounters(world);
   world = completeDueHeroTasks(world);
   world = stepBots(world);
   world = stepHeroes(world);

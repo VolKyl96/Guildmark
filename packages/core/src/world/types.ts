@@ -7,6 +7,7 @@ import type { CaravanExpedition } from "../economy/caravans";
 import type { AgedCellarBatch } from "../economy/cellars";
 import type { CustomerStratum, TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
+import type { SignatureWareId } from "../economy/guildmark";
 import type { GuildId, OriginId } from "../economy/guilds";
 import type { MerchantStock, SeasonalOrder, TownMarketState } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
@@ -25,6 +26,7 @@ import type { GoodId } from "../economy/goods";
 import type { CourtCase, CourtEvidence, SecretPoisoning, SyndicateOperative, Vendetta, WergildProposal } from "../politics/syndicateIds";
 import type { YearFolio } from "./yearFolio";
 import type { BookSceneState } from "./sceneIds";
+import type { OutskirtsEncounter } from "./encounters";
 
 /** Sprint 01 deeds: no travel requirement. */
 export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth"] as const;
@@ -91,6 +93,8 @@ export interface Dynasty {
   readonly guildmarkRank: number;
   /** 0..100 progress toward the next rank; see `economy/guildmark.ts`. */
   readonly guildmarkHonor: number;
+  /** Systemic Signature House Ware sealed at Guildmark IV–V with a Guild Master (public). */
+  readonly signatureWare?: SignatureWareId;
   /** Merchant Wheel-of-Seasons orders and the goods they hold; secret to the house. */
   readonly seasonalOrders: readonly SeasonalOrder[];
   readonly merchantStock: MerchantStock;
@@ -116,6 +120,8 @@ export interface Dynasty {
   readonly secretBag: DynastySecretBag;
   /** Unfiled court evidence; secret to the house. */
   readonly ownEvidence: readonly CourtEvidence[];
+  /** Active outskirts encounter awaiting the house's decision; secret to the house. */
+  readonly pendingEncounter?: OutskirtsEncounter;
 }
 
 export interface Pact {

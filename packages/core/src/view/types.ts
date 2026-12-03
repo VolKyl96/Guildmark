@@ -15,6 +15,7 @@ import type { MagistratState } from "../politics/magistrat";
 import type { FairAuctionState } from "../economy/auctions";
 import type { TownCustomer } from "../economy/customers";
 import type { CivicRank } from "../economy/freeman";
+import type { SignatureWareId } from "../economy/guildmark";
 import type { OriginId } from "../economy/guilds";
 import type { MerchantStock, SeasonalOrder, TownMarketState } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
@@ -22,6 +23,7 @@ import type { TravelState, Vec2 } from "../nav/types";
 import type { CourtCase, CourtEvidence, SyndicateOperative, Vendetta, WergildProposal } from "../politics/syndicateIds";
 import type { DistrictId } from "../nav/types";
 import type { TownId } from "../towns/registry";
+import type { OutskirtsEncounter } from "../world/encounters";
 import type { YearFolio } from "../world/yearFolio";
 import type { BookSceneState, SceneMoveId } from "../world/sceneIds";
 import type { ActiveTask, DisasterKind, DynastySecretBag, HeroTaskKind, Pact, UnrevealedDisaster, WorldPace, WorldSaleEvent } from "../world/types";
@@ -49,6 +51,7 @@ export interface DynastyView {
   readonly civicRank: CivicRank;
   readonly guildmarkRank: number;
   readonly guildmarkHonor: number;
+  readonly signatureWare?: SignatureWareId;
   /** ONLY for the viewer's own house; `null` for rivals and spectators. */
   readonly seasonalOrders: readonly SeasonalOrder[] | null;
   readonly merchantStock: MerchantStock | null;
@@ -75,6 +78,8 @@ export interface DynastyView {
   readonly ownSecretBag: DynastySecretBag | null;
   /** Unfiled court evidence ONLY for the viewer's own house; `null` for rivals and spectators. */
   readonly ownEvidence: readonly CourtEvidence[] | null;
+  /** Active outskirts encounter ONLY for the viewer's own house; `null` for rivals and spectators. */
+  readonly ownEncounter?: OutskirtsEncounter | null;
 }
 
 /** A workshop as the viewer sees it: a counterfeit mark is known ONLY to the yard's owner. */

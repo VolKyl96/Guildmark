@@ -4,9 +4,11 @@ import { TRADITION_IDS } from "../dynasty/traditions";
 import { CELLAR_GOOD_IDS } from "../economy/cellars";
 import { FREE_COMPANY_CONTRACT_IDS } from "../economy/freeCompany";
 import { DISTANT_CITY_IDS } from "../economy/caravans";
-import { GOOD_IDS, type GoodId } from "../economy/goods";
+import { GOOD_IDS, OVERSEAS_GOOD_IDS, type GoodId } from "../economy/goods";
+import { SIGNATURE_WARE_IDS } from "../economy/guildmark";
 import { SEASONS } from "../time/clock";
 import { MAX_WORLD_HEIGHT, MAX_WORLD_WIDTH, TOWN_IDS } from "../towns/registry";
+import { OUTSKIRTS_ACTIVITY_KINDS, OUTSKIRTS_CHOICE_IDS, OUTSKIRTS_ENCOUNTER_IDS } from "../world/encounters";
 import { HERO_TASK_KINDS } from "../world/types";
 
 export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
@@ -54,6 +56,11 @@ export const WorkshopKindSchema = z.enum([
 ]);
 export const OriginIdSchema = z.enum(["yeomen", "craftsmen", "merchants", "noble", "freeman"]);
 export const GoodIdSchema = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
+export const OverseasGoodIdSchema = z.enum(OVERSEAS_GOOD_IDS);
+export const SignatureWareIdSchema = z.enum(SIGNATURE_WARE_IDS);
+export const OutskirtsEncounterIdSchema = z.enum(OUTSKIRTS_ENCOUNTER_IDS);
+export const OutskirtsChoiceIdSchema = z.enum(OUTSKIRTS_CHOICE_IDS);
+export const OutskirtsActivityKindSchema = z.enum(OUTSKIRTS_ACTIVITY_KINDS);
 export const SeasonSchema = z.enum(SEASONS);
 export const RoomIdSchema = z.enum(ROOM_IDS);
 export const DistantCityIdSchema = z.enum(DISTANT_CITY_IDS);

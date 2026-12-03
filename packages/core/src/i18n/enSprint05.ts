@@ -7,4 +7,11 @@ export const EN_SPRINT05_MESSAGES = {
   "district.craft_spit": "Craft Spit",
   "district.harbor_wharves": "Misty Ford Wharves",
   "district.river_meadows": "River Meadows",
+  "caravan.return_cargo": "Return cargo: +{units} {good}",
+  "caravan.overseas_stock": "Overseas Chest",
+  "caravan.overseas_empty": "No overseas rarities in the house chest yet.",
+  "inspector.signature_ware": "Signature Mark: {ware}",
+  "encounter.rubric": "Outskirts Encounter",
+  "encounter.member": "Kinsman on the road: {name}",
+  "encounter.expires": "{minutes} min left to decide",
 } as const;

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS, TownIdSchema } from "@guildmark/core";
+import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS, SignatureWareIdSchema, TownIdSchema } from "@guildmark/core";
 import { SavedOwnEvidence, savedSyndicateWorldShape } from "./saveWorldSyndicate";
 import { SavedAuction, SavedCivicProject, SavedMagistrat, SavedPact, SavedPactProposal, SavedSupplyCart } from "./saveWorldPolitics";
-import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, goodShape, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
+import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, stockGoodShape, SavedOutskirtsEncounter, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
 
 
 /** 1 = Sprint 01 (the field is absent), 2 = Sprint 02, 3 = Sprint 03, 4 = Sprint 04. `ensureHouseSeats` upgrades older worlds on load. */
@@ -56,8 +56,9 @@ export const SavedWorldSchema = z
           servicePoints: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
           civicRank: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
           guildmarkHonor: z.number().finite().int().min(0).max(100).optional(),
+          signatureWare: SignatureWareIdSchema.optional(),
           seasonalOrders: SavedSeasonalOrders.optional(),
-          merchantStock: z.object(goodShape(GoodUnits.optional())).strict().optional(),
+          merchantStock: z.object(stockGoodShape(GoodUnits.optional())).strict().optional(),
           houseVotes: z.array(SavedHouseVote).max(MAX_OPEN_HOUSE_VOTES).optional(),
           // Optional so older saves still load (`ensureHouseSeats` backfills it).
           homestead: SavedHomestead.optional(),
@@ -74,6 +75,7 @@ export const SavedWorldSchema = z
           secretBag: z.object({ scoutedDisasterSeason: MinuteValue.optional() }).passthrough(),
           // Sprint 04 court evidence; optional so older saves still load.
           ownEvidence: SavedOwnEvidence.optional(),
+          pendingEncounter: SavedOutskirtsEncounter.optional(),
         })
       )
       .min(1)

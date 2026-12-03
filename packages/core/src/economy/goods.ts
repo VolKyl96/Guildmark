@@ -18,6 +18,40 @@ export const GOOD_IDS: readonly GoodId[] = [
   "grain", "wool", "ore", "herbs", "timber", "bread", "ale", "tools", "cloth", "remedies",
 ];
 
+export type OverseasGoodId = "spices" | "carmine" | "mountain_root";
+export const OVERSEAS_GOOD_IDS = ["spices", "carmine", "mountain_root"] as const;
+
+export type StockGoodId = GoodId | OverseasGoodId;
+export const ALL_STOCK_GOOD_IDS: readonly StockGoodId[] = [...GOOD_IDS, ...OVERSEAS_GOOD_IDS];
+
+export interface OverseasGoodDefinition {
+  readonly id: OverseasGoodId;
+  readonly name: Msg;
+  readonly desc: Msg;
+  readonly referenceGold: number;
+}
+
+export const OVERSEAS_GOOD_DEFS: Readonly<Record<OverseasGoodId, OverseasGoodDefinition>> = {
+  spices: {
+    id: "spices",
+    name: m("Заморські прянощі", "Overseas Spices"),
+    desc: m("Підсилюють славу та зцілення сімейної вечері й корчемного тосту.", "Enriches family suppers and tavern toasts with extra renown and healing."),
+    referenceGold: 18,
+  },
+  carmine: {
+    id: "carmine",
+    name: m("Кармін", "Carmine Dye"),
+    desc: m("Додає сукновальні розкішний сувой та премію Честі Клейма.", "Grants a weavery batch extra luxury cloth and Guildmark honour."),
+    referenceGold: 20,
+  },
+  mountain_root: {
+    id: "mountain_root",
+    name: m("Гірський корінь", "Mountain Root"),
+    desc: m("Варить сильний теріак в Аптеці проти отрути та важких недуг.", "Brews potent theriac at the Apothecary against poison and severe illness."),
+    referenceGold: 22,
+  },
+};
+
 export interface GoodDefinition {
   readonly id: GoodId;
   readonly name: Msg;

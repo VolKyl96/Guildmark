@@ -10,11 +10,14 @@ import {
   rollNaturalRecovery,
 } from "../dynasty/health";
 import type { DynastyMember } from "../dynasty/traits";
+import { gainHonor } from "../economy/guildmark";
+import { consumeMerchantStock, stockCount } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
 import { dist } from "../nav/spline";
 import { byId } from "../rng/prng";
 import { MINUTES_PER_DAY, seasonOf } from "../time/clock";
 import { sealPhysicianEvidence } from "../politics/court";
+import { THERIAC_APOTHECARY_HONOR, THERIAC_BONUS_HEALTH } from "./activities";
 import { plotDoorway } from "./create";
 import { RECENT_SALES_CAP, type Dynasty, type WorldState } from "./types";
 
@@ -44,7 +47,7 @@ function addGold(world: WorldState, dynastyId: string, amount: number): WorldSta
 /**
  * Cures illness, injury and fatigue at an apothecary (one remedy, paid to its owner), or at
  * the town herbalist (paid to the treasury) when no apothecary has stock.
- * The payer is the caller's pocket when it covers the fee, else the house chest.
+ * Mountain root in the apothecary's or patient's stock brews Theriac (potent antidote + extra healing).
  */
 export function healMember(
   world: WorldState,
@@ -91,10 +94,34 @@ export function healMember(
       ].slice(-RECENT_SALES_CAP),
     };
   }
-  // Only an apothecary's physician lifts poison, and issues a sealed `physician_seal` naming the poisoner.
-  const cured = cureAtClinic(patient, ["illness", "injury", "fatigue"], shop !== null);
-  out = replaceMember(out, actor.id, { ...cured, health: Math.min(MAX_HEALTH, cured.health + CLINIC_HEAL_HEALTH) });
-  return shop && hasCondition(patient, "poisoned") ? sealPhysicianEvidence(out, actor.id, patient.id) : out;
+  const clinicOwner = shop ? out.dynasties.find((d) => d.id === shop.ownerDynastyId) : undefined;
+  const clinicHasRoot = !!clinicOwner && stockCount(clinicOwner.merchantStock, "mountain_root") >= 1;
+  const ownHouse = out.dynasties.find((d) => d.id === actor.id)!;
+  const ownHasRoot = !clinicHasRoot && stockCount(ownHouse.merchantStock, "mountain_root") >= 1;
+  const theriac = clinicHasRoot || ownHasRoot;
+  if (clinicHasRoot && clinicOwner) {
+    out = {
+      ...out,
+      dynasties: out.dynasties.map((d) =>
+        d.id === clinicOwner.id
+          ? gainHonor({ ...d, merchantStock: consumeMerchantStock(d.merchantStock, "mountain_root", 1) }, THERIAC_APOTHECARY_HONOR, out.workshops)
+          : d
+      ),
+    };
+  } else if (ownHasRoot) {
+    out = {
+      ...out,
+      dynasties: out.dynasties.map((d) =>
+        d.id === actor.id ? { ...d, merchantStock: consumeMerchantStock(d.merchantStock, "mountain_root", 1) } : d
+      ),
+    };
+  }
+  // A stocked apothecary's physician OR mountain-root Theriac lifts poison and seals `physician_seal`.
+  const liftsPoison = shop !== null || theriac;
+  const healPoints = CLINIC_HEAL_HEALTH + (theriac ? THERIAC_BONUS_HEALTH : 0);
+  const cured = cureAtClinic(patient, ["illness", "injury", "fatigue"], liftsPoison);
+  out = replaceMember(out, actor.id, { ...cured, health: Math.min(MAX_HEALTH, cured.health + healPoints) });
+  return liftsPoison && hasCondition(patient, "poisoned") ? sealPhysicianEvidence(out, actor.id, patient.id) : out;
 }
 
 /**

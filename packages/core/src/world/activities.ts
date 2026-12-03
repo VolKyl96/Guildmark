@@ -8,7 +8,9 @@ import { CIVIC_PILLAR_RENOWN } from "../economy/freeCompany";
 import { PILGRIM_PRAYER_RENOWN } from "./yearThemes";
 import type { DynastyMember } from "../dynasty/traits";
 import { grantServicePoints, isFreeHouse } from "../economy/freeman";
+import { gainHonor, sealSignatureWare } from "../economy/guildmark";
 import { GUILD_ADULT_AGE, GUILD_RANK_DEFS, type GuildId, type GuildRank } from "../economy/guilds";
+import { consumeMerchantStock, stockCount } from "../economy/market";
 import { computeWorkshopMetrics, type Workshop } from "../economy/workshops";
 import { DIPLOMACY_DELTAS, recordDiplomacy } from "../politics/diplomacy";
 import { pointInPolygon } from "../nav/polygon";
@@ -18,12 +20,17 @@ import { byId } from "../rng/prng";
 import { MINUTES_PER_DAY } from "../time/clock";
 import { getTownGraph, type TownId } from "../towns/registry";
 import { plotDoorway } from "./create";
+import { maybeSpawnOutskirtsEncounter } from "./encounters";
 import { RECENT_SALES_CAP, type ActiveTask, type ActivityKind, type Dynasty, type WorldState } from "./types";
 
 export const ACTIVITY_REACH_PX = 160;
 /** Wider reach for the open-air trades on the outskirts. */
 export const OUTSKIRTS_REACH_PX = 180;
 export const PARLOUR_SUPPER_GOLD = 6;
+export const SPICED_FEAST_RENOWN = 3;
+export const SPICED_FEAST_HEAL = 10;
+export const THERIAC_BONUS_HEALTH = 25;
+export const THERIAC_APOTHECARY_HONOR = 4;
 
 export interface ActivityDefinition {
   readonly kind: ActivityKind;
@@ -203,17 +210,28 @@ function completeShift(world: WorldState, dynastyId: string, memberId: string, t
   return patchMember(out, dynastyId, memberId, (x) => ({ ...x, tradeXp: x.tradeXp + xp }));
 }
 
-/** The apothecary owner takes the fee (spending a remedy when stocked); with no clinic it goes to the town. */
+/** The apothecary owner takes the fee (spending a remedy when stocked); mountain_root brews Theriac. */
 function completePhysician(world: WorldState, dynastyId: string, memberId: string, task: ActiveTask): WorldState {
   const fee = task.escrowGold;
   const clinic0 = world.workshops.find((w) => w.id === task.targetWorkshopId && w.kind === "apothecary");
-  // Only a stocked apothecary's physician lifts poison (and seals evidence naming the poisoner).
-  const physician = !!clinic0 && clinic0.finishedStock >= 1 && world.dynasties.some((d) => d.id === clinic0.ownerDynastyId);
+  const clinicOwner0 = clinic0 ? world.dynasties.find((d) => d.id === clinic0.ownerDynastyId) : undefined;
+  const clinicHasRoot = !!clinicOwner0 && stockCount(clinicOwner0.merchantStock, "mountain_root") >= 1;
+  const patientHouse0 = world.dynasties.find((d) => d.id === dynastyId);
+  const ownHasRoot = !clinicHasRoot && !!patientHouse0 && stockCount(patientHouse0.merchantStock, "mountain_root") >= 1;
+  const theriac = clinicHasRoot || ownHasRoot;
+  const physician = (!!clinic0 && clinic0.finishedStock >= 1 && !!clinicOwner0) || theriac;
   const wasPoisoned = world.dynasties.some((d) => d.id === dynastyId && d.members.some((x) => x.id === memberId && hasCondition(x, "poisoned")));
   let cured = patchMember(world, dynastyId, memberId, (x) => {
     const clean = cureAtClinic(x, ["illness", "injury"], physician);
-    return { ...clean, health: Math.min(MAX_HEALTH, clean.health + 35) };
+    return { ...clean, health: Math.min(MAX_HEALTH, clean.health + 35 + (theriac ? THERIAC_BONUS_HEALTH : 0)) };
   });
+  if (clinicHasRoot && clinicOwner0) {
+    cured = patchDynasty(cured, clinicOwner0.id, (d) =>
+      gainHonor({ ...d, merchantStock: consumeMerchantStock(d.merchantStock, "mountain_root", 1) }, THERIAC_APOTHECARY_HONOR, cured.workshops)
+    );
+  } else if (ownHasRoot) {
+    cured = patchDynasty(cured, dynastyId, (d) => ({ ...d, merchantStock: consumeMerchantStock(d.merchantStock, "mountain_root", 1) }));
+  }
   if (physician && wasPoisoned) cured = sealPhysicianEvidence(cured, dynastyId, memberId);
   const clinic = cured.workshops.find((w) => w.id === task.targetWorkshopId && w.kind === "apothecary");
   if (!clinic || !cured.dynasties.some((d) => d.id === clinic.ownerDynastyId)) return toTreasury(cured, fee);
@@ -266,12 +284,12 @@ export function completeActivity(
     case "forage_herbs": {
       const shop = world.workshops.filter((w) => w.kind === "apothecary" && w.rawStock < w.maxRawStock).sort(byId)[0];
       const stocked = shop ? patchWorkshop(world, shop.id, (w) => ({ ...w, rawStock: w.rawStock + 1 })) : world;
-      return serve(payFromTreasury(stocked, dynastyId, 13), 8);
+      return maybeSpawnOutskirtsEncounter(serve(payFromTreasury(stocked, dynastyId, 13), 8), dynastyId, memberId, kind);
     }
     case "woodcut_fuel":
-      return serve(payFromTreasury(world, dynastyId, 14), 8);
+      return maybeSpawnOutskirtsEncounter(serve(payFromTreasury(world, dynastyId, 14), 8), dynastyId, memberId, kind);
     case "river_fish":
-      return serve(payFromTreasury(world, dynastyId, 12), 6);
+      return maybeSpawnOutskirtsEncounter(serve(payFromTreasury(world, dynastyId, 12), 6), dynastyId, memberId, kind);
     case "guild_schooling":
       return patchMember(toTreasury(world, fee), dynastyId, memberId, (x) => ({
         ...x,
@@ -282,7 +300,8 @@ export function completeActivity(
     case "guild_exam": {
       const guildRank = Math.min(3, member.guildRank + 1) as GuildRank;
       const promoted = patchMember(toTreasury(world, fee), dynastyId, memberId, (x) => ({ ...x, guildRank }));
-      return addRenown(promoted, dynastyId, 5);
+      const sealed = patchDynasty(promoted, dynastyId, (d) => sealSignatureWare(d, promoted.workshops));
+      return addRenown(sealed, dynastyId, 5);
     }
     case "visit_physician":
       return completePhysician(world, dynastyId, memberId, task);
@@ -294,17 +313,25 @@ export function completeActivity(
         inn && world.dynasties.some((d) => d.id === inn.ownerDynastyId)
           ? addGold(world, inn.ownerDynastyId, fee)
           : toTreasury(world, fee);
-      return serve(addRenown(boon(paid, "cherished"), dynastyId, 3), 8);
+      const spiced = stockCount(dyn.merchantStock, "spices") >= 1;
+      const used = spiced
+        ? patchDynasty(paid, dynastyId, (d) => ({ ...d, merchantStock: consumeMerchantStock(d.merchantStock, "spices", 1) }))
+        : paid;
+      return serve(addRenown(boon(used, "cherished"), dynastyId, 3 + (spiced ? SPICED_FEAST_RENOWN : 0)), 8 + (spiced ? 6 : 0));
     }
     case "home_rest":
       return patchMember(world, dynastyId, memberId, (x) =>
         restAtHome(x, dyn.homestead, world.minute, (hasHeirloom(dyn, "herbal_codex") ? HEIRLOOM_BONUS.codexRestHeal : 0) + hearth)
       );
-    case "family_supper":
+    case "family_supper": {
+      const spiced = stockCount(dyn.merchantStock, "spices") >= 1;
       return patchDynasty(toTreasury(world, fee), dynastyId, (d) => ({
         ...d,
-        members: d.members.map((x) => supAtHome(x, d.homestead, world.minute, hearth)),
+        renown: d.renown + (spiced ? SPICED_FEAST_RENOWN : 0),
+        merchantStock: spiced ? consumeMerchantStock(d.merchantStock, "spices", 1) : d.merchantStock,
+        members: d.members.map((x) => supAtHome(x, d.homestead, world.minute, hearth + (spiced ? SPICED_FEAST_HEAL : 0))),
       }));
+    }
     case "mentor_heir":
       return patchDynasty(world, dynastyId, (d) => teachYouth(d, member, world.secret, world.minute));
     case "square_speech": {

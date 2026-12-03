@@ -1,6 +1,6 @@
 import { seasonOf, type Season } from "../time/clock";
 import type { Dynasty, WorldState } from "../world/types";
-import { GOOD_DEFS, GOOD_IDS, type GoodId } from "./goods";
+import { GOOD_DEFS, GOOD_IDS, type GoodId, type StockGoodId } from "./goods";
 import { canDynastyOperateKind } from "./guilds";
 import { installedSlotOptions, type Workshop } from "./workshops";
 
@@ -31,7 +31,26 @@ export interface SeasonalOrder {
   readonly targetUnits: number;
 }
 
-export type MerchantStock = Readonly<Partial<Record<GoodId, number>>>;
+export type MerchantStock = Readonly<Partial<Record<StockGoodId, number>>>;
+
+export function stockCount(stock: MerchantStock, goodId: StockGoodId): number {
+  return Object.hasOwn(stock, goodId) ? (stock[goodId] ?? 0) : 0;
+}
+
+export function addMerchantStock(stock: MerchantStock, goodId: StockGoodId, units: number): MerchantStock {
+  if (units <= 0) return stock;
+  return { ...stock, [goodId]: stockCount(stock, goodId) + units };
+}
+
+export function consumeMerchantStock(stock: MerchantStock, goodId: StockGoodId, units = 1): MerchantStock {
+  const cur = stockCount(stock, goodId);
+  if (cur <= 0 || units <= 0) return stock;
+  const next = cur - units;
+  if (next > 0) return { ...stock, [goodId]: next };
+  const copy: Partial<Record<StockGoodId, number>> = { ...stock };
+  delete copy[goodId];
+  return copy;
+}
 
 export function initialMarket(): TownMarketState {
   return {
@@ -125,7 +144,7 @@ export function executeSeasonalOrders(world: WorldState): WorldState {
   const dynasties = world.dynasties.map((d) => {
     if (d.seasonalOrders.length === 0 || !canTradeSeasonally(d, world.workshops)) return d;
     let gold = d.gold;
-    const held: Partial<Record<GoodId, number>> = { ...d.merchantStock };
+    const held: Partial<Record<StockGoodId, number>> = { ...d.merchantStock };
     for (const o of d.seasonalOrders) {
       const have = held[o.goodId] ?? 0;
       if (season === o.buySeason) {
@@ -155,7 +174,7 @@ export function spoilMerchantStock(world: WorldState): WorldState {
       (w) => w.ownerDynastyId === d.id && installedSlotOptions(w).some((o) => o.spoilageShield)
     );
     if (shielded) return d;
-    const held: Partial<Record<GoodId, number>> = { ...d.merchantStock };
+    const held: Partial<Record<StockGoodId, number>> = { ...d.merchantStock };
     let changed = false;
     for (const g of GOOD_IDS) {
       const qty = held[g] ?? 0;

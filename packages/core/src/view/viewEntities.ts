@@ -7,7 +7,7 @@ import type { GuildCoalitionState, GuildCoalitions } from "../politics/coalition
 import type { HouseRelation } from "../politics/diplomacy";
 import { isSafeKey } from "../protocol/schemas";
 import type { TownCustomer } from "../economy/customers";
-import { GOOD_IDS } from "../economy/goods";
+import { ALL_STOCK_GOOD_IDS } from "../economy/goods";
 import type { MerchantStock } from "../economy/market";
 import type { Workshop } from "../economy/workshops";
 import type { Vec2 } from "../nav/types";
@@ -56,9 +56,9 @@ export function viewAncestor(r: AncestorRecord): AncestorRecord {
   };
 }
 
-/** Copies only known goods. */
+/** Copies only known town & overseas goods. */
 export function viewGoods(goods: MerchantStock): MerchantStock {
-  return Object.fromEntries(GOOD_IDS.filter((g) => Object.hasOwn(goods, g)).map((g) => [g, goods[g]]));
+  return Object.fromEntries(ALL_STOCK_GOOD_IDS.filter((g) => Object.hasOwn(goods, g)).map((g) => [g, goods[g]]));
 }
 
 export function viewTask(t: ActiveTask): ActiveTask {
@@ -169,6 +169,7 @@ export function viewDynasty(d: Dynasty, viewerDynastyId: string | null): Dynasty
     civicRank: d.civicRank,
     guildmarkRank: d.guildmarkRank,
     guildmarkHonor: d.guildmarkHonor,
+    ...(d.signatureWare !== undefined ? { signatureWare: d.signatureWare } : {}),
     seasonalOrders: own
       ? d.seasonalOrders.map((o) => ({ goodId: o.goodId, buySeason: o.buySeason, sellSeason: o.sellSeason, targetUnits: o.targetUnits }))
       : null,
@@ -203,6 +204,17 @@ export function viewDynasty(d: Dynasty, viewerDynastyId: string | null): Dynasty
         }
       : null,
     ownEvidence: own ? d.ownEvidence.map(viewEvidence) : null,
+    ownEncounter:
+      own && d.pendingEncounter
+        ? {
+            id: d.pendingEncounter.id,
+            encounterId: d.pendingEncounter.encounterId,
+            memberId: d.pendingEncounter.memberId,
+            activityKind: d.pendingEncounter.activityKind,
+            createdAtMinute: d.pendingEncounter.createdAtMinute,
+            expiresAtMinute: d.pendingEncounter.expiresAtMinute,
+          }
+        : null,
   };
 }
 

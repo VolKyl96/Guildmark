@@ -3,6 +3,7 @@ import type { TravelState, Vec2, WorkshopKind } from "../nav/types";
 import { OPEN_CRAFT_BURGHER_ATTRACTION, type GuildStatuteId } from "../politics/coalitions";
 import type { Dynasty } from "../world/types";
 import { yearThemeAttraction, type YearThemeId } from "../world/yearThemes";
+import { resolveSignatureWare, SIGNATURE_WARE_DEFS } from "./guildmark";
 import type { Workshop, WorkshopPolicy } from "./workshops";
 
 export type CustomerStratum = "folk" | "burghers" | "patricians" | "caravans";
@@ -124,7 +125,8 @@ const NO_TERMS: AttractionBreakdown = {
 /** Why a customer of `stratum` standing `distancePx` away would (or would not) pick `shop`. */
 export function explainShopAttraction(
   shop: Workshop,
-  owner: Pick<Dynasty, "guildmarkRank" | "renown"> & Partial<Pick<Dynasty, "traditions">>,
+  owner: Pick<Dynasty, "guildmarkRank" | "renown"> &
+    Partial<Pick<Dynasty, "id" | "traditions" | "members" | "signatureWare">>,
   stratum: CustomerStratum,
   distancePx: number,
   season?: Season,
@@ -144,9 +146,12 @@ export function explainShopAttraction(
   // A counterfeit mark steals the impersonated house's standing until an inspection exposes it.
   const rank = Math.max(owner.guildmarkRank, impersonatedRank);
   const signature = stratum === "patricians" && rank >= 4 && traditions.includes("signature_wares");
+  const sigWareId = stratum === "patricians" ? resolveSignatureWare({ ...owner, guildmarkRank: rank }, [shop]) : null;
+  const sigWare = sigWareId && SIGNATURE_WARE_DEFS[sigWareId].workshopKinds.includes(shop.kind) ? SIGNATURE_WARE_DEFS[sigWareId] : null;
   const fair = (stratum === "folk" || stratum === "burghers") && traditions.includes("fair_measure");
+  const extraCeiling = (signature ? SIGNATURE_PRICE_CEILING : 0) + (sigWare ? sigWare.patricianCeilingBonus : 0);
   if (shop.finishedStock <= 0) return never("stock");
-  if (!(shop.priceGold > 0) || shop.priceGold > p.maxPriceGold + (signature ? SIGNATURE_PRICE_CEILING : 0)) {
+  if (!(shop.priceGold > 0) || shop.priceGold > p.maxPriceGold + extraCeiling) {
     return never("over_budget");
   }
   if (!Number.isFinite(distancePx) || distancePx < 0) return never("distance");
@@ -154,7 +159,7 @@ export function explainShopAttraction(
   const qualityHint = shop.policy === "guildmark" ? 1 : shop.policy === "volume" ? -0.5 : 0;
   const breakdown: AttractionBreakdown = {
     price: ((p.budgetGold - shop.priceGold) / p.budgetGold) * p.priceSensitivity + (fair ? 0.4 : 0),
-    guildmark: p.guildmarkWeight * (rank + qualityHint) + (signature ? 1.2 : 0),
+    guildmark: p.guildmarkWeight * (rank + qualityHint) + (signature ? 1.2 : 0) + (sigWare ? sigWare.patricianPullBonus : 0),
     policy: p.policyAffinity[shop.policy],
     kind: (p.kindAffinity[shop.kind] ?? 0) + (statute === "open_craft" && stratum === "burghers" ? OPEN_CRAFT_BURGHER_ATTRACTION : 0),
     renown: owner.renown * 0.02,
