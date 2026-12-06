@@ -51,6 +51,7 @@ export class StageScene extends Container {
   }
 
   update(dtSeconds: number, leadMinutes: number, worldMinute: number, ambient: AmbientLightState): void {
+    this.terrain.update(dtSeconds);
     this.roads.update(dtSeconds);
     this.sorted.update(dtSeconds, leadMinutes, worldMinute);
     this.weather.update(dtSeconds, ambient, minuteOfDay(worldMinute));

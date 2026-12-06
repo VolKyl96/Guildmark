@@ -17,11 +17,18 @@ import {
   type HomeLevel,
   type WorkshopKind,
 } from "@guildmark/core";
-import type { Graphics } from "pixi.js";
+import type { Graphics, Texture } from "pixi.js";
 // Deep imports only: the barrel pulls pixi.js, which needs a DOM.
 import { Camera2D, CameraTransform } from "../src/Camera2D";
 import { SaleTracker } from "../src/SaleTracker";
 import { TickClock } from "../src/TickClock";
+import {
+  beginCrossfade,
+  probeTownArt,
+  stepCrossfade,
+  townSeasonCanvasUrl,
+  townWindowMaskUrl,
+} from "../src/assets/townArtLoader";
 import { drawShield } from "../src/sprites/heraldry";
 import { drawLeaseSign, drawManorYardUpgrade } from "../src/sprites/manorProps";
 import { drawHero, drawOperative } from "../src/sprites/pawnArt";
@@ -428,3 +435,51 @@ describe("package boundaries", () => {
     ).toEqual([]);
   });
 });
+
+describe("townArtLoader two-tier 4K seasonal artwork & fallback", () => {
+  it("resolves deterministic seasonal and window-mask webp URLs for Kronburg and Nebelsteg", () => {
+    expect(townSeasonCanvasUrl("kronburg", "spring")).toBe("assets/towns/kronburg/spring.webp");
+    expect(townSeasonCanvasUrl("nebelsteg", "winter")).toBe("assets/towns/nebelsteg/winter.webp");
+    expect(townWindowMaskUrl("nebelsteg")).toBe("assets/towns/nebelsteg/windows_mask.webp");
+  });
+
+  it("steps seasonal crossfade cleanly and clears previous season at alpha = 1", () => {
+    const start = beginCrossfade("spring", "summer", 0.5);
+    expect(start).toEqual({ from: "spring", to: "summer", alpha: 0, durationSec: 0.5 });
+    const mid = stepCrossfade(start, 0.25);
+    expect(mid.alpha).toBeCloseTo(0.5);
+    expect(mid.from).toBe("spring");
+    const done = stepCrossfade(mid, 0.5);
+    expect(done).toEqual({ from: null, to: "summer", alpha: 1, durationSec: 0.5 });
+  });
+
+  it("ignores 404 or SPA HTML responses and only loads genuine image/* textures", async () => {
+    const stubTex = { label: "stub" } as unknown as Texture;
+    const loadedUrls: string[] = [];
+    const missing = await probeTownArt("kronburg", "assets/towns", {
+      fetchImpl: (async () =>
+        new Response("<!doctype html>", { status: 200, headers: { "content-type": "text/html" } })) as typeof fetch,
+      loadTexture: async (u) => {
+        loadedUrls.push(u);
+        return stubTex;
+      },
+    });
+    expect(missing).toEqual({ seasons: {}, windowMask: null });
+    expect(loadedUrls).toEqual([]);
+
+    const partial = await probeTownArt("nebelsteg", "assets/towns", {
+      fetchImpl: (async (url) => {
+        const u = String(url);
+        if (u.endsWith("autumn.webp") || u.endsWith("windows_mask.webp")) {
+          return new Response(null, { status: 200, headers: { "content-type": "image/webp" } });
+        }
+        return new Response(null, { status: 404 });
+      }) as typeof fetch,
+      loadTexture: async () => stubTex,
+    });
+    expect(partial.seasons.autumn).toBe(stubTex);
+    expect(partial.seasons.spring).toBeUndefined();
+    expect(partial.windowMask).toBe(stubTex);
+  });
+});
+

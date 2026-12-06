@@ -8,7 +8,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "node scripts/build.mjs",
     "start": "electron ./dist/main.cjs",
-    "test": "vitest run --dir test"
+    "test": "vitest run --dir test",
+    "fuses:verify": "node scripts/fuses.mjs --verify-config",
+    "dist:win": "pnpm --filter @guildmark/ui build && pnpm build && npx electron-builder --win --x64"
   },
   "dependencies": {
     "@guildmark/core": "workspace:*",

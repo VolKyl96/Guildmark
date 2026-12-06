@@ -1,0 +1,32 @@
+appId: com.guildmark.desktop
+productName: Guildmark
+asar: true
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  - from: ../ui/dist
+    to: ui
+    filter:
+      - "**/*"
+protocols:
+  - name: Guildmark Table Invite
+    schemes:
+      - guildmark
+afterPack: ./scripts/fuses.mjs
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "${productName} Setup ${version}.${ext}"
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Guildmark

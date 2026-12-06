@@ -1,25 +1,51 @@
 import { getTownGraph, type Season, type TownId, type Vec2 } from "@guildmark/core";
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, Sprite, type Texture } from "pixi.js";
+import {
+  beginCrossfade,
+  probeTownArt,
+  stepCrossfade,
+  type CrossfadeState,
+  type LoadedTownArt,
+} from "../assets/townArtLoader";
 import { INK, jitter, polyline, SEASON_PALETTES, walkPolyline, type SeasonPalette } from "../paint";
 import { paintCrags, paintFields, paintPasture, paintTufts } from "./terrainDecor";
 
 const CLIFF_DROP: Vec2 = { x: 14, y: 20 };
 
-/** Static ground painting; redrawn only when the season changes. */
+/** Static engraver ground layered smoothly beneath optional 4K seasonal artwork canvases. */
 export class TerrainLayer extends Container {
   private readonly g = new Graphics();
+  private readonly canvasRoot = new Container();
+  private prevSprite: Sprite | null = null;
+  private currSprite: Sprite | null = null;
+  private art: LoadedTownArt | null = null;
+  private crossfade: CrossfadeState = beginCrossfade(null, "spring");
   private season: Season | null = null;
+  private disposed = false;
 
   constructor(private readonly townId: TownId = "kronburg") {
     super();
     this.eventMode = "none";
-    this.addChild(this.g);
+    this.addChild(this.g, this.canvasRoot);
     this.setSeason("spring");
+    void probeTownArt(this.townId).then((loaded) => {
+      if (this.disposed) return;
+      this.art = loaded;
+      if (this.season) this.refreshCanvasSprites(this.crossfade.from, this.season, 1);
+    });
+  }
+
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.disposed = true;
+    super.destroy(options);
   }
 
   setSeason(season: Season): void {
     if (season === this.season) return;
+    const prev = this.season;
     this.season = season;
+    this.crossfade = beginCrossfade(prev, season);
+
     const p = SEASON_PALETTES[season];
     const g = this.g.clear();
     this.paintBase(g, p);
@@ -29,6 +55,59 @@ export class TerrainLayer extends Container {
     paintCrags(g, p, this.townId);
     if (this.townId === "nebelsteg") this.paintNebelstegIslands(g, p);
     else this.paintPlateau(g, p);
+
+    this.refreshCanvasSprites(prev, season, this.crossfade.alpha);
+  }
+
+  update(dtSeconds: number): void {
+    if (this.crossfade.alpha >= 1) return;
+    this.crossfade = stepCrossfade(this.crossfade, dtSeconds);
+    this.syncCrossfadeAlphas();
+  }
+
+  private refreshCanvasSprites(prev: Season | null, next: Season, alpha: number): void {
+    const nextTex: Texture | undefined = this.art?.seasons[next];
+    if (!nextTex) {
+      if (this.prevSprite) this.prevSprite.visible = false;
+      if (this.currSprite) this.currSprite.visible = false;
+      this.g.visible = true;
+      return;
+    }
+    const { width, height } = getTownGraph(this.townId);
+    const prevTex = prev ? this.art?.seasons[prev] : undefined;
+    if (prevTex && alpha < 1) {
+      this.prevSprite ??= this.makeSizedSprite(prevTex, width, height);
+      this.prevSprite.texture = prevTex;
+      this.prevSprite.visible = true;
+    } else if (this.prevSprite) {
+      this.prevSprite.visible = false;
+    }
+    this.currSprite ??= this.makeSizedSprite(nextTex, width, height);
+    this.currSprite.texture = nextTex;
+    this.currSprite.visible = true;
+    this.syncCrossfadeAlphas();
+  }
+
+  private makeSizedSprite(texture: Texture, width: number, height: number): Sprite {
+    const sprite = new Sprite(texture);
+    sprite.width = width;
+    sprite.height = height;
+    this.canvasRoot.addChild(sprite);
+    return sprite;
+  }
+
+  private syncCrossfadeAlphas(): void {
+    if (!this.currSprite || !this.currSprite.visible) {
+      this.g.visible = true;
+      return;
+    }
+    const a = this.crossfade.alpha;
+    this.currSprite.alpha = a;
+    if (this.prevSprite && this.prevSprite.visible) {
+      this.prevSprite.alpha = 1 - a;
+      if (a >= 1) this.prevSprite.visible = false;
+    }
+    this.g.visible = a < 1 && !this.prevSprite?.visible;
   }
 
   private paintBase(g: Graphics, p: SeasonPalette): void {

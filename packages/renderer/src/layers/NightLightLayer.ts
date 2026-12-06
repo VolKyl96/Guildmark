@@ -9,6 +9,7 @@ import {
   type Vec2,
 } from "@guildmark/core";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
+import { probeTownArt } from "../assets/townArtLoader";
 import { jitter } from "../paint";
 import type { BuildingAnchors } from "../sprites/silhouettes";
 import type { WorkshopYard } from "../sprites/WorkshopYard";
@@ -47,7 +48,9 @@ export class NightLightLayer extends Container {
   private districtWatches: readonly DistrictId[] = [];
   private fireDistrict: DistrictId | null = null;
   private readonly lanternRoot = new Container();
+  private windowMaskSprite: Sprite | null = null;
   private clock = 0;
+  private disposed = false;
 
   constructor(private readonly glow: Texture, yards: Iterable<WorkshopYard>, private readonly townId: TownId = "kronburg") {
     super();
@@ -69,6 +72,22 @@ export class NightLightLayer extends Container {
       this.fireHalos.push({ district: yard.plot.district, sprite: fire });
     }
     this.lights.addChild(this.lanternRoot);
+    void probeTownArt(this.townId).then(({ windowMask }) => {
+      if (this.disposed || !windowMask) return;
+      const mask = new Sprite(windowMask);
+      mask.width = width;
+      mask.height = height;
+      mask.blendMode = "add";
+      mask.tint = WINDOW_AMBER;
+      mask.alpha = 0;
+      this.windowMaskSprite = mask;
+      this.lights.addChildAt(mask, 0);
+    });
+  }
+
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.disposed = true;
+    super.destroy(options);
   }
 
   update(dtSeconds: number, ambient: AmbientLightState, worldMinute: number, carriers: readonly Vec2[]): void {
@@ -78,6 +97,10 @@ export class NightLightLayer extends Container {
     this.veil.tint = ambient.tintHex;
     this.veil.alpha = Math.min(MAX_VEIL_ALPHA, ambient.darkness * 1.2);
     this.veil.visible = ambient.darkness > 0.005;
+    if (this.windowMaskSprite) {
+      this.windowMaskSprite.visible = ambient.windowGlow > 0.005;
+      this.windowMaskSprite.alpha = ambient.windowGlow * 0.85;
+    }
 
     this.fireHalos.forEach((h, i) => {
       h.sprite.visible = this.fireDistrict === h.district;

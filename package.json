@@ -14,7 +14,8 @@
     "dev:ui":"pnpm --filter @guildmark/ui dev",
     "desktop": "pnpm build && pnpm --filter @guildmark/desktop start",
     "editor": "pnpm --filter @guildmark/ui dev -- --open /#editor",
-    "gallery": "pnpm --filter @guildmark/ui dev -- --open /#gallery"
+    "gallery": "pnpm --filter @guildmark/ui dev -- --open /#gallery",
+    "art:export-blender": "node tools/art-pipeline/exportTownToBlender.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

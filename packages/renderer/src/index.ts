@@ -16,3 +16,14 @@ export { WorkshopYard } from "./sprites/WorkshopYard";
 export type { ManorOccupancy } from "./sprites/silhouettes";
 export { CaravanCart } from "./sprites/CaravanCart";
 export { CitizenPawn, type PawnKind, type PawnSnapshot, type TaskProgress } from "./sprites/CitizenPawn";
+export {
+  SEASONS_ORDER,
+  beginCrossfade,
+  probeTownArt,
+  stepCrossfade,
+  townSeasonCanvasUrl,
+  townWindowMaskUrl,
+  type CrossfadeState,
+  type LoadedTownArt,
+  type ProbeTownArtOptions,
+} from "./assets/townArtLoader";

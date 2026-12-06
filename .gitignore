@@ -2,6 +2,7 @@ node_modules/
 dist/
 release/
 build/bin/
+build/blender/
 saves/
 .tasks/
 *.tmp
