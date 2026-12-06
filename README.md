@@ -75,5 +75,4 @@ pnpm build            # Повна збірка core -> renderer -> ui -> deskto
 - [`GAME_DESIGN_CORE.md`](./GAME_DESIGN_CORE.md) — геймдизайн-ядро бізнес-моделей, династій і живого міста.
 - [`DESIGN_BACKLOG.md`](./DESIGN_BACKLOG.md) — затверджений банк системних розширень по 8 аспектах гри (45 механік).
 - [`ROADMAP.md`](./ROADMAP.md) — наскрізна дорожня карта проєкту (Спринти 01–05).
-- [`SPRINT_01_PLAN.md`](./SPRINT_01_PLAN.md) — виконаний план Спринта 01 (`[x]` завершено).
-- [`SPRINT_02_DESIGN.md`](./SPRINT_02_DESIGN.md) та [`SPRINT_02_PLAN.md`](./SPRINT_02_PLAN.md) — дизайн-специфікація та покроковий інженерний план Спринта 02.
+- [`SPRINT_05_DESIGN.md`](./SPRINT_05_DESIGN.md) та [`SPRINT_05_PLAN.md`](./SPRINT_05_PLAN.md) — дизайн і план поточного Спринта 05 (плани виконаних Спринтів 01–04 видалено, вони є в git-історії).

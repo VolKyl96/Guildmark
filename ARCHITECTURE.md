@@ -11,7 +11,7 @@ Guildmark/
 ├── CLAUDE.md                  # Інженерні інваріанти й правила безпеки
 ├── ARCHITECTURE.md            # Технічна архітектура всіх шарів
 ├── GAME_DESIGN_CORE.md        # Геймдизайн бізнес-моделей, династій і живого міста
-├── SPRINT_01_PLAN.md          # Покроковий план першого спринта
+├── ROADMAP.md                 # Дорожня карта; план поточного спринта — SPRINT_NN_PLAN.md
 ├── package.json               # pnpm workspaces, скрипти збірки, тестів та релізу
 ├── pnpm-workspace.yaml
 ├── tsconfig.base.json
