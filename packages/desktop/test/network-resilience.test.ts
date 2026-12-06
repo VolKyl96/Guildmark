@@ -92,7 +92,8 @@ describe("tunnel lifecycle", () => {
     const proc = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), exitCode: null, killed: false, kill: () => true });
     const pending = spawnTunnel(4000, { spawnImpl: () => proc as unknown as ChildProcess });
     proc.stderr.emit("data", 'failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel"');
-    proc.stderr.emit("data", "INF |  https://brave-otter-12.trycloudflare.com  |");
+    proc.stderr.emit("data", "INF |  https://brave-ot"); // the URL arrives split across two chunks
+    proc.stderr.emit("data", "ter-12.trycloudflare.com  |");
     const handle = await pending;
     expect(handle).toMatchObject({ kind: "cloudflared", publicHost: "brave-otter-12.trycloudflare.com", alive: true });
     proc.emit("exit", 1);
@@ -106,11 +107,12 @@ describe("guest auto-reconnect", () => {
     await host.handleLocal({ type: "startGame", houseName: "Velmar" });
     const invite = parseInviteUri(await host.inviteUri())!;
     const views: PlayerWorldView[] = [];
-    const table = new RemoteTable(invite, (v) => views.push(v), () => undefined);
+    const errors: string[] = [];
+    const table = new RemoteTable(invite, (v) => views.push(v), (e) => errors.push(e));
     tables.push(table);
     table.connect();
     await vi.waitFor(() => expect(views.length).toBeGreaterThan(0));
-    return { invite, views, table };
+    return { invite, views, table, errors };
   }
   const socketOf = (t: RemoteTable) => (t as unknown as { socket: { terminate(): void } | null }).socket;
 
@@ -146,9 +148,35 @@ describe("guest auto-reconnect", () => {
     expect(socketOf(bad)).toBeNull();
   });
 
+  it("rejoins for a free chair when the host loads a table without its seat (4410)", async () => {
+    RemoteTable.retryBaseMs = 20;
+    const host = makeHost();
+    await host.handleLocal({ type: "startGame", houseName: "Velmar", houseSeatCount: 2 });
+    const views: PlayerWorldView[] = [];
+    const errors: string[] = [];
+    const table = new RemoteTable(parseInviteUri(await host.inviteUri())!, (v) => views.push(v), (e) => errors.push(e));
+    tables.push(table);
+    table.connect();
+    await vi.waitFor(() => expect(views.length).toBe(1));
+    expect(views[0].viewerSeatId).toBe(`${PLAYER_DYNASTY_ID}:s2`);
+
+    await host.handleLocal({ type: "startGame", houseName: "Velmar", houseSeatCount: 1 }); // seat :s2 is gone
+    await vi.waitFor(() => expect(host.seatIds()).toContain(views.at(-1)!.viewerSeatId));
+    expect(views.at(-1)!.viewerSeatId).not.toBe(`${PLAYER_DYNASTY_ID}:s2`);
+    expect(errors).toContain("reconnecting");
+  });
+
+  it("keeps a still-seated guest's house human after the host starts a new table", async () => {
+    const { views } = await joinTable();
+    const host = hosts.at(-1)!;
+    const seat = views[0].viewerDynastyId!;
+    await host.handleLocal({ type: "startGame", houseName: "Velmar" }); // same seat ids, fresh bot flags
+    expect(host.viewFor(seat)!.dynasties.find((d) => d.id === seat)!.isBot).toBe(false);
+  });
+
   it("does not fight back when its seat is resumed elsewhere (4409)", async () => {
     RemoteTable.retryBaseMs = 20;
-    const { invite, views, table } = await joinTable();
+    const { invite, views, table, errors } = await joinTable();
     const views2: PlayerWorldView[] = [];
     const second = new RemoteTable(invite, (v) => views2.push(v), () => undefined);
     tables.push(second);
@@ -158,6 +186,7 @@ describe("guest auto-reconnect", () => {
     await sleep(150);
     expect(views.length).toBe(settled);
     expect(socketOf(table)).toBeNull();
+    expect(errors.at(-1)).toBe("connection_lost");
   });
 });
 

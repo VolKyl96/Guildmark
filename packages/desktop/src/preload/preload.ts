@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type { AnyCommand, PlayerWorldView } from "@guildmark/core";
 // Type-only: the bridge shape is owned by the UI store.
-import type { GuildmarkDesktopBridge, SavedGameSummary, StartGamePayload } from "../../../ui/src/store/types";
+import type { GuildmarkDesktopBridge, RemoteStatus, SavedGameSummary, StartGamePayload } from "../../../ui/src/store/types";
 
 // Sandboxed preload: no bundled game code, the version arrives via `additionalArguments`.
 const VERSION_FLAG = "--guildmark-version=";
@@ -51,6 +51,9 @@ const bridge = {
   },
   onInvite(listener: (uri: string) => void): () => void {
     return subscribe("gm:invite", listener);
+  },
+  onRemoteStatus(listener: (status: RemoteStatus) => void): () => void {
+    return subscribe("gm:remoteStatus", listener);
   },
 } satisfies GuildmarkDesktopBridge;
 

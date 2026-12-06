@@ -21,6 +21,16 @@
   overflow-y: auto;
 }
 
+/* Above the vote banner: a guest without a link cannot vote anyway. */
+.gm-game .gm-remote-status {
+  position: absolute;
+  z-index: 4;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 24px));
+}
+
 .gm-game .gm-hero {
   max-height: calc(100% - 110px);
   overflow-y: auto;

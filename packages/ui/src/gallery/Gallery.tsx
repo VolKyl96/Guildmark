@@ -5,6 +5,7 @@ import { TownEditor } from "../editor/TownEditor";
 import { HeroCard } from "../hud/HeroCard";
 import { HouseVoteBanner } from "../hud/HouseVoteBanner";
 import { LedgerDock } from "../hud/LedgerDock";
+import { RemoteStatusBanner } from "../hud/RemoteStatusBanner";
 import { TopBar } from "../hud/TopBar";
 import { CodexButton, LocaleToggle, Rubric } from "../kit/Buttons";
 import { PanelErrorBoundary } from "../kit/ErrorBoundary";
@@ -88,6 +89,13 @@ export function Gallery() {
             <LedgerDock />
           </div>
         )}
+      </Stand>
+
+      <Stand title="gallery.remote" locale={locale}>
+        <div class="gm-gallery-pair">
+          <RemoteStatusBanner status="reconnecting" locale={locale} />
+          <RemoteStatusBanner status="connection_lost" locale={locale} />
+        </div>
       </Stand>
 
       <Stand title="gallery.vote" locale={locale}>

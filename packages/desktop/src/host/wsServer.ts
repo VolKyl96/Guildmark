@@ -269,6 +269,13 @@ export class GameWsServer {
   /** Forget seats that no longer exist (e.g. after loading another chronicle). */
   retainSeats(seatIds: readonly string[]): void {
     this.seats.retain(seatIds);
+    // 4410: the guest forgets its seat token and rejoins for a free chair instead of watching a dead seat.
+    for (const [ws, conn] of this.conns) {
+      if (conn.seatId === null) continue;
+      if (!seatIds.includes(conn.seatId)) ws.close(4410, "seat removed");
+      // A new world starts its seats as bots: a guest who stays seated must take its house back.
+      else this.table.markSeatHuman?.(conn.seatId);
+    }
   }
 
   async close(): Promise<void> {

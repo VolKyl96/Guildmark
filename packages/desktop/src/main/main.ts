@@ -145,6 +145,7 @@ function hostRequest(message: Record<string, unknown>): Promise<unknown> {
 }
 
 function leaveRemote(): void {
+  if (remote) sendToRenderer("gm:remoteStatus", null);
   remote?.close();
   remote = null;
 }
@@ -195,12 +196,23 @@ function registerIpc(): void {
     const invite = typeof raw === "string" ? parseInviteUri(raw) : null;
     if (!trusted(event) || !invite) return;
     leaveRemote();
+    let status: "reconnecting" | "connection_lost" | null = null;
+    const setStatus = (next: typeof status) => {
+      if (remote !== table || next === status) return;
+      status = next;
+      sendToRenderer("gm:remoteStatus", next);
+    };
     const table = new RemoteTable(
       invite,
       (view: PlayerWorldView) => {
-        if (remote === table) sendToRenderer("gm:snapshot", view);
+        if (remote !== table) return;
+        setStatus(null);
+        sendToRenderer("gm:snapshot", view);
       },
-      (code) => console.warn("[guildmark] remote table:", code),
+      (code) => {
+        console.warn("[guildmark] remote table:", code);
+        if (code === "reconnecting" || code === "connection_lost") setStatus(code);
+      },
       SafeIdSchema.safeParse(rawSeat).data
     );
     remote = table;

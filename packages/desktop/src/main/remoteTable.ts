@@ -104,9 +104,11 @@ export class RemoteTable {
       } else if (msg.type === "error") {
         this.onError(msg.code);
         // A taken or missing chair: ask once more for any free one (the HUD shows which was given).
+        // A stored seat is refused when the host loaded another chronicle while we were away.
         const refused = msg.code === "seat_unknown" || msg.code === "seat_unauthorized";
-        if (refused && this.preferredSeatId && !RemoteTable.seats.has(this.key)) {
+        if (refused && (this.preferredSeatId || RemoteTable.seats.has(this.key))) {
           this.preferredSeatId = undefined;
+          RemoteTable.seats.delete(this.key);
           hello();
         }
       }
@@ -120,8 +122,11 @@ export class RemoteTable {
       this.socket = null;
       this.view = null; // the next socket starts a new delta chain with its welcome
       // 4409: our seat resumed elsewhere (retrying would make two clients evict each other); 4400: version mismatch.
-      if (this.stopped || code === 4409 || code === 4400) return;
-      if (this.retries >= RemoteTable.MAX_RETRIES) return this.onError("reconnect_failed");
+      if (this.stopped || code === 4409 || code === 4400 || this.retries >= RemoteTable.MAX_RETRIES) {
+        return this.onError("connection_lost");
+      }
+      if (code === 4410) RemoteTable.seats.delete(this.key); // our seat left the table: rejoin for any free one
+      this.onError("reconnecting");
       const delay = Math.min(RemoteTable.RETRY_MAX_MS, RemoteTable.retryBaseMs * 2 ** this.retries++);
       this.retryTimer = setTimeout(() => {
         this.retryTimer = null;

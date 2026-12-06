@@ -8,6 +8,7 @@ import { Gallery } from "./gallery/Gallery";
 import { HeroCard } from "./hud/HeroCard";
 import { HouseVoteBanner } from "./hud/HouseVoteBanner";
 import { LedgerDock } from "./hud/LedgerDock";
+import { RemoteStatusBanner } from "./hud/RemoteStatusBanner";
 import { StageViewport } from "./hud/StageViewport";
 import { TopBar } from "./hud/TopBar";
 import { useGameHotkeys } from "./hud/useGameHotkeys";
@@ -93,6 +94,7 @@ function GameScreen() {
   const workshopId = useSelector((s) => s.selectedWorkshopId);
   const bookOpen = useSelector((s) => s.openBookTab !== null);
   const activeModal = useSelector((s) => s.activeModal);
+  const remoteStatus = useSelector((s) => s.remoteStatus);
   const victoryOutcome = useSelector((s) => s.worldView.victoryOutcome);
   const [dismissedOutcomeMinute, setDismissedOutcomeMinute] = useState<number | null>(null);
   const ModalPanel = activeModal && MODALS[activeModal];
@@ -119,6 +121,7 @@ function GameScreen() {
       <TopBar />
       <HeroCard onCenter={() => engine.current?.centerOnViewerHero()} />
       <LedgerDock />
+      <RemoteStatusBanner status={remoteStatus} locale={locale} />
       <PanelErrorBoundary key="votes" locale={locale}>
         <HouseVoteBanner />
       </PanelErrorBoundary>

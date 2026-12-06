@@ -62,8 +62,16 @@ export function spawnTunnel(localPort: number, options: SpawnTunnelOptions = {})
       fallback();
       return;
     }
-    const scan = (chunk: Buffer | string) => {
-      const match = QUICK_TUNNEL_URL.exec(chunk.toString());
+    // One rolling tail per stream: the URL may arrive split across two `data` chunks.
+    const scanner = () => {
+      let tail = "";
+      return (chunk: Buffer | string) => {
+        tail = (tail + chunk.toString()).slice(-4096);
+        scan(tail);
+      };
+    };
+    const scan = (text: string) => {
+      const match = QUICK_TUNNEL_URL.exec(text);
       if (!match) return;
       const host = match[1].toLowerCase();
       finish({
@@ -75,8 +83,8 @@ export function spawnTunnel(localPort: number, options: SpawnTunnelOptions = {})
         close: kill,
       });
     };
-    proc.stdout?.on("data", scan);
-    proc.stderr?.on("data", scan);
+    proc.stdout?.on("data", scanner());
+    proc.stderr?.on("data", scanner());
     proc.once("error", fallback); // ENOENT: cloudflared not on PATH
     proc.once("exit", () => {
       exited = true;

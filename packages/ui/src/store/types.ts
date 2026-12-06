@@ -28,6 +28,9 @@ export interface SavedGameSummary {
 
 export type InviteResult = "invalid" | "desktop_only" | "sent";
 
+/** Guest link to a remote table; `null` while connected or playing locally. */
+export type RemoteStatus = "reconnecting" | "connection_lost" | null;
+
 /**
  * What the Electron preload exposes as `window.guildmarkDesktop`. The UI binds to
  * the host only when both `sendCommand` and `onSnapshot` exist; every other
@@ -48,6 +51,8 @@ export interface GuildmarkDesktopBridge {
   joinInvite?(uri: string, seatId?: string): void;
   /** Fired when the OS hands the app a `guildmark://` link. Returns unsubscribe. */
   onInvite?(listener: (uri: string) => void): () => void;
+  /** Guest connection state for the HUD banner. Returns unsubscribe. */
+  onRemoteStatus?(listener: (status: RemoteStatus) => void): () => void;
 }
 
 export interface AppState {
@@ -67,6 +72,7 @@ export interface AppState {
   readonly dockNotice: "saved" | "invite_copied" | null;
   /** A chronicle is running in this session and can be returned to. */
   readonly hasActiveGame: boolean;
+  readonly remoteStatus: RemoteStatus;
 }
 
 export interface AppStoreOptions {

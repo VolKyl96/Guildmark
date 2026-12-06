@@ -51,6 +51,7 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
     inviteUri: "",
     dockNotice: null,
     hasActiveGame: false,
+    remoteStatus: null,
   };
 
   const closed = { selectedWorkshopId: null, selectedPlotId: null, openBookTab: null, activeModal: null };
@@ -140,7 +141,7 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
       if (!INVITE_PATTERN.test(trimmed)) return "invalid";
       if (!bridge?.joinInvite) return "desktop_only";
       bridge.joinInvite(trimmed, seatId);
-      setState({ ...closed, selectedMemberId: null, screen: "game", hasActiveGame: true });
+      setState({ ...closed, selectedMemberId: null, screen: "game", hasActiveGame: true, remoteStatus: null });
       return "sent";
     },
     openWorkshop(workshopId) {
@@ -180,6 +181,7 @@ export function createAppStore(options: AppStoreOptions = {}): AppStore {
   if (bridge) {
     cleanups.push(bridge.onSnapshot!((worldView) => setState({ worldView })));
     if (bridge.onInvite) cleanups.push(bridge.onInvite((inviteUri) => setState({ inviteUri, screen: "lobby" })));
+    if (bridge.onRemoteStatus) cleanups.push(bridge.onRemoteStatus((remoteStatus) => setState({ remoteStatus })));
     const autoStart = (savedGames: readonly SavedGameSummary[]) => {
       if (!bridge.autoStart || destroyed || state.hasActiveGame || state.inviteUri) return;
       if (savedGames.length > 0) api.loadGame(savedGames[0].slot);

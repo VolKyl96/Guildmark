@@ -13,6 +13,8 @@ import { getAudioSettings, toggleAudioMute, updateAudioSettings } from "../src/a
 import { PanelErrorBoundary } from "../src/kit/ErrorBoundary";
 import { MemberPortrait } from "../src/kit/MemberPortrait";
 import { WaxSeal } from "../src/kit/WaxSeal";
+import { RemoteStatusBanner } from "../src/hud/RemoteStatusBanner";
+import type { RemoteStatus } from "../src/store/types";
 import { createAppStore, StoreContext } from "../src/store/store";
 import { TitleLobby } from "../src/windows/TitleLobby";
 import { DynastyBook } from "../src/windows/DynastyBook";
@@ -304,6 +306,29 @@ describe("standalone store", () => {
     expect(createAppStore({ bridge: { version: "0.1.0" } }).getState().connectionInfo.mode).toBe("standalone");
   });
 
+  it("shows the guest link state from the bridge, in both languages, and clears it on a new join", () => {
+    let push: (status: RemoteStatus) => void = () => undefined;
+    const store = createAppStore({
+      bridge: { version: "0.1.0", sendCommand: () => {}, onSnapshot: () => () => {}, joinInvite: () => {}, onRemoteStatus: (l) => ((push = l), () => {}) },
+    });
+    expect(store.getState().remoteStatus).toBeNull();
+    push("reconnecting");
+    expect(store.getState().remoteStatus).toBe("reconnecting");
+    push("connection_lost");
+    expect(store.getState().remoteStatus).toBe("connection_lost");
+    store.joinInvite(`guildmark://join/127.0.0.1:4100?t=${"a".repeat(32)}`);
+    expect(store.getState().remoteStatus).toBeNull();
+    store.destroy();
+    expect(render(<RemoteStatusBanner status={null} locale="en" />)).toBe("");
+    for (const locale of LOCALES) {
+      for (const status of ["reconnecting", "connection_lost"] as const) {
+        const html = render(<RemoteStatusBanner status={status} locale={locale} />);
+        expect(html).toContain(`data-status="${status}"`);
+        expect(html).toContain(t(`remote.${status}_hint`, locale).slice(0, 12));
+      }
+    }
+  });
+
   it("keeps a running chronicle resumable from the title page", () => {
     const store = createAppStore({ bridge: null });
     expect(store.getState().hasActiveGame).toBe(false);
@@ -339,6 +364,7 @@ describe("standalone store", () => {
     expect(html).toContain('data-window="scenes"');
     expect(html).toContain('data-window="folio"');
     expect(html).toContain('data-charter-composer="true"');
+    expect(html).toContain('data-status="connection_lost"');
     expect(html).not.toContain('"secret"');
 
     store.setScreen("game");
