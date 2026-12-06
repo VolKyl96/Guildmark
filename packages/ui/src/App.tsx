@@ -1,6 +1,8 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { ambientLightAt, minuteOfDay, seasonOf } from "@guildmark/core";
 import type { StageEngine } from "@guildmark/renderer";
+import { syncTownAmbience } from "./audio/audioBus";
 import { TownEditor } from "./editor/TownEditor";
 import { Gallery } from "./gallery/Gallery";
 import { HeroCard } from "./hud/HeroCard";
@@ -85,6 +87,9 @@ function useShellBindings(): void {
 function GameScreen() {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
+  const townId = useSelector((s) => s.worldView.townId);
+  const season = useSelector((s) => seasonOf(s.worldView.minute));
+  const darknessBucket = useSelector((s) => Math.round(ambientLightAt(minuteOfDay(s.worldView.minute)).darkness * 10) / 10);
   const workshopId = useSelector((s) => s.selectedWorkshopId);
   const bookOpen = useSelector((s) => s.openBookTab !== null);
   const activeModal = useSelector((s) => s.activeModal);
@@ -96,6 +101,11 @@ function GameScreen() {
   const PlotPanel = plotKind && PLOT_WINDOWS[plotKind];
   const engine = useRef<StageEngine | null>(null);
   useGameHotkeys(engine);
+
+  useEffect(() => {
+    syncTownAmbience({ active: true, townId, season, darkness: darknessBucket });
+    return () => syncTownAmbience({ active: false, townId, season, darkness: 0 });
+  }, [townId, season, darknessBucket]);
 
   const autoShowVictory =
     activeModal !== "victory" &&

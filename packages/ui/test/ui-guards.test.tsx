@@ -8,7 +8,10 @@ import { createInitialWorld, PLAYER_DYNASTY_ID, t, type Locale } from "@guildmar
 import { activeKinsman, deedStatus, plotWindow } from "../src/play";
 import { TownEditor } from "../src/editor/TownEditor";
 import { Gallery } from "../src/gallery/Gallery";
+import { FOLEY_CUES, playFoley } from "../src/audio/foley";
+import { getAudioSettings, toggleAudioMute, updateAudioSettings } from "../src/audio/audioBus";
 import { PanelErrorBoundary } from "../src/kit/ErrorBoundary";
+import { MemberPortrait } from "../src/kit/MemberPortrait";
 import { WaxSeal } from "../src/kit/WaxSeal";
 import { createAppStore, StoreContext } from "../src/store/store";
 import { TitleLobby } from "../src/windows/TitleLobby";
@@ -392,3 +395,73 @@ describe("manual play ergonomics", () => {
     store.destroy();
   });
 });
+
+describe("Sprint 05 guards: illuminated portraits, victory folio, and 8-cue audio bus", () => {
+  it("MemberPortrait renders youth/prime/elder/scar/regalia/memorial in an invariant Zero-CLS box without <text>", () => {
+    const heraldry = { primaryHex: "#7a1f1a", accentHex: "#c9a24a", sigil: "wheatsheaf" as const };
+    const youth = render(<MemberPortrait memberId="mem_a" name="Taras" sex="m" ageYears={18} heraldry={heraldry} size={56} />);
+    const prime = render(
+      <MemberPortrait
+        memberId="mem_a"
+        name="Taras"
+        sex="m"
+        ageYears={34}
+        heraldry={heraldry}
+        isHead
+        conditions={[{ id: "battle_scar", appliedAtMinute: 0, expiresAtMinute: null }]}
+        regalia="burgomaster"
+        size={56}
+      />
+    );
+    const elder = render(
+      <MemberPortrait memberId="mem_a" name="Taras" sex="m" ageYears={64} heraldry={heraldry} memorial size={56} />
+    );
+
+    expect(youth).toContain('data-age-stage="youth"');
+    expect(prime).toContain('data-age-stage="prime"');
+    expect(prime).toContain('data-has-scar="true"');
+    expect(prime).toContain('data-regalia="burgomaster"');
+    expect(elder).toContain('data-age-stage="elder"');
+    expect(elder).toContain('data-memorial="true"');
+    for (const html of [youth, prime, elder]) {
+      expect(html).toContain('style="width:56px;height:56px;min-width:56px;flex:0 0 56px"');
+      expect(html).not.toContain("<text");
+    }
+    expect(youth).not.toBe(prime);
+    expect(prime).not.toBe(elder);
+  });
+
+  it.each(LOCALES)("Gallery includes Sprint 05 portraits, victory folio, and audio controls cleanly (%s)", (locale) => {
+    const store = createAppStore({ locale, screen: "gallery" });
+    const html = render(
+      <StoreContext.Provider value={store}>
+        <Gallery />
+      </StoreContext.Provider>
+    );
+    expect(html).toContain('data-age-stage="youth"');
+    expect(html).toContain('data-age-stage="prime"');
+    expect(html).toContain('data-age-stage="elder"');
+    expect(html).toContain('data-has-scar="true"');
+    expect(html).toContain('data-regalia="burgomaster"');
+    expect(html).toContain('data-window="victory"');
+    expect(html).toContain("data-victory-standings");
+    expect(html).toContain('data-audio-mute="true"');
+    expect(fontViolations(html)).toEqual([]);
+    expect(html).not.toContain("gm-panel-error");
+    store.destroy();
+  });
+
+  it("audioBus clamps channel volumes, toggles mute cleanly, and handles all 8 foley cues without AudioContext", () => {
+    const updated = updateAudioSettings({ master: 2.5, ambience: -0.2, foley: 0.65, muted: false });
+    expect(updated).toEqual({ master: 1, ambience: 0, foley: 0.65, muted: false });
+    const toggled = toggleAudioMute();
+    expect(toggled.muted).toBe(true);
+    expect(getAudioSettings().muted).toBe(true);
+    toggleAudioMute();
+    expect(FOLEY_CUES).toHaveLength(8);
+    for (const cue of FOLEY_CUES) {
+      expect(() => playFoley(cue)).not.toThrow();
+    }
+  });
+});
+

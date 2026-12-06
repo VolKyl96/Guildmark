@@ -15,6 +15,7 @@ import {
 import { playFoley } from "../../audio/foley";
 import { CodexButton, Rubric } from "../../kit/Buttons";
 import { Choice } from "../../kit/Choice";
+import { deriveMemberRegalia, MemberPortrait } from "../../kit/MemberPortrait";
 import { houseNameOf, viewerOf } from "../../selectors";
 import { useSelector, useStore } from "../../store/store";
 
@@ -29,6 +30,11 @@ export function MagistratTab() {
 
   const { magistrat, civicProject, courtCases } = view;
   const house = (id: string | null) => (id ? houseNameOf(view, id, locale) : t("magistrat.vacant", locale));
+  const headOf = (dynastyId: string) => {
+    const dynasty = view.dynasties.find((d) => d.id === dynastyId);
+    const head = dynasty?.members.find((m) => m.isHead) ?? dynasty?.members[0];
+    return dynasty && head ? { dynasty, head } : null;
+  };
   const myWeight = civicVoteWeight(me);
   const holdsOffice = MAGISTRAT_OFFICE_IDS.some((id) => magistrat.offices[id].holderDynastyId === me.id);
   const isTribune = magistrat.offices.peoples_tribune.holderDynastyId === me.id;
@@ -124,7 +130,7 @@ export function MagistratTab() {
           <CodexButton
             onClick={() => {
               if (store.dispatchCommand({ type: "callFairAuction" })) {
-                playFoley("coin");
+                playFoley("gavel");
                 store.openModal("auction");
               }
             }}
@@ -219,18 +225,48 @@ export function MagistratTab() {
         ) : (
           courtCases.map((c) => {
             const canVote = holdsOffice && c.status === "open" && c.culpritDynastyId !== me.id && !c.voterDynastyIds.includes(me.id);
+            const plaintiff = headOf(c.plaintiffDynastyId);
+            const culprit = headOf(c.culpritDynastyId);
             return (
               <article key={c.id} class="gm-member" data-case={c.id}>
                 <div class="gm-row">
                   <strong>{t(`court.evidence.${c.kind}`, locale)}</strong>
                   <span class="gm-aux">{t(`court.status.${c.status}`, locale)}</span>
                 </div>
-                <div>
-                  {t("court.case_line", locale, {
-                    plaintiff: house(c.plaintiffDynastyId),
-                    culprit: house(c.culpritDynastyId),
-                    gold: c.fineGold,
-                  })}
+                <div class="gm-row">
+                  {plaintiff && (
+                    <MemberPortrait
+                      memberId={plaintiff.head.id}
+                      name={plaintiff.head.name}
+                      sex={plaintiff.head.sex}
+                      ageYears={plaintiff.head.ageYears}
+                      heraldry={plaintiff.dynasty.heraldry}
+                      isHead={plaintiff.head.isHead}
+                      conditions={plaintiff.head.conditions}
+                      regalia={deriveMemberRegalia(view, plaintiff.dynasty.id, plaintiff.head.isHead)}
+                      size={40}
+                    />
+                  )}
+                  <span>
+                    {t("court.case_line", locale, {
+                      plaintiff: house(c.plaintiffDynastyId),
+                      culprit: house(c.culpritDynastyId),
+                      gold: c.fineGold,
+                    })}
+                  </span>
+                  {culprit && (
+                    <MemberPortrait
+                      memberId={culprit.head.id}
+                      name={culprit.head.name}
+                      sex={culprit.head.sex}
+                      ageYears={culprit.head.ageYears}
+                      heraldry={culprit.dynasty.heraldry}
+                      isHead={culprit.head.isHead}
+                      conditions={culprit.head.conditions}
+                      regalia={deriveMemberRegalia(view, culprit.dynasty.id, culprit.head.isHead)}
+                      size={40}
+                    />
+                  )}
                 </div>
                 <div class="gm-aux gm-num">{t("court.tally", locale, { guilty: c.guiltyVotes, dismiss: c.dismissVotes })}</div>
                 {canVote && (
@@ -238,14 +274,14 @@ export function MagistratTab() {
                     <CodexButton
                       variant="primary"
                       onClick={() => {
-                        if (store.dispatchCommand({ type: "voteCourtCase", caseId: c.id, verdict: "guilty" })) playFoley("seal");
+                        if (store.dispatchCommand({ type: "voteCourtCase", caseId: c.id, verdict: "guilty" })) playFoley("gavel");
                       }}
                     >
                       {t("court.verdict.guilty", locale)}
                     </CodexButton>
                     <CodexButton
                       onClick={() => {
-                        if (store.dispatchCommand({ type: "voteCourtCase", caseId: c.id, verdict: "dismiss" })) playFoley("parchment");
+                        if (store.dispatchCommand({ type: "voteCourtCase", caseId: c.id, verdict: "dismiss" })) playFoley("gavel");
                       }}
                     >
                       {t("court.verdict.dismiss", locale)}

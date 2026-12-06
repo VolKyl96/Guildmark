@@ -4,6 +4,7 @@ import { GUILD_ADULT_AGE, MAX_DOWRY_GOLD, MAX_HOUSE_MEMBERS, t, type DynastyMemb
 import { playFoley } from "../../audio/foley";
 import { CodexButton, Rubric } from "../../kit/Buttons";
 import { Choice } from "../../kit/Choice";
+import { deriveMemberRegalia, MemberPortrait } from "../../kit/MemberPortrait";
 import { WaxSeal } from "../../kit/WaxSeal";
 import { houseNameOf, viewerOf } from "../../selectors";
 import { useSelector, useStore } from "../../store/store";
@@ -44,8 +45,13 @@ export function MarriageCharterModal() {
   if (!me) return null;
 
   const house = (id: string) => houseNameOf(view, id, locale);
+  const findMember = (dynastyId: string, memberId: string) => {
+    const dynasty = view.dynasties.find((d) => d.id === dynastyId);
+    const member = dynasty?.members.find((x) => x.id === memberId);
+    return dynasty && member ? { dynasty, member } : null;
+  };
   const memberName = (dynastyId: string, memberId: string) =>
-    view.dynasties.find((d) => d.id === dynastyId)?.members.find((x) => x.id === memberId)?.name ?? "—";
+    findMember(dynastyId, memberId)?.member.name ?? "—";
   const respond = (proposalId: string, accept: boolean) => {
     if (store.dispatchCommand({ type: "respondMarriage", proposalId, accept })) playFoley(accept ? "seal" : "parchment");
   };
@@ -82,42 +88,98 @@ export function MarriageCharterModal() {
     <>
       <Rubric>{t("marriage.title", locale)}</Rubric>
       <div class="gm-pacts">
-        {view.marriageProposals.map((mp) => (
-          <Charter key={mp.id} data-proposal={mp.id} a={house(mp.proposerDynastyId)} b={house(mp.targetDynastyId)} locale={locale}>
-            <h3 class="gm-title">
-              {t("marriage.line", locale, {
-                a: memberName(mp.proposerDynastyId, mp.proposerMemberId),
-                b: memberName(mp.targetDynastyId, mp.targetMemberId),
-              })}
-            </h3>
-            <div class="gm-pact-parties">{t("book.parties", locale, { a: house(mp.proposerDynastyId), b: house(mp.targetDynastyId) })}</div>
-            <p>{t("marriage.lives", locale, { house: house(mp.receivingDynastyId) })}</p>
-            <div class="gm-aux gm-num">{t("marriage.dowry_line", locale, { gold: mp.dowryGold })}</div>
-            <div class="gm-pact-actions">
-              {mp.targetDynastyId === me.id && (
-                <>
-                  <CodexButton variant="primary" onClick={() => respond(mp.id, true)}>
-                    {t("marriage.accept", locale)}
+        {view.marriageProposals.map((mp) => {
+          const left = findMember(mp.proposerDynastyId, mp.proposerMemberId);
+          const right = findMember(mp.targetDynastyId, mp.targetMemberId);
+          return (
+            <Charter key={mp.id} data-proposal={mp.id} a={house(mp.proposerDynastyId)} b={house(mp.targetDynastyId)} locale={locale}>
+              <div class="gm-row">
+                {left && (
+                  <MemberPortrait
+                    memberId={left.member.id}
+                    name={left.member.name}
+                    sex={left.member.sex}
+                    ageYears={left.member.ageYears}
+                    heraldry={left.dynasty.heraldry}
+                    isHead={left.member.isHead}
+                    conditions={left.member.conditions}
+                    regalia={deriveMemberRegalia(view, left.dynasty.id, left.member.isHead)}
+                    size={44}
+                  />
+                )}
+                {right && (
+                  <MemberPortrait
+                    memberId={right.member.id}
+                    name={right.member.name}
+                    sex={right.member.sex}
+                    ageYears={right.member.ageYears}
+                    heraldry={right.dynasty.heraldry}
+                    isHead={right.member.isHead}
+                    conditions={right.member.conditions}
+                    regalia={deriveMemberRegalia(view, right.dynasty.id, right.member.isHead)}
+                    size={44}
+                  />
+                )}
+                <h3 class="gm-title">
+                  {t("marriage.line", locale, {
+                    a: memberName(mp.proposerDynastyId, mp.proposerMemberId),
+                    b: memberName(mp.targetDynastyId, mp.targetMemberId),
+                  })}
+                </h3>
+              </div>
+              <div class="gm-pact-parties">{t("book.parties", locale, { a: house(mp.proposerDynastyId), b: house(mp.targetDynastyId) })}</div>
+              <p>{t("marriage.lives", locale, { house: house(mp.receivingDynastyId) })}</p>
+              <div class="gm-aux gm-num">{t("marriage.dowry_line", locale, { gold: mp.dowryGold })}</div>
+              <div class="gm-pact-actions">
+                {mp.targetDynastyId === me.id && (
+                  <>
+                    <CodexButton variant="primary" onClick={() => respond(mp.id, true)}>
+                      {t("marriage.accept", locale)}
+                    </CodexButton>
+                    <CodexButton onClick={() => respond(mp.id, false)}>{t("marriage.decline", locale)}</CodexButton>
+                  </>
+                )}
+                {mp.proposerDynastyId === me.id && (
+                  <CodexButton
+                    onClick={() => {
+                      if (store.dispatchCommand({ type: "cancelMarriageProposal", proposalId: mp.id })) playFoley("parchment");
+                    }}
+                  >
+                    {t("marriage.cancel", locale)}
                   </CodexButton>
-                  <CodexButton onClick={() => respond(mp.id, false)}>{t("marriage.decline", locale)}</CodexButton>
-                </>
-              )}
-              {mp.proposerDynastyId === me.id && (
-                <CodexButton
-                  onClick={() => {
-                    if (store.dispatchCommand({ type: "cancelMarriageProposal", proposalId: mp.id })) playFoley("parchment");
-                  }}
-                >
-                  {t("marriage.cancel", locale)}
-                </CodexButton>
-              )}
-            </div>
-          </Charter>
-        ))}
+                )}
+              </div>
+            </Charter>
+          );
+        })}
 
         {our && their ? (
           <Charter a={house(me.id)} b={house(their[0].id)} locale={locale}>
-            <h3 class="gm-title">{t("marriage.compose", locale)}</h3>
+            <div class="gm-row">
+              <MemberPortrait
+                memberId={our.id}
+                name={our.name}
+                sex={our.sex}
+                ageYears={our.ageYears}
+                heraldry={me.heraldry}
+                isHead={our.isHead}
+                conditions={our.conditions}
+                regalia={deriveMemberRegalia(view, me.id, our.isHead)}
+                size={44}
+              />
+              <MemberPortrait
+                memberId={their[1].id}
+                name={their[1].name}
+                sex={their[1].sex}
+                ageYears={their[1].ageYears}
+                heraldry={their[0].heraldry}
+                isHead={their[1].isHead}
+                conditions={their[1].conditions}
+                regalia={deriveMemberRegalia(view, their[0].id, their[1].isHead)}
+                size={44}
+              />
+              <h3 class="gm-title">{t("marriage.compose", locale)}</h3>
+            </div>
             <div class="gm-row">
               <Choice label={t("marriage.ours", locale)} value={our.id} options={ours.map((x) => [x.id, x.name] as const)} onChange={setOurs} />
               <Choice

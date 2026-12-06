@@ -17,6 +17,7 @@ import {
 } from "@guildmark/core";
 import { playFoley } from "../../audio/foley";
 import { CodexButton, Rubric } from "../../kit/Buttons";
+import { deriveMemberRegalia, MemberPortrait } from "../../kit/MemberPortrait";
 import { viewerOf } from "../../selectors";
 import { useSelector, useStore } from "../../store/store";
 import { roleTitle } from "../roles";
@@ -67,13 +68,28 @@ export function TapestryTree() {
             (member.guild === null || member.guildRank === 0);
           return (
             <article key={member.id} class="gm-member" data-member={member.id}>
-              <strong class="gm-title">
-                {member.isHead && <span aria-hidden="true">♔ </span>}
-                {member.name}
-              </strong>
-              <div class="gm-aux">
-                {t("book.age", locale, { age: member.ageYears })}
-                {member.isHead && ` · ${t("book.head", locale)}`}
+              <div class="gm-row">
+                <MemberPortrait
+                  memberId={member.id}
+                  name={member.name}
+                  sex={member.sex}
+                  ageYears={member.ageYears}
+                  heraldry={me.heraldry}
+                  isHead={member.isHead}
+                  conditions={member.conditions}
+                  regalia={deriveMemberRegalia(view, me.id, member.isHead)}
+                  size={52}
+                />
+                <div>
+                  <strong class="gm-title">
+                    {member.isHead && <span aria-hidden="true">♔ </span>}
+                    {member.name}
+                  </strong>
+                  <div class="gm-aux">
+                    {t("book.age", locale, { age: member.ageYears })}
+                    {member.isHead && ` · ${t("book.head", locale)}`}
+                  </div>
+                </div>
               </div>
               <div class="gm-aux">{guildLine(member, locale)}</div>
               {member.spouseMemberId !== undefined && (
@@ -158,9 +174,23 @@ export function TapestryTree() {
         <ul class="gm-sales">
           {me.ancestors.map((a) => (
             <li key={a.id} class="gm-num" data-ancestor={a.id}>
-              {a.wasHead && <span aria-hidden="true">♔ </span>}
-              {t("book.ancestor_line", locale, { name: a.name, year: a.diedAtYear, age: a.ageAtDeath })}
-              <span class="gm-aux"> · {guildLine(a, locale)}</span>
+              <div class="gm-row">
+                <MemberPortrait
+                  memberId={a.id}
+                  name={a.name}
+                  sex={a.sex}
+                  ageYears={a.ageAtDeath}
+                  heraldry={me.heraldry}
+                  isHead={a.wasHead}
+                  memorial
+                  size={36}
+                />
+                <div>
+                  {a.wasHead && <span aria-hidden="true">♔ </span>}
+                  {t("book.ancestor_line", locale, { name: a.name, year: a.diedAtYear, age: a.ageAtDeath })}
+                  <span class="gm-aux"> · {guildLine(a, locale)}</span>
+                </div>
+              </div>
             </li>
           ))}
         </ul>

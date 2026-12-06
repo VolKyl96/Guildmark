@@ -100,7 +100,7 @@ export function FairAuctionModal() {
           <CodexButton
             variant="primary"
             onClick={() => {
-              if (store.dispatchCommand({ type: "callFairAuction" })) playFoley("coin");
+              if (store.dispatchCommand({ type: "callFairAuction" })) playFoley("gavel");
             }}
           >
             {t("auction.call", locale)}

@@ -1,6 +1,7 @@
 import { CIVIC_RANK_DEFS, HERO_TASK_DEFINITIONS, isFreeHouse, resolveMsg, t, YARD_DEED_KINDS, type YardDeedKind } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, Meter, Rubric } from "../kit/Buttons";
+import { deriveMemberRegalia, MemberPortrait } from "../kit/MemberPortrait";
 import { activeKinsman, canPay, humanSeatsOf } from "../play";
 import { useSelector, useStore } from "../store/store";
 
@@ -39,15 +40,30 @@ export function HeroCard({ onCenter }: { readonly onCenter?: () => void }) {
 
   return (
     <section class="gm-card gm-hero">
-      <div class="gm-aux">
-        {member.isHead ? t("hud.hero.title", locale) : t(`role.${member.role}`, locale)}
-        {seats.length > 1 &&
-          ` · ${t("hud.seat", locale, {
-            seat: seats.findIndex((s) => s.seatId === view.viewerSeatId) + 1,
-            total: seats.length,
-          })}`}
+      <div class="gm-row">
+        <MemberPortrait
+          memberId={member.id}
+          name={member.name}
+          sex={member.sex}
+          ageYears={member.ageYears}
+          heraldry={me.heraldry}
+          isHead={member.isHead}
+          conditions={member.conditions}
+          regalia={deriveMemberRegalia(view, me.id, member.isHead)}
+          size={56}
+        />
+        <div>
+          <div class="gm-aux">
+            {member.isHead ? t("hud.hero.title", locale) : t(`role.${member.role}`, locale)}
+            {seats.length > 1 &&
+              ` · ${t("hud.seat", locale, {
+                seat: seats.findIndex((s) => s.seatId === view.viewerSeatId) + 1,
+                total: seats.length,
+              })}`}
+          </div>
+          <strong class="gm-title">{member.name}</strong>
+        </div>
       </div>
-      <strong class="gm-title">{member.name}</strong>
       {solo && me.pawns.length > 1 && (
         <div class="gm-segment" role="group" aria-label={t("hud.kinsman", locale)}>
           {me.pawns.map((p) => (

@@ -98,7 +98,7 @@ export function CaravansTab() {
         data-dispatch
         disabled={!allowed || poor}
         onClick={() => {
-          if (store.dispatchCommand({ type: "dispatchCaravan", ...order })) playFoley("seal");
+          if (store.dispatchCommand({ type: "dispatchCaravan", ...order })) playFoley("horn");
         }}
       >
         {t("caravan.send", locale, { cost: quote.totalOutlayGold })}

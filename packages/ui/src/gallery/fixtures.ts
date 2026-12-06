@@ -2,6 +2,8 @@ import {
   addCondition,
   applyPlayerCommand,
   createInitialWorld,
+  DAYS_PER_YEAR,
+  MINUTES_PER_DAY,
   openFairAuction,
   PLAYER_DYNASTY_ID,
   stepWorld,
@@ -40,6 +42,7 @@ export interface GalleryStores {
   readonly syndicate: AppStore;
   readonly scenes: AppStore;
   readonly folio: AppStore;
+  readonly victory: AppStore;
 }
 
 /** Isolated standalone stores; their clocks never start, and none touch the live table. */
@@ -348,6 +351,16 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
   const folio = make(folioWorld);
   folio.openModal("folio");
 
+  // Sprint 05 Victory Triumph Folio across 8 dynasties in Nebelsteg.
+  const vic0 = createInitialWorld({
+    townId: "nebelsteg",
+    houseCount: 8,
+    victoryRule: { mode: "chronicle_years", targetYears: 3 },
+  });
+  const victoryWorld = stepWorld({ ...vic0, minute: 3 * DAYS_PER_YEAR * MINUTES_PER_DAY - 1 }, 1);
+  const victory = make(victoryWorld);
+  victory.openModal("victory");
+
   return {
     hud: make(auctionWorld),
     vote,
@@ -368,5 +381,6 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
     syndicate,
     scenes,
     folio,
+    victory,
   };
 }

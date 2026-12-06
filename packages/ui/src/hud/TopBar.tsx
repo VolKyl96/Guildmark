@@ -4,6 +4,7 @@ import { CodexButton, LocaleToggle } from "../kit/Buttons";
 import { SeasonWheel } from "../kit/SeasonWheel";
 import { useSelector, useStore } from "../store/store";
 import { viewerOf } from "../selectors";
+import { AudioControl } from "./AudioControl";
 import { HouseShield } from "../kit/HouseShield";
 
 const PACES: readonly { pace: WorldPace; key: "hud.pace.pause" | "hud.pace.1x" | "hud.pace.2x" | "hud.pace.4x" }[] = [
@@ -120,7 +121,10 @@ export function TopBar() {
           </CodexButton>
         ))}
       </div>
-      <LocaleToggle locale={locale} onChange={store.setLocale} />
+      <div class="gm-row">
+        <AudioControl locale={locale} />
+        <LocaleToggle locale={locale} onChange={store.setLocale} />
+      </div>
     </header>
   );
 }

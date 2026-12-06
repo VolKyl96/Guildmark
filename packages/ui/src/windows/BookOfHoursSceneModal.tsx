@@ -158,7 +158,7 @@ export function BookOfHoursSceneModal() {
                             memberId: p.memberId,
                           })
                         ) {
-                          playFoley("seal");
+                          playFoley(s.kind === "tavern_dice" ? "dice" : "seal");
                         }
                       }}
                     >
@@ -226,7 +226,7 @@ export function BookOfHoursSceneModal() {
                   memberId: who.member.id,
                   ...(opponentId ? { opponentDynastyId: opponentId } : {}),
                 } as const;
-                if (store.dispatchCommand(cmd)) playFoley("seal");
+                if (store.dispatchCommand(cmd)) playFoley(kind === "tavern_dice" ? "dice" : "seal");
               }}
             >
               {t("scene.open", locale)}

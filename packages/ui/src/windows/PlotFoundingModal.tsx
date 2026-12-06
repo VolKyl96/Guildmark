@@ -54,7 +54,7 @@ export function PlotFoundingModal() {
               variant="primary"
               disabled={me.gold < cost(kind) || !canDynastyOperateKind(me, kind)}
               onClick={() => {
-                if (store.dispatchCommand({ type: "foundWorkshop", plotId: plot.id, kind })) playFoley("seal");
+                if (store.dispatchCommand({ type: "foundWorkshop", plotId: plot.id, kind })) playFoley("anvil");
               }}
             >
               {t("found.build", locale, { cost: cost(kind) })}

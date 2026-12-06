@@ -76,7 +76,7 @@ export function VictoryFolioModal({ onDismiss }: VictoryFolioModalProps) {
               variant="primary"
               data-continue-chronicle
               onClick={() => {
-                if (store.dispatchCommand({ type: "continueAfterVictory" })) playFoley("seal");
+                if (store.dispatchCommand({ type: "continueAfterVictory" })) playFoley("bell");
                 close();
               }}
             >

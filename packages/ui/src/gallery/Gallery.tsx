@@ -8,6 +8,7 @@ import { LedgerDock } from "../hud/LedgerDock";
 import { TopBar } from "../hud/TopBar";
 import { CodexButton, LocaleToggle, Rubric } from "../kit/Buttons";
 import { PanelErrorBoundary } from "../kit/ErrorBoundary";
+import { MemberPortrait } from "../kit/MemberPortrait";
 import { SeasonWheel } from "../kit/SeasonWheel";
 import { WaxSeal } from "../kit/WaxSeal";
 import { StoreContext, useSelector, useStore, type AppStore } from "../store/store";
@@ -18,6 +19,7 @@ import { HomesteadWindow } from "../windows/HomesteadWindow";
 import { LandmarkActivityModal } from "../windows/LandmarkActivityModal";
 import { PlotFoundingModal } from "../windows/PlotFoundingModal";
 import { SyndicateModal } from "../windows/SyndicateModal";
+import { VictoryFolioModal } from "../windows/VictoryFolioModal";
 import { WorkshopInspector } from "../windows/WorkshopInspector";
 import { YearFolioModal } from "../windows/YearFolioModal";
 import { createGalleryStores } from "./fixtures";
@@ -157,6 +159,74 @@ export function Gallery() {
         </Stand>
       </div>
 
+      <Stand title="gallery.portraits" locale={locale}>
+        <div class="gm-row">
+          <figure class="gm-stack">
+            <MemberPortrait
+              memberId="gal_youth"
+              name="Taras"
+              sex="m"
+              ageYears={18}
+              heraldry={{ primaryHex: "#7a1f1a", accentHex: "#c9a24a", sigil: "wheatsheaf" }}
+              size={64}
+            />
+            <figcaption class="gm-aux">{t("portrait.stage.youth", locale)}</figcaption>
+          </figure>
+          <figure class="gm-stack">
+            <MemberPortrait
+              memberId="gal_prime"
+              name="Andriy"
+              sex="m"
+              ageYears={36}
+              heraldry={{ primaryHex: "#7a1f1a", accentHex: "#c9a24a", sigil: "wheatsheaf" }}
+              isHead
+              conditions={[{ id: "battle_scar", appliedAtMinute: 0, expiresAtMinute: null }]}
+              size={64}
+            />
+            <figcaption class="gm-aux">{t("portrait.stage.prime", locale)}</figcaption>
+          </figure>
+          <figure class="gm-stack">
+            <MemberPortrait
+              memberId="gal_elder"
+              name="Olena"
+              sex="f"
+              ageYears={64}
+              heraldry={{ primaryHex: "#1d3a5f", accentHex: "#d8b45a", sigil: "scales" }}
+              isHead
+              regalia="burgomaster"
+              size={64}
+            />
+            <figcaption class="gm-aux">{t("portrait.stage.elder", locale)}</figcaption>
+          </figure>
+          <figure class="gm-stack">
+            <MemberPortrait
+              memberId="gal_tribune"
+              name="Erasmus"
+              sex="m"
+              ageYears={44}
+              heraldry={{ primaryHex: "#6b2d1f", accentHex: "#e0c47a", sigil: "scroll" }}
+              isHead
+              regalia="tribune"
+              size={64}
+            />
+            <figcaption class="gm-aux">{t("magistrat.office.peoples_tribune", locale)}</figcaption>
+          </figure>
+          <figure class="gm-stack">
+            <MemberPortrait
+              memberId="gal_ancestor"
+              name="Ostap"
+              sex="m"
+              ageYears={71}
+              heraldry={{ primaryHex: "#7a1f1a", accentHex: "#c9a24a", sigil: "wheatsheaf" }}
+              isHead
+              memorial
+              size={64}
+            />
+            <figcaption class="gm-aux">{t("book.ancestors", locale)}</figcaption>
+          </figure>
+        </div>
+      </Stand>
+
       <div class="gm-gallery-pair">
         <Stand title="gallery.scenes" locale={locale}>
           {provide(fixtures.scenes, <BookOfHoursSceneModal />)}
@@ -165,6 +235,10 @@ export function Gallery() {
           {provide(fixtures.folio, <YearFolioModal />)}
         </Stand>
       </div>
+
+      <Stand title="gallery.victory" locale={locale}>
+        {provide(fixtures.victory, <VictoryFolioModal />)}
+      </Stand>
 
       <Stand title="gallery.book" locale={locale}>
         {provide(fixtures.pacts, <DynastyBook />)}
