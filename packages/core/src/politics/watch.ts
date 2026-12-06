@@ -8,12 +8,7 @@ import type { DistrictId, Vec2 } from "../nav/types";
 import { getTownProfile, type TownId } from "../towns/registry";
 import type { WorldState } from "../world/types";
 
-export const WATCH_BASE_BEATS = ["sp_sub_north_to_market", "sp_smithy_to_mill", "sp_stone_bridge"] as const;
 export const WATCH_PX_PER_GAME_MINUTE = 9;
-/** Default Kronburg Captain beats, kept exported for tests. */
-export const CAPTAIN_BEATS: Readonly<Partial<Record<DistrictId, string>>> = getTownProfile("kronburg").captainBeats;
-/** Default Kronburg stationary lantern posts, kept exported for tests. */
-export const DISTRICT_WATCH_POSTS: Readonly<Partial<Record<DistrictId, Vec2>>> = getTownProfile("kronburg").districtWatchPosts;
 
 function beatPosition(townId: TownId, splineId: string, minute: number, phase: number): Vec2 {
   const town = getTownProfile(townId).graph;

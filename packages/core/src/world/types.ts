@@ -272,10 +272,3 @@ export function totalWorldGold(world: WorldState): number {
   return total + (world.civicProject?.rewardEscrowGold ?? 0) + (world.activeAuction?.leadingBidEscrowGold ?? 0) + (world.activeScene?.stakeEscrowGold ?? 0);
 }
 
-export function findDynasty(world: WorldState, id: string): Dynasty | null {
-  return world.dynasties.find((d) => d.id === id) ?? null;
-}
-
-export function findWorkshop(world: WorldState, id: string): Workshop | null {
-  return world.workshops.find((w) => w.id === id) ?? null;
-}

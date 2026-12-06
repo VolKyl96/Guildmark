@@ -30,7 +30,6 @@ export const HelloSchema = z
     reconnectToken: z.string().regex(RECONNECT_TOKEN_PATTERN).optional(),
   })
   .strict();
-export type Hello = z.infer<typeof HelloSchema>;
 
 export type WireErrorCode =
   | "bad_message"

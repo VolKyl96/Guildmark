@@ -44,13 +44,6 @@ export function hiddenRoll(worldSecret: number, scope: string): number {
 /**
  * Deterministic integer in [minInclusive, maxInclusive].
  */
-export function rollInt(seed: string, minInclusive: number, maxInclusive: number): number {
-  const lo = Math.ceil(Math.min(minInclusive, maxInclusive));
-  const hi = Math.floor(Math.max(minInclusive, maxInclusive));
-  if (hi <= lo) return lo;
-  return lo + Math.floor(roll(seed) * (hi - lo + 1));
-}
-
 /**
  * Deterministic element selection from a non-empty array.
  */

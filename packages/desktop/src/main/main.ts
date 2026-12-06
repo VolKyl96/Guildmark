@@ -24,8 +24,6 @@ import { INVITE_URI_PATTERN, LocalHostOutboundSchema, StartGamePayloadSchema } f
 import { SaveSlotSchema } from "../host/saveStore";
 import { parseInviteUri, RemoteTable } from "./remoteTable";
 
-export const DESKTOP_VERSION = GUILDMARK_VERSION;
-
 /** `--quick`: the renderer jumps straight into the latest (or a new) chronicle. */
 const isQuickLaunch = process.argv.includes("--quick");
 

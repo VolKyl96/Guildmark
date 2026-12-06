@@ -22,7 +22,6 @@ import { plotDoorway } from "./create";
 import type { Dynasty, WorldState } from "./types";
 
 /** Default Kronburg eastern highway edge, kept exported for tests. */
-export const CARAVAN_EDGE_POINT: Vec2 = { x: 2240, y: 1340 };
 const GATE_TRIGGER_ID = "trig_imperial_gate";
 const CARAVAN_YARD_SLOT_ID = "slot:trading_house:caravan_yard";
 

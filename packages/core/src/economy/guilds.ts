@@ -5,12 +5,6 @@ import type { WorkshopKind } from "../nav/types";
 export type GuildId = "yeomen" | "craftsmen" | "merchants";
 export const GUILD_IDS: readonly GuildId[] = ["yeomen", "craftsmen", "merchants"];
 
-export const GUILD_NAMES: Readonly<Record<GuildId, Msg>> = {
-  yeomen: m("Цех Йоменів", "Yeomen's Guild"),
-  craftsmen: m("Цех Ремісників", "Craftsmen's Guild"),
-  merchants: m("Купецька Гільдія", "Merchants' Guild"),
-};
-
 /** Apprentice, Journeyman, Master, Elder. */
 export type GuildRank = 0 | 1 | 2 | 3;
 export const GUILD_RANKS: readonly GuildRank[] = [0, 1, 2, 3];

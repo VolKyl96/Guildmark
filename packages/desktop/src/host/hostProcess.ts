@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import {
-  GUILDMARK_VERSION,
   PLAYER_DYNASTY_ID,
   applyPlayerCommand,
   createInitialWorld,
@@ -23,7 +22,6 @@ import { SaveStore } from "./saveStore";
 import { buildInviteUri, spawnTunnel, type TunnelHandle } from "./tunnel";
 import { GameWsServer, type GameTable, type GameWsServerOptions } from "./wsServer";
 
-export const HOST_VERSION = GUILDMARK_VERSION;
 /** Real milliseconds per tick; one tick advances `pace` game minutes. */
 export const HOST_TICK_MS = 500;
 /** Snapshot fan-out cap: a burst of guest commands coalesces into one trailing publish. */

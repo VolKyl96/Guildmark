@@ -41,7 +41,6 @@ export class Camera2D {
   private velocityY = 0;
   private zoomTarget: number | null = null;
   private zoomAnchor: Vec2 = { x: 0, y: 0 };
-  private element: HTMLElement | null = null;
   private detachListeners: (() => void) | null = null;
 
   constructor(private readonly options: Camera2DOptions) {
@@ -170,7 +169,6 @@ export class Camera2D {
   /** Binds Pointer Events and the wheel to a canvas element. */
   attach(element: HTMLElement): void {
     this.detachListeners?.();
-    this.element = element;
     const local = (e: MouseEvent): Vec2 => {
       const r = element.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -209,7 +207,6 @@ export class Camera2D {
   destroy(): void {
     this.detachListeners?.();
     this.detachListeners = null;
-    this.element = null;
     this.gesture = null;
     this.stopMotion();
   }

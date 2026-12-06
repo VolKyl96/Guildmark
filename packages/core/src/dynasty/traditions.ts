@@ -79,10 +79,6 @@ export const TRADITION_DEFINITIONS: Readonly<Record<TraditionId, TraditionDefini
   )),
 };
 
-export function hasTradition(d: Pick<Dynasty, "traditions">, id: TraditionId): boolean {
-  return d.traditions.includes(id);
-}
-
 /** Not yet held, renown reached, and the branch parent already adopted. */
 export function canAdoptTradition(dynasty: Pick<Dynasty, "traditions" | "renown">, id: TraditionId): boolean {
   if (!Object.hasOwn(TRADITION_DEFINITIONS, id)) return false;

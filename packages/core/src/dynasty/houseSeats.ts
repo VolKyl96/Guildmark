@@ -20,7 +20,6 @@ import type { MarriageProposal, MarriageTerms } from "./marriage";
 import type { PactTerms } from "../politics/pacts";
 import type { DynastyMember } from "./traits";
 
-export const MAX_HOUSE_SEATS = 4;
 export const MAX_TABLE_SEATS = 16;
 export const TABLE_HOUSE_COUNTS = [4, 5, 6, 7, 8] as const;
 export type TableHouseCount = (typeof TABLE_HOUSE_COUNTS)[number];

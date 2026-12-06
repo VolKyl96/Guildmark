@@ -4,7 +4,6 @@ export const MINUTES_PER_DAY = MINUTES_PER_HOUR * HOURS_PER_DAY; // 1440
 export const DAY_START_MINUTE = 6 * MINUTES_PER_HOUR; // 06:00 (360)
 export const WORK_START_MINUTE = 7 * MINUTES_PER_HOUR; // 07:00 (420)
 export const WORK_END_MINUTE = 19 * MINUTES_PER_HOUR; // 19:00 (1140)
-export const NIGHT_START_MINUTE = 22 * MINUTES_PER_HOUR; // 22:00 (1320)
 
 export const DAYS_PER_SEASON = 3;
 export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
@@ -62,11 +61,6 @@ export function phaseOfDay(minOfDayRaw: number): DayPhase {
   if (m >= 900 && m < 1080) return "afternoon"; // 15:00 - 18:00
   if (m >= 1080 && m < 1290) return "dusk"; // 18:00 - 21:30
   return "night"; // 21:30 - 05:00
-}
-
-export function isNightMinute(worldMinute: number): boolean {
-  const m = minuteOfDay(worldMinute);
-  return m >= NIGHT_START_MINUTE || m < DAY_START_MINUTE;
 }
 
 export function isWorkshopShiftMinute(worldMinute: number): boolean {

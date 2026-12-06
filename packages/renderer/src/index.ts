@@ -1,7 +1,3 @@
-import { GUILDMARK_VERSION } from "@guildmark/core";
-
-export const RENDERER_VERSION = GUILDMARK_VERSION;
-
 export { StageEngine, type StageEngineOptions } from "./StageEngine";
 export { StageScene } from "./StageScene";
 export * from "./Camera2D";
