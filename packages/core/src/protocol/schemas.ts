@@ -218,8 +218,13 @@ export const SetPaceCommandSchema = z
 export const AdvanceTimeCommandSchema = z
   .object({ type: z.literal("advanceTime"), minutes: z.number().finite().int().min(1).max(1440) })
   .strict();
+export const ContinueAfterVictoryCommandSchema = z.object({ type: z.literal("continueAfterVictory") }).strict();
 
-export const HostCommandSchema = z.discriminatedUnion("type", [SetPaceCommandSchema, AdvanceTimeCommandSchema]);
+export const HostCommandSchema = z.discriminatedUnion("type", [
+  SetPaceCommandSchema,
+  AdvanceTimeCommandSchema,
+  ContinueAfterVictoryCommandSchema,
+]);
 export type HostCommand = z.infer<typeof HostCommandSchema>;
 
 export const AnyCommandSchema = z.discriminatedUnion("type", [

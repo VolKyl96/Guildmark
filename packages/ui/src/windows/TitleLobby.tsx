@@ -8,7 +8,9 @@ import {
   TOWN_IDS,
   type HouseSeatCount,
   type OriginId,
+  type TableHouseCount,
   type TownId,
+  type VictoryRule,
 } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, LocaleToggle, Rubric } from "../kit/Buttons";
@@ -24,8 +26,16 @@ const INVITE_MESSAGES = {
 
 const DEFAULT_HOUSE = "Velmar";
 const SEAT_COUNTS: readonly HouseSeatCount[] = [1, 2, 3, 4];
-/** Rival houses of a fresh table; their ids are the same in every chronicle. */
-const RIVALS = createInitialWorld().dynasties.filter((d) => d.id !== PLAYER_DYNASTY_ID);
+const HOUSE_COUNTS: readonly TableHouseCount[] = [5, 6, 7, 8];
+const VICTORY_PRESETS = [
+  { id: "endless", labelKey: "victory.mode.endless", rule: { mode: "endless" } },
+  { id: "chronicle_3", labelKey: "victory.mode.chronicle_years_3", rule: { mode: "chronicle_years", targetYears: 3 } },
+  { id: "chronicle_5", labelKey: "victory.mode.chronicle_years_5", rule: { mode: "chronicle_years", targetYears: 5 } },
+  { id: "ascendancy_race", labelKey: "victory.mode.ascendancy_race", rule: { mode: "ascendancy_race" } },
+] as const;
+type VictoryPresetId = (typeof VICTORY_PRESETS)[number]["id"];
+/** Rival houses of an 8-house table; their ids stay consistent across chronicles. */
+const ALL_RIVALS = createInitialWorld({ houseCount: 8 }).dynasties.filter((d) => d.id !== PLAYER_DYNASTY_ID);
 
 export function TitleLobby() {
   const store = useStore();
@@ -38,7 +48,11 @@ export function TitleLobby() {
   const [townId, setTownId] = useState<TownId>("kronburg");
   const [origin, setOrigin] = useState<OriginId>("yeomen");
   const [seatCount, setSeatCount] = useState<HouseSeatCount>(1);
+  const [houseCount, setHouseCount] = useState<TableHouseCount>(6);
+  const [victoryPreset, setVictoryPreset] = useState<VictoryPresetId>("endless");
   const [seatId, setSeatId] = useState("");
+  const rivals = ALL_RIVALS.slice(0, Math.max(0, houseCount - 1));
+  const selectedVictory: VictoryRule = VICTORY_PRESETS.find((v) => v.id === victoryPreset)?.rule ?? { mode: "endless" };
 
   return (
     <main class="gm-lobby">
@@ -60,7 +74,7 @@ export function TitleLobby() {
           onSubmit={(event) => {
             event.preventDefault();
             playFoley("seal");
-            store.startNewGame(houseName, origin, seatCount, townId);
+            store.startNewGame(houseName, origin, seatCount, townId, houseCount, selectedVictory);
           }}
         >
           <span class="gm-aux">{t("lobby.town", locale)}</span>
@@ -82,6 +96,28 @@ export function TitleLobby() {
             {SEAT_COUNTS.map((n) => (
               <CodexButton key={n} variant="ghost" data-seats={n} aria-pressed={seatCount === n} onClick={() => setSeatCount(n)}>
                 {n}
+              </CodexButton>
+            ))}
+          </div>
+          <span class="gm-aux">{t("lobby.house_count", locale)}</span>
+          <div class="gm-segment" role="group" aria-label={t("lobby.house_count", locale)}>
+            {HOUSE_COUNTS.map((n) => (
+              <CodexButton key={n} variant="ghost" data-houses={n} aria-pressed={houseCount === n} onClick={() => setHouseCount(n)}>
+                {n}
+              </CodexButton>
+            ))}
+          </div>
+          <span class="gm-aux">{t("lobby.victory_mode", locale)}</span>
+          <div class="gm-grid-cards" role="group" aria-label={t("lobby.victory_mode", locale)}>
+            {VICTORY_PRESETS.map((preset) => (
+              <CodexButton
+                key={preset.id}
+                variant="ghost"
+                data-victory={preset.id}
+                aria-pressed={victoryPreset === preset.id}
+                onClick={() => setVictoryPreset(preset.id)}
+              >
+                {t(preset.labelKey, locale)}
               </CodexButton>
             ))}
           </div>
@@ -139,7 +175,7 @@ export function TitleLobby() {
               ...SEAT_COUNTS.slice(1).map(
                 (n) => [seatIdFor(PLAYER_DYNASTY_ID, n), t("lobby.seat_shared", locale, { n })] as const
               ),
-              ...RIVALS.map((d) => [d.id, t("lobby.seat_rival", locale, { house: houseTitle(d.houseName, locale) })] as const),
+              ...rivals.map((d) => [d.id, t("lobby.seat_rival", locale, { house: houseTitle(d.houseName, locale) })] as const),
             ]}
             onChange={setSeatId}
           />

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ALL_STOCK_GOOD_IDS, CARAVAN_PHASES, CellarGoodIdSchema, DIPLOMACY_MEMORY_KINDS, GuildStatuteIdSchema, MAX_DIPLOMACY_MEMORIES, MAX_TRUST, HOMESTEAD_YARD_IDS, HomesteadYardIdSchema, MAX_CELLAR_UNITS, MAX_MATURED_SEASONS, TraditionIdSchema, DistantCityIdSchema, MAX_CARAVAN_UNITS, CONDITION_IDS, GOOD_IDS, GoodIdSchema, MAX_ORDER_UNITS, MAX_SEASONAL_ORDERS, OutskirtsActivityKindSchema, OutskirtsEncounterIdSchema, SeasonSchema, type GoodId, type StockGoodId, FamilyRoleSchema, GuildIdSchema, HeroTaskKindSchema, MAX_HEALTH, MAX_DOWRY_GOLD, MAX_PACT_COLLATERAL_GOLD, PactClauseOfferSchema, MIN_HEALTH, RoomIdSchema, SafeIdSchema, TRAIT_IDS, type TraitId, WorkshopKindSchema } from "@guildmark/core";
+import { ALL_STOCK_GOOD_IDS, CARAVAN_PHASES, CellarGoodIdSchema, DIPLOMACY_MEMORY_KINDS, GuildStatuteIdSchema, MAX_DIPLOMACY_MEMORIES, MAX_TRUST, HOMESTEAD_YARD_IDS, HomesteadYardIdSchema, MAX_CELLAR_UNITS, MAX_MATURED_SEASONS, TraditionIdSchema, DistantCityIdSchema, MAX_CARAVAN_UNITS, CONDITION_IDS, GOOD_IDS, GoodIdSchema, MAX_ORDER_UNITS, MAX_SEASONAL_ORDERS, OutskirtsActivityKindSchema, OutskirtsEncounterIdSchema, SeasonSchema, VictoryRuleSchema, type GoodId, type StockGoodId, FamilyRoleSchema, GuildIdSchema, HeroTaskKindSchema, MAX_HEALTH, MAX_DOWRY_GOLD, MAX_PACT_COLLATERAL_GOLD, PactClauseOfferSchema, MIN_HEALTH, RoomIdSchema, SafeIdSchema, TRAIT_IDS, type TraitId, WorkshopKindSchema } from "@guildmark/core";
 
 export const IdObject = z.object({ id: SafeIdSchema }).passthrough();
 export const MAX_ENTITIES = 4096;
@@ -254,5 +254,28 @@ export const SavedCoalition = (guildId: "yeomen" | "craftsmen" | "merchants") =>
       votes: z.record(SafeIdSchema, SafeIdSchema).refine((v) => Object.keys(v).length <= 16, "too many votes"),
     })
     .strict();
+
+export const SavedVictoryRule = VictoryRuleSchema;
+const SavedVictoryStanding = z
+  .object({
+    dynastyId: SafeIdSchema,
+    renown: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    liquidGold: CoinValue,
+    workshopsGold: CoinValue,
+    homesteadGold: CoinValue,
+    netWorthGold: CoinValue,
+    grandeurScore: z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  })
+  .strict();
+export const SavedVictoryOutcome = z
+  .object({
+    mode: z.enum(["chronicle_years", "ascendancy_race"]),
+    achievedAtMinute: MinuteValue,
+    achievedYear: z.number().finite().int().min(0).max(1_000_000),
+    winnerDynastyId: SafeIdSchema,
+    standings: z.array(SavedVictoryStanding).max(16),
+    continuedFreePlay: z.boolean(),
+  })
+  .strict();
 
 /** Bounded structural validation of a persisted `WorldState`. */

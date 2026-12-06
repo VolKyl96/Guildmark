@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HOMESTEAD_YARD_IDS, ROOM_IDS } from "../dynasty/homestead";
+import { TABLE_HOUSE_COUNTS } from "../dynasty/houseSeats";
 import { TRADITION_IDS } from "../dynasty/traditions";
 import { CELLAR_GOOD_IDS } from "../economy/cellars";
 import { FREE_COMPANY_CONTRACT_IDS } from "../economy/freeCompany";
@@ -9,6 +10,7 @@ import { SIGNATURE_WARE_IDS } from "../economy/guildmark";
 import { SEASONS } from "../time/clock";
 import { MAX_WORLD_HEIGHT, MAX_WORLD_WIDTH, TOWN_IDS } from "../towns/registry";
 import { OUTSKIRTS_ACTIVITY_KINDS, OUTSKIRTS_CHOICE_IDS, OUTSKIRTS_ENCOUNTER_IDS } from "../world/encounters";
+import { VICTORY_MODES } from "../world/victory";
 import { HERO_TASK_KINDS } from "../world/types";
 
 export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
@@ -69,3 +71,21 @@ export const TraditionIdSchema = z.enum(TRADITION_IDS);
 export const HomesteadYardIdSchema = z.enum(HOMESTEAD_YARD_IDS);
 export const FreeCompanyContractIdSchema = z.enum(FREE_COMPANY_CONTRACT_IDS);
 export const CellarGoodIdSchema = z.enum(CELLAR_GOOD_IDS);
+export const VictoryModeSchema = z.enum(VICTORY_MODES);
+export const TableHouseCountSchema = z.union(
+  TABLE_HOUSE_COUNTS.map((n) => z.literal(n)) as unknown as [
+    z.ZodLiteral<4>,
+    z.ZodLiteral<5>,
+    z.ZodLiteral<6>,
+    z.ZodLiteral<7>,
+    z.ZodLiteral<8>,
+  ]
+);
+export const VictoryRuleSchema = z
+  .object({
+    mode: VictoryModeSchema,
+    targetYears: z.union([z.literal(3), z.literal(5)]).optional(),
+    targetRenown: z.number().finite().int().min(10).max(10_000).optional(),
+    targetNetWorthGold: z.number().finite().int().min(100).max(1_000_000).optional(),
+  })
+  .strict();

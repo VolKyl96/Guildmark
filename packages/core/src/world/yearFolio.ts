@@ -42,7 +42,7 @@ export function buildYearFolio(world0: WorldState): YearFolio {
     convictionsCount: world0.courtCases.filter((c) => c.status === "guilty" && inYear(c.closedAtMinute)).length,
     // Every season's disaster is a pure roll of the host secret and has struck by year end.
     disasterSummary: SEASONS.map((_, i) => {
-      const d = rollSeasonDisaster(world0.secret, (y - 1) * SEASONS.length + i);
+      const d = rollSeasonDisaster(world0.secret, (y - 1) * SEASONS.length + i, world0.townId);
       return { kind: d.kind, targetDistrict: d.targetDistrict };
     }),
     leadingRenownDynastyId: leader?.id ?? null,

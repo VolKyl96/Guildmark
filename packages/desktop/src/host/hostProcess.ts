@@ -13,7 +13,9 @@ import {
   type HouseSeatCount,
   type OriginId,
   type PlayerWorldView,
+  type TableHouseCount,
   type TownId,
+  type VictoryRule,
   type WorldState,
 } from "@guildmark/core";
 import { LocalHostMessageSchema, type LocalHostMessage, type LocalHostOutbound } from "./messages";
@@ -74,8 +76,17 @@ export class GuildmarkHost implements GameTable {
 
   markSeatHuman(seatId: string): void {
     const world = this.world;
-    if (!world || !world.tableSeats.some((s) => s.seatId === seatId && !s.isHuman)) return;
-    this.commit({ ...world, tableSeats: world.tableSeats.map((s) => (s.seatId === seatId ? { ...s, isHuman: true } : s)) });
+    if (!world) return;
+    const target = world.tableSeats.find((s) => s.seatId === seatId);
+    if (!target) return;
+    const needSeat = !target.isHuman;
+    const needDyn = world.dynasties.some((d) => d.id === target.dynastyId && d.isBot);
+    if (!needSeat && !needDyn) return;
+    this.commit({
+      ...world,
+      tableSeats: needSeat ? world.tableSeats.map((s) => (s.seatId === seatId ? { ...s, isHuman: true } : s)) : world.tableSeats,
+      dynasties: needDyn ? world.dynasties.map((d) => (d.id === target.dynastyId ? { ...d, isBot: false } : d)) : world.dynasties,
+    });
   }
 
   viewFor(seatId: string): PlayerWorldView | null {
@@ -106,7 +117,15 @@ export class GuildmarkHost implements GameTable {
         if (this.world) this.commit(applyPlayerCommand(this.world, this.hostSeatId, msg.command, true));
         return;
       case "startGame":
-        this.startGame(msg.houseName, msg.origin, msg.houseSeatCount, msg.townId);
+        this.startGame(
+          msg.houseName,
+          msg.origin,
+          msg.houseSeatCount,
+          msg.townId,
+          msg.houseCount,
+          msg.seatsPerRivalHouse,
+          msg.victoryRule
+        );
         return;
       case "loadGame":
         return reply(msg.requestId, async () => {
@@ -142,7 +161,10 @@ export class GuildmarkHost implements GameTable {
     houseNameRaw: string,
     origin: OriginId = "yeomen",
     houseSeatCount: HouseSeatCount = 1,
-    townId: TownId = "kronburg"
+    townId: TownId = "kronburg",
+    houseCount: TableHouseCount = 6,
+    seatsPerRivalHouse: 1 | 2 = 1,
+    victoryRule?: VictoryRule
   ): void {
     const name = stripHousePrefix(houseNameRaw.trim());
     const secret = this.options.createSecret?.() ?? randomBytes(4).readUInt32BE(0);
@@ -152,6 +174,9 @@ export class GuildmarkHost implements GameTable {
         townId,
         playerOrigin: origin,
         playerHouseSeatCount: houseSeatCount,
+        houseCount,
+        seatsPerRivalHouse,
+        ...(victoryRule ? { victoryRule } : {}),
         ...(name ? { playerHouseName: name } : {}),
       })
     );

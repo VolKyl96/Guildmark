@@ -54,6 +54,7 @@ export * from "./world/tasks";
 export * from "./world/houseVotes";
 export * from "./world/healing";
 export * from "./world/homeCommands";
+export * from "./world/victory";
 export * from "./world/step";
 export * from "./world/commands";
 export * from "./bots/archetypes";

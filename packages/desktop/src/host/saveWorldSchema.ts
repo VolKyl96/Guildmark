@@ -2,11 +2,11 @@ import { z } from "zod";
 import { YEAR_THEME_IDS, HEIRLOOM_IDS, MAX_ANCESTORS, MAX_OPEN_HOUSE_VOTES, MAX_OPEN_MARRIAGE_PROPOSALS, MAX_OPEN_PACT_PROPOSALS, SafeIdSchema, SEASONS, SignatureWareIdSchema, TownIdSchema } from "@guildmark/core";
 import { SavedOwnEvidence, savedSyndicateWorldShape } from "./saveWorldSyndicate";
 import { SavedAuction, SavedCivicProject, SavedMagistrat, SavedPact, SavedPactProposal, SavedSupplyCart } from "./saveWorldPolitics";
-import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, stockGoodShape, SavedOutskirtsEncounter, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
+import { IdObject, MAX_ENTITIES, MinuteValue, SavedMember, SavedAncestor, SavedPawn, SavedHomestead, SavedCellarBatch, GoodUnits, stockGoodShape, SavedOutskirtsEncounter, SavedVictoryRule, SavedVictoryOutcome, SavedMarket, SavedSeasonalOrders, SavedWorkshop, SavedCaravan, SavedMarriageProposal, SavedHouseVote, SavedRelation, SavedCoalition } from "./saveWorldParts";
 
 
-/** 1 = Sprint 01 (the field is absent), 2 = Sprint 02, 3 = Sprint 03, 4 = Sprint 04. `ensureHouseSeats` upgrades older worlds on load. */
-export const SAVE_SCHEMA_VERSION = 4;
+/** 1 = Sprint 01 (absent), 2 = Sprint 02, 3 = Sprint 03, 4 = Sprint 04, 5 = Sprint 05. `ensureHouseSeats` upgrades older worlds on load. */
+export const SAVE_SCHEMA_VERSION = 5;
 
 /** Windows device names that must never become a file stem. */
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
@@ -106,5 +106,7 @@ export const SavedWorldSchema = z
     pactProposals: z.array(SavedPactProposal).max(MAX_OPEN_PACT_PROPOSALS * 16).optional(),
     supplyCarts: z.array(SavedSupplyCart).max(MAX_ENTITIES).optional(),
     ...savedSyndicateWorldShape,
+    victoryRule: SavedVictoryRule.optional(),
+    victoryOutcome: SavedVictoryOutcome.nullable().optional(),
   })
   .strict();

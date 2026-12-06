@@ -97,5 +97,21 @@ export function viewFor(world: WorldState, viewerSeatOrDynastyId: string | null)
     yearFolios: world.yearFolios.map(viewYearFolio),
     scoutedDisaster: viewScoutedDisaster(world, viewerDynastyId),
     activeScene: viewBookScene(world.activeScene, viewerDynastyId),
+    victoryRule: {
+      mode: world.victoryRule.mode,
+      ...(world.victoryRule.targetYears !== undefined ? { targetYears: world.victoryRule.targetYears } : {}),
+      ...(world.victoryRule.targetRenown !== undefined ? { targetRenown: world.victoryRule.targetRenown } : {}),
+      ...(world.victoryRule.targetNetWorthGold !== undefined ? { targetNetWorthGold: world.victoryRule.targetNetWorthGold } : {}),
+    },
+    victoryOutcome: world.victoryOutcome
+      ? {
+          mode: world.victoryOutcome.mode,
+          achievedAtMinute: world.victoryOutcome.achievedAtMinute,
+          achievedYear: world.victoryOutcome.achievedYear,
+          winnerDynastyId: world.victoryOutcome.winnerDynastyId,
+          continuedFreePlay: world.victoryOutcome.continuedFreePlay,
+          standings: world.victoryOutcome.standings.map((s) => ({ ...s })),
+        }
+      : null,
   };
 }

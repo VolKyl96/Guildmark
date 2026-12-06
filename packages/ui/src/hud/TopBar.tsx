@@ -37,6 +37,7 @@ export function TopBar() {
       ? Math.ceil((a.endsAtMinute - s.worldView.minute) * 0.5)
       : null;
   });
+  const hasVictory = useSelector((s) => s.worldView.victoryOutcome !== null);
 
   return (
     <header class="gm-card gm-topbar">
@@ -89,6 +90,18 @@ export function TopBar() {
           }}
         >
           ⚖ {t("auction.live_pill", locale, { seconds: auctionSeconds })}
+        </CodexButton>
+      )}
+      {hasVictory && (
+        <CodexButton
+          variant="secondary"
+          data-open-victory="true"
+          onClick={() => {
+            playFoley("parchment");
+            store.openModal("victory");
+          }}
+        >
+          ♔ {t("victory.open_pill", locale)}
         </CodexButton>
       )}
       <div class="gm-segment" role="group" aria-label={t("hud.speed", locale)}>

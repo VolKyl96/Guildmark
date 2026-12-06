@@ -733,9 +733,9 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
     expect(SavedWorldSchema.safeParse(JSON.parse(JSON.stringify(w).replace('"contributions":{}', '"contributions":{"__proto__":1}'))).success).toBe(false);
   });
 
-  it("saves and reloads a full Sprint 04 v4 chronicle (2v2 Book of Hours scene, court case, Year Folio)", async () => {
-    expect(SAVE_SCHEMA_VERSION).toBe(4);
-    const store = new SaveStore(path.join(tmp, "v4full"));
+  it("saves and reloads a full Sprint 04/05 v5 chronicle and keeps v4 compatible (2v2 Book of Hours scene, court case, Year Folio)", async () => {
+    expect(SAVE_SCHEMA_VERSION).toBe(5);
+    const store = new SaveStore(path.join(tmp, "v5full"));
     let w = createInitialWorld({ secret: SECRET, playerHouseSeatCount: 2 });
     w = applyPlayerCommand(w, PLAYER_DYNASTY_ID, {
       type: "openBookScene",
@@ -764,11 +764,15 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
         },
       ],
     };
-    const meta = await store.save("s04_v4", w);
-    expect(meta.schemaVersion).toBe(4);
-    const loaded = await store.loadSave("s04_v4");
-    expect(loaded.meta.schemaVersion).toBe(4);
+    const meta = await store.save("s05_v5", w);
+    expect(meta.schemaVersion).toBe(5);
+    const loaded = await store.loadSave("s05_v5");
+    expect(loaded.meta.schemaVersion).toBe(5);
     expect(loaded.world).toEqual(w);
+
+    const metaFile = path.join(store.dir, "s05_v5.meta.json");
+    await fsp.writeFile(metaFile, JSON.stringify({ ...meta, schemaVersion: 4 }));
+    expect((await store.loadSave("s05_v5")).meta.schemaVersion).toBe(4);
 
     const protoScene = JSON.stringify(w).replace('"committedMoves":{}', '"committedMoves":{"__proto__":"press"}');
     expect(SavedWorldSchema.safeParse(JSON.parse(protoScene)).success).toBe(false);

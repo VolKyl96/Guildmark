@@ -154,6 +154,16 @@ export const KRONBURG_PLOTS: readonly PlotSpot[] = [
     yardSlots: yardAnchors(1165, 580, 24, 14),
   },
   {
+    id: "manor_holm_east",
+    name: m("Реміснича Садиба під Скелею", "Cliffside Craftsmen Manor"),
+    kind: "manor",
+    district: "mill_valley",
+    center: { x: 825, y: 635 },
+    size: { w: 112, h: 82 },
+    doorway: { x: 850, y: 722 },
+    yardSlots: yardAnchors(825, 655, 24, 14),
+  },
+  {
     id: "ws_vacant_valley",
     name: m("Вільна Ділянка біля Перехрестя", "Vacant Crossway Lot"),
     kind: "workshop",
@@ -174,6 +184,16 @@ export const KRONBURG_PLOTS: readonly PlotSpot[] = [
     size: { w: 118, h: 88 },
     doorway: { x: 1320, y: 1100 },
     yardSlots: yardAnchors(1215, 1085, 24, 14),
+  },
+  {
+    id: "manor_meadow_ferry",
+    name: m("Двір коло Імперського Мосту", "Imperial Bridge Manor"),
+    kind: "manor",
+    district: "market_suburb",
+    center: { x: 1410, y: 965 },
+    size: { w: 114, h: 84 },
+    doorway: { x: 1430, y: 1070 },
+    yardSlots: yardAnchors(1410, 985, 24, 14),
   },
   {
     id: "manor_suburb_tribune",

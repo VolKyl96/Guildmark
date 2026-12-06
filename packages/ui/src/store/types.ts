@@ -1,14 +1,17 @@
-import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Season, TownId, WorldState } from "@guildmark/core";
+import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Season, TableHouseCount, TownId, VictoryRule, WorldState } from "@guildmark/core";
 
 export type Screen = "lobby" | "game" | "gallery" | "editor";
 export type BookTab = "lineage" | "seasons" | "caravans" | "coalitions" | "magistrat" | "pacts";
-export type ActiveModal = "auction" | "syndicate" | "scenes" | "folio" | null;
+export type ActiveModal = "auction" | "syndicate" | "scenes" | "folio" | "victory" | null;
 
 export interface StartGamePayload {
   readonly houseName: string;
   readonly origin?: OriginId;
   readonly houseSeatCount?: HouseSeatCount;
   readonly townId?: TownId;
+  readonly houseCount?: TableHouseCount;
+  readonly seatsPerRivalHouse?: 1 | 2;
+  readonly victoryRule?: VictoryRule;
 }
 
 export interface ConnectionInfo {
@@ -81,7 +84,14 @@ export interface AppStore {
   dispatchCommand(command: AnyCommand): boolean;
   setLocale(locale: Locale): void;
   setScreen(screen: Screen): void;
-  startNewGame(houseName: string, origin?: OriginId, houseSeatCount?: HouseSeatCount, townId?: TownId): void;
+  startNewGame(
+    houseName: string,
+    origin?: OriginId,
+    houseSeatCount?: HouseSeatCount,
+    townId?: TownId,
+    houseCount?: TableHouseCount,
+    victoryRule?: VictoryRule
+  ): void;
   loadGame(slot: string): void;
   /** Resolves false when saving is unavailable or the host refused. */
   saveGame(slot?: string): Promise<boolean>;

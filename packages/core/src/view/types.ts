@@ -26,6 +26,7 @@ import type { TownId } from "../towns/registry";
 import type { OutskirtsEncounter } from "../world/encounters";
 import type { YearFolio } from "../world/yearFolio";
 import type { BookSceneState, SceneMoveId } from "../world/sceneIds";
+import type { VictoryOutcome, VictoryRule } from "../world/victory";
 import type { ActiveTask, DisasterKind, DynastySecretBag, HeroTaskKind, Pact, UnrevealedDisaster, WorldPace, WorldSaleEvent } from "../world/types";
 
 export interface HeroPawnView {
@@ -162,4 +163,6 @@ export interface PlayerWorldView {
   readonly scoutedDisaster: ScoutedDisaster | null;
   /** Rival moves of the current round are masked until it resolves. */
   readonly activeScene: BookSceneView | null;
+  readonly victoryRule: VictoryRule;
+  readonly victoryOutcome: VictoryOutcome | null;
 }

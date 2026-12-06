@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { StageEngine } from "@guildmark/renderer";
 import { TownEditor } from "./editor/TownEditor";
 import { Gallery } from "./gallery/Gallery";
@@ -22,6 +22,7 @@ import { OutskirtsEncounterModal } from "./windows/OutskirtsEncounterModal";
 import { PlotFoundingModal } from "./windows/PlotFoundingModal";
 import { SyndicateModal } from "./windows/SyndicateModal";
 import { TitleLobby } from "./windows/TitleLobby";
+import { VictoryFolioModal } from "./windows/VictoryFolioModal";
 import { WorkshopInspector } from "./windows/WorkshopInspector";
 import { YearFolioModal } from "./windows/YearFolioModal";
 
@@ -36,6 +37,7 @@ const MODALS = {
   syndicate: SyndicateModal,
   scenes: BookOfHoursSceneModal,
   folio: YearFolioModal,
+  victory: VictoryFolioModal,
 };
 
 /** Keeps the `#gallery` / `#editor` routes, document language and Escape key in step with the store. */
@@ -86,12 +88,20 @@ function GameScreen() {
   const workshopId = useSelector((s) => s.selectedWorkshopId);
   const bookOpen = useSelector((s) => s.openBookTab !== null);
   const activeModal = useSelector((s) => s.activeModal);
+  const victoryOutcome = useSelector((s) => s.worldView.victoryOutcome);
+  const [dismissedOutcomeMinute, setDismissedOutcomeMinute] = useState<number | null>(null);
   const ModalPanel = activeModal && MODALS[activeModal];
   const plotId = useSelector((s) => s.selectedPlotId);
   const plotKind = useSelector((s) => plotWindow(s.worldView, s.selectedPlotId));
   const PlotPanel = plotKind && PLOT_WINDOWS[plotKind];
   const engine = useRef<StageEngine | null>(null);
   useGameHotkeys(engine);
+
+  const autoShowVictory =
+    activeModal !== "victory" &&
+    victoryOutcome !== null &&
+    !victoryOutcome.continuedFreePlay &&
+    dismissedOutcomeMinute !== victoryOutcome.achievedAtMinute;
 
   return (
     <div class="gm-game">
@@ -123,6 +133,15 @@ function GameScreen() {
       {ModalPanel && (
         <PanelErrorBoundary key={`modal:${activeModal}`} locale={locale} onClose={store.closeOverlays}>
           <ModalPanel />
+        </PanelErrorBoundary>
+      )}
+      {autoShowVictory && (
+        <PanelErrorBoundary
+          key="victory-auto"
+          locale={locale}
+          onClose={() => setDismissedOutcomeMinute(victoryOutcome.achievedAtMinute)}
+        >
+          <VictoryFolioModal onDismiss={() => setDismissedOutcomeMinute(victoryOutcome.achievedAtMinute)} />
         </PanelErrorBoundary>
       )}
     </div>

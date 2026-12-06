@@ -27,6 +27,7 @@ import type { CourtCase, CourtEvidence, SecretPoisoning, SyndicateOperative, Ven
 import type { YearFolio } from "./yearFolio";
 import type { BookSceneState } from "./sceneIds";
 import type { OutskirtsEncounter } from "./encounters";
+import type { VictoryOutcome, VictoryRule } from "./victory";
 
 /** Sprint 01 deeds: no travel requirement. */
 export const YARD_DEED_KINDS = ["inspect_yard", "guild_petition", "repair_hearth"] as const;
@@ -235,6 +236,10 @@ export interface WorldState {
   readonly yearFolios: readonly YearFolio[];
   /** Current (or last resolved) Book of Hours scene; its stake escrow is conserved gold. */
   readonly activeScene: BookSceneState | null;
+  /** Table victory condition chosen at creation. */
+  readonly victoryRule: VictoryRule;
+  /** Crowned chronicle victory outcome, or `null` while the table has not triggered victory. */
+  readonly victoryOutcome: VictoryOutcome | null;
 }
 
 /**

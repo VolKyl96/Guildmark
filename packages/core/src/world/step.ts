@@ -37,6 +37,7 @@ import { recordYearFolio } from "./yearFolio";
 import { stepCourt } from "../politics/court";
 import { stepSyndicate } from "../politics/syndicate";
 import { stepScenes } from "./scenes";
+import { stepVictory } from "./victory";
 
 /** Hero gate toll under the default `"normal"` tariff (see `heroGateToll`). */
 export const GATE_TOLL_GOLD = 2;
@@ -159,6 +160,7 @@ function stepOneMinute(world0: WorldState): WorldState {
   world = stepDisaster(world);
   world = stepAuction(world);
   world = stepScenes(world);
+  world = stepVictory(world0, world);
   return world;
 }
 

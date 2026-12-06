@@ -22,6 +22,8 @@ import type { DynastyMember } from "./traits";
 
 export const MAX_HOUSE_SEATS = 4;
 export const MAX_TABLE_SEATS = 16;
+export const TABLE_HOUSE_COUNTS = [4, 5, 6, 7, 8] as const;
+export type TableHouseCount = (typeof TABLE_HOUSE_COUNTS)[number];
 export const VOTE_GOLD_THRESHOLD = 100;
 export const MAX_OPEN_HOUSE_VOTES = 3;
 export const HOUSE_VOTE_TTL_MINUTES = 1440;
@@ -135,25 +137,28 @@ export function resolveActor(world: WorldState, actorSeatOrDynastyId: string): R
 }
 
 /**
- * Seats for a fresh table: `playerSeats` human seats for `playerDynastyId`
- * (pocket wallets only in a shared house), one primary seat for every other house.
+ * Seats for a fresh table: `playerSeats` human seats for `playerDynastyId`,
+ * `seatsPerRivalHouse` seat(s) for each rival house, capped at `MAX_TABLE_SEATS`.
  */
 export function makeTableSeats(
   dynasties: readonly Dynasty[],
   playerDynastyId: string,
-  playerSeats: HouseSeatCount
+  playerSeats: HouseSeatCount,
+  seatsPerRivalHouse: 1 | 2 = 1
 ): TableSeat[] {
-  return dynasties.flatMap((d) => {
-    const adults = adultMembers(d.members);
-    const count = d.id === playerDynastyId ? playerSeats : 1;
-    return adults.slice(0, count).map((mem, i) => ({
-      seatId: seatIdFor(d.id, i + 1),
-      dynastyId: d.id,
-      memberId: mem.id,
-      pocketGold: count >= 2 ? DEFAULT_POCKET_GOLD : 0,
-      isHuman: d.id === playerDynastyId,
-    }));
-  });
+  return dynasties
+    .flatMap((d) => {
+      const adults = adultMembers(d.members);
+      const count = d.id === playerDynastyId ? playerSeats : seatsPerRivalHouse;
+      return adults.slice(0, count).map((mem, i) => ({
+        seatId: seatIdFor(d.id, i + 1),
+        dynastyId: d.id,
+        memberId: mem.id,
+        pocketGold: count >= 2 ? DEFAULT_POCKET_GOLD : 0,
+        isHuman: d.id === playerDynastyId,
+      }));
+    })
+    .slice(0, MAX_TABLE_SEATS);
 }
 
 /** Saves written before civic standing start at their origin's service points. */
@@ -240,5 +245,7 @@ export function ensureHouseSeats(world: WorldState): WorldState {
     wergildProposals: sprint04.wergildProposals ?? [],
     yearFolios: sprint04.yearFolios ?? [],
     activeScene: sprint04.activeScene ?? null,
+    victoryRule: sprint04.victoryRule ?? { mode: "endless" },
+    victoryOutcome: sprint04.victoryOutcome ?? null,
   });
 }

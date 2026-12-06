@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AnyCommandSchema, MAX_SEQ, OriginIdSchema, SafeIdSchema, TownIdSchema, type PlayerWorldView } from "@guildmark/core";
+import { AnyCommandSchema, MAX_SEQ, OriginIdSchema, SafeIdSchema, TableHouseCountSchema, TownIdSchema, VictoryRuleSchema, type PlayerWorldView } from "@guildmark/core";
 import { SaveSlotSchema } from "./saveStore";
 
 export const RECONNECT_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
@@ -83,6 +83,9 @@ export const StartGamePayloadSchema = z
     origin: OriginIdSchema.optional(),
     houseSeatCount: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
     townId: TownIdSchema.optional(),
+    houseCount: TableHouseCountSchema.optional(),
+    seatsPerRivalHouse: z.union([z.literal(1), z.literal(2)]).optional(),
+    victoryRule: VictoryRuleSchema.optional(),
   })
   .strict();
 

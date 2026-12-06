@@ -18,6 +18,7 @@ import { castHouseVote, runHouseAction } from "./houseVotes";
 import { applyPoliticsCommand } from "./politicsCommands";
 import { stepWorld } from "./step";
 import { cancelHeroTask, startHeroTask } from "./tasks";
+import { continueAfterVictory } from "./victory";
 import type { Dynasty, MemberPawn, WorldState } from "./types";
 
 function replaceWorkshop(world: WorldState, next: Workshop): WorldState {
@@ -47,6 +48,7 @@ export function applyPlayerCommand(
     if (isHost !== true) return world;
     if (cmd.type === "setPace") return cmd.pace === world.pace ? world : { ...world, pace: cmd.pace };
     if (cmd.type === "advanceTime") return stepWorld(world, cmd.minutes);
+    if (cmd.type === "continueAfterVictory") return continueAfterVictory(world);
     return world;
   }
 

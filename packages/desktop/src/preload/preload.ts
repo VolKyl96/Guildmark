@@ -28,6 +28,10 @@ const bridge = {
       houseName: String(options?.houseName ?? ""),
       origin: options?.origin,
       houseSeatCount: options?.houseSeatCount,
+      townId: options?.townId,
+      houseCount: options?.houseCount,
+      seatsPerRivalHouse: options?.seatsPerRivalHouse,
+      victoryRule: options?.victoryRule,
     });
   },
   listSaves(): Promise<readonly SavedGameSummary[]> {
