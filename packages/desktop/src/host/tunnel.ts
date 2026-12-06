@@ -4,6 +4,8 @@ export interface TunnelHandle {
   /** Public `host[:port]` that goes into `guildmark://join/<host>?t=...`. */
   readonly publicHost: string;
   readonly kind: "cloudflared" | "lan";
+  /** `false` once the tunnel process has exited; the host then spawns a new one. */
+  readonly alive: boolean;
   close(): void;
 }
 
@@ -14,14 +16,15 @@ export interface SpawnTunnelOptions {
   readonly spawnImpl?: (command: string, args: readonly string[]) => ChildProcess;
 }
 
-const QUICK_TUNNEL_URL = /https:\/\/([a-z0-9-]+\.trycloudflare\.com)/i;
+// `api.trycloudflare.com` appears in cloudflared's own error lines and is never a tunnel host.
+export const QUICK_TUNNEL_URL = /https:\/\/((?!api\.)[a-z0-9-]+\.trycloudflare\.com)/i;
 
 export function buildInviteUri(publicHost: string, inviteSecret: string): string {
   return `guildmark://join/${publicHost}?t=${inviteSecret}`;
 }
 
 export function lanTunnel(localPort: number): TunnelHandle {
-  return { publicHost: `127.0.0.1:${localPort}`, kind: "lan", close: () => undefined };
+  return { publicHost: `127.0.0.1:${localPort}`, kind: "lan", alive: true, close: () => undefined };
 }
 
 /**
@@ -35,6 +38,7 @@ export function spawnTunnel(localPort: number, options: SpawnTunnelOptions = {})
   return new Promise((resolve) => {
     let child: ChildProcess | null = null;
     let settled = false;
+    let exited = false;
     const kill = () => {
       if (child !== null && child.exitCode === null && !child.killed) child.kill();
     };
@@ -60,12 +64,22 @@ export function spawnTunnel(localPort: number, options: SpawnTunnelOptions = {})
     }
     const scan = (chunk: Buffer | string) => {
       const match = QUICK_TUNNEL_URL.exec(chunk.toString());
-      if (match) finish({ publicHost: match[1].toLowerCase(), kind: "cloudflared", close: kill });
+      if (!match) return;
+      const host = match[1].toLowerCase();
+      finish({
+        publicHost: host,
+        kind: "cloudflared",
+        get alive() {
+          return !exited && !proc.killed;
+        },
+        close: kill,
+      });
     };
     proc.stdout?.on("data", scan);
     proc.stderr?.on("data", scan);
     proc.once("error", fallback); // ENOENT: cloudflared not on PATH
     proc.once("exit", () => {
+      exited = true;
       if (!settled) finish(lanTunnel(localPort));
     });
   });

@@ -26,6 +26,8 @@ import { GameWsServer, type GameTable, type GameWsServerOptions } from "./wsServ
 export const HOST_VERSION = GUILDMARK_VERSION;
 /** Real milliseconds per tick; one tick advances `pace` game minutes. */
 export const HOST_TICK_MS = 500;
+/** Snapshot fan-out cap: a burst of guest commands coalesces into one trailing publish. */
+export const PUBLISH_MIN_INTERVAL_MS = 200;
 
 /** The local host channel: Electron `parentPort` or a Node `MessagePort`. */
 export interface HostTransport {
@@ -56,7 +58,9 @@ export class GuildmarkHost implements GameTable {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = true;
   private ws: GameWsServer | null = null;
-  private tunnel: TunnelHandle | null = null;
+  private tunnel: Promise<TunnelHandle> | null = null;
+  private lastPublishAt = Number.NEGATIVE_INFINITY;
+  private publishTimer: ReturnType<typeof setTimeout> | null = null;
   private wsStarting: Promise<GameWsServer> | null = null;
   private readonly unsubscribe: () => void;
 
@@ -191,8 +195,24 @@ export class GuildmarkHost implements GameTable {
   /** Starts the game socket (and optional tunnel) on demand; returns the invite URI. */
   async inviteUri(): Promise<string> {
     const ws = await this.ensureWs();
-    if (!this.tunnel) this.tunnel = await (this.options.tunnel ?? spawnTunnel)(ws.port);
-    return buildInviteUri(this.tunnel.publicHost, ws.inviteSecret);
+    const tunnel = await this.ensureTunnel(ws.port);
+    return buildInviteUri(tunnel.publicHost, ws.inviteSecret);
+  }
+
+  /** One tunnel per host: concurrent callers share the spawn; a dead tunnel is replaced. */
+  private async ensureTunnel(port: number): Promise<TunnelHandle> {
+    const pending = this.tunnel;
+    if (pending) {
+      const handle = await pending;
+      if (handle.alive) return handle;
+      if (this.tunnel === pending) this.tunnel = null;
+    }
+    if (!this.running) throw new Error("host closed");
+    this.tunnel ??= (this.options.tunnel ?? spawnTunnel)(port).catch((error: unknown) => {
+      this.tunnel = null;
+      throw error;
+    });
+    return this.tunnel;
   }
 
   async ensureWs(): Promise<GameWsServer> {
@@ -216,8 +236,20 @@ export class GuildmarkHost implements GameTable {
     }
   }
 
+  /** Leading-edge publish, then at most one trailing publish per interval (reads the world at fire time). */
   private publish(): void {
-    if (!this.world) return;
+    if (this.publishTimer !== null || !this.running) return;
+    const wait = this.lastPublishAt + PUBLISH_MIN_INTERVAL_MS - Date.now();
+    if (wait <= 0) return this.publishNow();
+    this.publishTimer = setTimeout(() => {
+      this.publishTimer = null;
+      this.publishNow();
+    }, wait);
+  }
+
+  private publishNow(): void {
+    if (!this.world || !this.running) return;
+    this.lastPublishAt = Date.now();
     this.post({ type: "snapshot", view: viewFor(this.world, this.hostSeatId) });
     try {
       this.ws?.broadcast();
@@ -260,9 +292,13 @@ export class GuildmarkHost implements GameTable {
     this.running = false;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    if (this.publishTimer !== null) clearTimeout(this.publishTimer);
+    this.publishTimer = null;
     this.unsubscribe();
-    this.tunnel?.close();
+    // A tunnel still starting is closed once it resolves, so no cloudflared outlives the host.
+    const tunnel = this.tunnel;
     this.tunnel = null;
+    void tunnel?.then((t) => t.close(), () => undefined);
     const ws = this.ws ?? (this.wsStarting ? await this.wsStarting.catch(() => null) : null);
     this.ws = null;
     this.wsStarting = null;

@@ -159,7 +159,8 @@ export class GameWsServer {
   }
 
   private fail(ws: WebSocket, code: WireErrorCode): void {
-    this.send(ws, { type: "error", code });
+    // Droppable: a guest that floods and never reads must not grow the host's send buffer.
+    this.send(ws, { type: "error", code }, true);
   }
 
   private onMessage(ws: WebSocket, conn: Conn, data: RawData, isBinary: boolean): void {
@@ -183,7 +184,7 @@ export class GameWsServer {
     const parsed = parseWireClientMessage(raw);
     if (!parsed.ok) return this.fail(ws, "bad_message");
     this.table.applyRemote(conn.seatId, parsed.envelope.command);
-    this.send(ws, { type: "ack", seq: parsed.envelope.seq });
+    this.send(ws, { type: "ack", seq: parsed.envelope.seq }, true);
   }
 
   private onHello(ws: WebSocket, conn: Conn, raw: string): void {
@@ -225,6 +226,8 @@ export class GameWsServer {
   broadcast(): void {
     for (const [ws, conn] of this.conns) {
       if (conn.seatId === null || !this.seats.isOwner(conn.seatId, ws)) continue;
+      // Skip before building the view: a backlogged socket would drop the frame anyway.
+      if (ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > MAX_BUFFERED_BYTES) continue;
       const view = this.table.viewFor(conn.seatId);
       if (view) this.send(ws, { type: "snapshot", view }, true);
     }

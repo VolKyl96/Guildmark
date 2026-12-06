@@ -28,8 +28,15 @@ interface Seat {
  */
 export class RemoteTable {
   private static readonly seats = new Map<string, Seat>();
+  /** First reconnect delay; doubles per failed attempt up to `RETRY_MAX_MS`. Tests shorten it. */
+  static retryBaseMs = 1000;
+  static readonly RETRY_MAX_MS = 30_000;
+  static readonly MAX_RETRIES = 10;
   private socket: WebSocket | null = null;
   private seq = 0;
+  private stopped = false;
+  private retries = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly invite: ParsedInvite,
@@ -44,8 +51,17 @@ export class RemoteTable {
   }
 
   connect(): void {
+    if (this.stopped) return;
     const ws = new WebSocket(this.invite.wsUrl, { maxPayload: 4 * 1024 * 1024, handshakeTimeout: 15_000 });
     this.socket = ws;
+    // Bad invite (403) or no game socket (404): retrying cannot help.
+    ws.on("unexpected-response", (_req, res) => {
+      if (this.socket !== ws) return;
+      this.onError(`http_${res.statusCode ?? 0}`);
+      this.stopped = true;
+      res.resume();
+      ws.terminate();
+    });
     const hello = () => {
       const seat = RemoteTable.seats.get(this.key);
       const wanted = this.preferredSeatId ? { seatId: this.preferredSeatId } : {};
@@ -59,7 +75,7 @@ export class RemoteTable {
     };
     ws.on("open", hello);
     ws.on("message", (data, isBinary) => {
-      if (isBinary) return;
+      if (isBinary || this.socket !== ws) return;
       let json: unknown;
       try {
         json = JSON.parse(data.toString());
@@ -71,6 +87,7 @@ export class RemoteTable {
       const msg = parsed.data;
       if (msg.type === "welcome") {
         RemoteTable.seats.set(this.key, { seatId: msg.seatId, reconnectToken: msg.reconnectToken });
+        this.retries = 0;
         this.onView(msg.view as unknown as PlayerWorldView);
       } else if (msg.type === "snapshot") {
         this.onView(msg.view as unknown as PlayerWorldView);
@@ -84,7 +101,22 @@ export class RemoteTable {
         }
       }
     });
-    ws.on("error", (error) => this.onError(error.message));
+    ws.on("error", (error) => {
+      if (this.socket === ws) this.onError(error.message);
+    });
+    // `close` always follows `error`, so reconnects are scheduled only here.
+    ws.on("close", (code) => {
+      if (this.socket !== ws) return;
+      this.socket = null;
+      // 4409: our seat resumed elsewhere (retrying would make two clients evict each other); 4400: version mismatch.
+      if (this.stopped || code === 4409 || code === 4400) return;
+      if (this.retries >= RemoteTable.MAX_RETRIES) return this.onError("reconnect_failed");
+      const delay = Math.min(RemoteTable.RETRY_MAX_MS, RemoteTable.retryBaseMs * 2 ** this.retries++);
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        this.connect();
+      }, delay);
+    });
   }
 
   send(command: ClientCommand): void {
@@ -95,7 +127,11 @@ export class RemoteTable {
   }
 
   close(): void {
-    this.socket?.close();
+    this.stopped = true;
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    const ws = this.socket;
     this.socket = null;
+    ws?.close();
   }
 }

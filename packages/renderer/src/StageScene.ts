@@ -55,7 +55,8 @@ export class StageScene extends Container {
     this.roads.update(dtSeconds);
     this.sorted.update(dtSeconds, leadMinutes, worldMinute);
     this.weather.update(dtSeconds, ambient, minuteOfDay(worldMinute));
-    this.night.update(dtSeconds, ambient, worldMinute, this.sorted.lanternPositions());
+    // lanternPositions() merges carriers every frame; skip it while lanterns are unlit.
+    this.night.update(dtSeconds, ambient, worldMinute, ambient.lanternGlow > 0.01 ? this.sorted.lanternPositions() : []);
   }
 
   /** The shared gradient is not owned by any one sprite, so destroy it explicitly. */
