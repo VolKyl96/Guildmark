@@ -14,10 +14,10 @@
 - `packages/ui/src/windows/TitleLobby.tsx` *(вибір міста `Кронбург-на-Струмку` або `Небельштег`)*
 - `packages/core/test/nebelsteg-fairness.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Ввести `TownId = "kronburg" | "nebelsteg"` та `getTownGraph(townId)` у всіх шарах (`core`, `renderer`, `ui`, `desktop`) зі збереженням сумісності старих сейвів (`default: "kronburg"`).
-- [ ] **Крок 2:** Спроєктувати геометрію, 4 острівні/берегові квартали, сплайни мостів і ділянки **Небельштега** (`nebelsteg.ts` + `nebelstegPlots.ts`) і адаптувати `TerrainLayer` / `WaterRoadLayer` до річкових островів.
-- [ ] **Крок 3:** Додати вибір міста у `TitleLobby.tsx` та в `#editor`, покрити `nebelsteg-fairness.test.ts` (валідація зв'язності графа, рівність стартових садиб, 2-річна симуляція ботів у Небельштезі).
-- [ ] **Крок 4:** Коміт `feat(core,renderer,ui): add multi-town registry and river-island city of Nebelsteg`.
+- [x] **Крок 1:** Ввести `TownId = "kronburg" | "nebelsteg"` та `getTownGraph(townId)` у всіх шарах (`core`, `renderer`, `ui`, `desktop`) зі збереженням сумісності старих сейвів (`default: "kronburg"`).
+- [x] **Крок 2:** Спроєктувати геометрію, 4 острівні/берегові квартали, сплайни мостів і ділянки **Небельштега** (`nebelsteg.ts` + `nebelstegPlots.ts`) і адаптувати `TerrainLayer` / `WaterRoadLayer` до річкових островів.
+- [x] **Крок 3:** Додати вибір міста у `TitleLobby.tsx` та в `#editor`, покрити `nebelsteg-fairness.test.ts` (валідація зв'язності графа, рівність стартових садиб, 2-річна симуляція ботів у Небельштезі).
+- [x] **Крок 4:** Коміт `feat(core,renderer,ui): add multi-town registry and river-island city of Nebelsteg`.
 
 ---
 
@@ -30,10 +30,10 @@
 - `packages/ui/src/windows/OutskirtsEncounterModal.tsx` *(новий — ~150 рядків)*
 - `packages/core/test/return-cargo-encounters.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Додати зворотний заморський імпорт караванів (`spices`, `carmine`, `mountain_root`) та використання цих рідкісних дарів у бенкетах, сукновальнях і теріаку Аптеки.
-- [ ] **Крок 2:** Реалізувати системні **Фірмові Марки Роду (`Signature House Wares`)** для домів IV–V рангу Родового Клейма з премією попиту патриціїв та експорту.
-- [ ] **Крок 3:** Створити детермінований пул `Outskirts Encounters` при походах на околиці з вікном вибору `OutskirtsEncounterModal.tsx` та інваріантними тестами збереження золота й товарів.
-- [ ] **Крок 4:** Коміт `feat(core,ui): add caravan return imports, Guildmark signature wares, and outskirts encounters`.
+- [x] **Крок 1:** Додати зворотний заморський імпорт караванів (`spices`, `carmine`, `mountain_root`) та використання цих рідкісних дарів у бенкетах, сукновальнях і теріаку Аптеки.
+- [x] **Крок 2:** Реалізувати системні **Фірмові Марки Роду (`Signature House Wares`)** для домів IV–V рангу Родового Клейма з премією попиту патриціїв та експорту.
+- [x] **Крок 3:** Створити детермінований пул `Outskirts Encounters` при походах на околиці з вікном вибору `OutskirtsEncounterModal.tsx` та інваріантними тестами збереження золота й товарів.
+- [x] **Крок 4:** Коміт `feat(core,ui): add caravan return imports, Guildmark signature wares, and outskirts encounters`.
 
 ---
 
@@ -45,9 +45,9 @@
 - `packages/ui/src/windows/TitleLobby.tsx`, `packages/desktop/src/host/saveStore.ts` (`SAVE_SCHEMA_VERSION = 5`)
 - `packages/desktop/test/stress-16-seats.test.ts` *(новий)*
 
-- [ ] **Крок 1:** Реалізувати 3 режими партії (`chronicle_years`, `ascendancy_race`, `endless`) із чесною єдиною формулою Перемоги для цеховиків та Вільних Домів (`freeman`) і вікном `VictoryFolioModal.tsx` (з можливістю продовжити хроніку після тріумфу).
-- [ ] **Крок 2:** Підтримати столи до **8 активних Домів** та написати інтеграційний стрес-тест `stress-16-seats.test.ts` (16 одночасних місць у спільних і суперницьких домах, перевірка `maxPayload <= 16 KB`, `reconnectToken`, нуль розсинхрону дельт і швидкість тіку).
-- [ ] **Крок 3:** Коміт `feat(core,ui,desktop): add Victory Chronicle modes, 8-house support, SaveStore v5, and 16-seat sync stress tests`.
+- [x] **Крок 1:** Реалізувати 3 режими партії (`chronicle_years`, `ascendancy_race`, `endless`) із чесною єдиною формулою Перемоги для цеховиків та Вільних Домів (`freeman`) і вікном `VictoryFolioModal.tsx` (з можливістю продовжити хроніку після тріумфу).
+- [x] **Крок 2:** Підтримати столи до **8 активних Домів** та написати інтеграційний стрес-тест `stress-16-seats.test.ts` (16 одночасних місць у спільних і суперницьких домах, перевірка `maxPayload <= 16 KB`, `reconnectToken`, нуль розсинхрону дельт і швидкість тіку).
+- [x] **Крок 3:** Коміт `feat(core,ui,desktop): add Victory Chronicle modes, 8-house support, SaveStore v5, and 16-seat sync stress tests`.
 
 ---
 
@@ -59,10 +59,10 @@
 - `packages/ui/src/hud/HeroCard.tsx`, `packages/ui/src/windows/book/TapestryTree.tsx`, `packages/ui/src/hud/TopBar.tsx`
 - `packages/ui/src/gallery/fixtures.ts`, `packages/ui/src/gallery/Gallery.tsx`
 
-- [ ] **Крок 1:** Створити компонент `MemberPortrait.tsx` у графіці «Чорного часослова» (детерміновані риси роду, 3 вікові стадії, бойові шрами, регалії Магістрату/Цехмістра + готовність до зовнішніх PNG/WebP портретів) і вбудувати його в `HeroCard`, `TapestryTree`, Шлюбні грамоти й Суд.
-- [ ] **Крок 2:** Розширити звукову систему (`parchment`, `coin`, `seal`, `gavel`, `dice`, `horn`, `anvil`, `bell` + фоновий ембієнт води/вітру/вечірнього міста й компактний регулятор гучності / `Mute` у `TopBar` із збереженням у `localStorage`).
-- [ ] **Крок 3:** Додати вітрину вікових портретів та фінального Фоліанта Перемоги у `#gallery` (`UK + EN`, `Zero CLS`, `>= 12px`).
-- [ ] **Крок 4:** Коміт `feat(ui): add illuminated age-stage dynasty portraits and full WebAudio foley & town ambience bus`.
+- [x] **Крок 1:** Створити компонент `MemberPortrait.tsx` у графіці «Чорного часослова» (детерміновані риси роду, 3 вікові стадії, бойові шрами, регалії Магістрату/Цехмістра + готовність до зовнішніх PNG/WebP портретів) і вбудувати його в `HeroCard`, `TapestryTree`, Шлюбні грамоти й Суд.
+- [x] **Крок 2:** Розширити звукову систему (`parchment`, `coin`, `seal`, `gavel`, `dice`, `horn`, `anvil`, `bell` + фоновий ембієнт води/вітру/вечірнього міста й компактний регулятор гучності / `Mute` у `TopBar` із збереженням у `localStorage`).
+- [x] **Крок 3:** Додати вітрину вікових портретів та фінального Фоліанта Перемоги у `#gallery` (`UK + EN`, `Zero CLS`, `>= 12px`).
+- [x] **Крок 4:** Коміт `feat(ui): add illuminated age-stage dynasty portraits and full WebAudio foley & town ambience bus`.
 
 ---
 
@@ -73,10 +73,10 @@
 - `tools/art-pipeline/exportTownToBlender.mjs` *(новий — генерація геометрії Кронбурга й Небельштега під `Blender 5.2`)*
 - `packages/desktop/electron-builder.yml` *(новий)*, `packages/desktop/scripts/fuses.mjs` *(новий)*, `packages/desktop/package.json`
 
-- [ ] **Крок 1:** Вбудувати `townArtLoader.ts` у `TerrainLayer` та `NightLightLayer` (плавний сезонний кросфейд 4K текстур, якщо присутні в `assets/towns/<townId>/`, або чистий гравюрний рендер за замовчуванням).
-- [ ] **Крок 2:** Написати `tools/art-pipeline/exportTownToBlender.mjs`, який експортує точні координати `NavGraph` обох міст у готовий скрипт побудови 3D-рельєфу для `Blender 5.2`.
-- [ ] **Крок 3:** Налаштувати `electron-builder.yml` (Windows NSIS `Guildmark Setup`, асоціація протоколу `guildmark://`), скрипт загартування Electron Fuses та перевірити всі автоматичні тести безпеки хоста.
-- [ ] **Крок 4:** Коміт `feat(renderer,desktop,tools): add 4K seasonal canvas loader with fallback, Blender exporter, and Guildmark Setup builder config`.
+- [x] **Крок 1:** Вбудувати `townArtLoader.ts` у `TerrainLayer` та `NightLightLayer` (плавний сезонний кросфейд 4K текстур, якщо присутні в `assets/towns/<townId>/`, або чистий гравюрний рендер за замовчуванням).
+- [x] **Крок 2:** Написати `tools/art-pipeline/exportTownToBlender.mjs`, який експортує точні координати `NavGraph` обох міст у готовий скрипт побудови 3D-рельєфу для `Blender 5.2`.
+- [x] **Крок 3:** Налаштувати `electron-builder.yml` (Windows NSIS `Guildmark Setup`, асоціація протоколу `guildmark://`), скрипт загартування Electron Fuses та перевірити всі автоматичні тести безпеки хоста.
+- [x] **Крок 4:** Коміт `feat(renderer,desktop,tools): add 4K seasonal canvas loader with fallback, Blender exporter, and Guildmark Setup builder config`.
 
 ---
 
