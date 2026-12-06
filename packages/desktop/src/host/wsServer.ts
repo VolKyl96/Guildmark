@@ -6,7 +6,9 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 import {
   GUILDMARK_VERSION,
   HOST_COMMAND_TYPES,
+  MAX_DELTA_OPS,
   MAX_WIRE_MESSAGE_BYTES,
+  computeDelta,
   parseWireClientMessage,
   type ClientCommand,
   type PlayerWorldView,
@@ -24,6 +26,8 @@ import { SeatTable } from "./seats";
 export const MAX_BUFFERED_BYTES = 512_000;
 export const HELLO_TIMEOUT_MS = 10_000;
 export const WS_PATH = "/ws";
+/** Every Nth broadcast frame is a full snapshot, so a guest whose delta chain broke re-syncs (~10 s at 2 ticks/s). */
+export const KEYFRAME_EVERY = 20;
 
 /** What the socket server needs from the table that owns the world. */
 export interface GameTable {
@@ -48,6 +52,9 @@ interface Conn {
   seatId: string | null;
   readonly bucket: TokenBucket;
   helloTimer: ReturnType<typeof setTimeout> | null;
+  /** The view this socket was last sent; deltas are computed against it. */
+  base: PlayerWorldView | null;
+  framesSinceKeyframe: number;
 }
 
 function rejectUpgrade(socket: Duplex, status: "403 Forbidden" | "404 Not Found"): void {
@@ -130,6 +137,8 @@ export class GameWsServer {
       seatId: null,
       bucket: new TokenBucket(rate.capacity, rate.refillPerSecond),
       helloTimer: setTimeout(() => ws.close(4408, "hello timeout"), HELLO_TIMEOUT_MS),
+      base: null,
+      framesSinceKeyframe: 0,
     };
     conn.helloTimer?.unref?.();
     this.conns.set(ws, conn);
@@ -156,6 +165,17 @@ export class GameWsServer {
     if (droppable && ws.bufferedAmount > MAX_BUFFERED_BYTES) return false;
     ws.send(JSON.stringify(msg));
     return true;
+  }
+
+  /** Smaller of delta vs full snapshot; a keyframe when the chain is new or due. */
+  private frameFor(conn: Conn, view: PlayerWorldView): ServerWireMessage {
+    const snapshot: ServerWireMessage = { type: "snapshot", view };
+    if (conn.base === null || conn.framesSinceKeyframe + 1 >= KEYFRAME_EVERY) return snapshot;
+    const delta = computeDelta(conn.base, view);
+    if (delta.ops.length > MAX_DELTA_OPS) return snapshot;
+    // Arrays diff index-wise, so a shifted list can make the delta larger than the view itself.
+    const deltaBytes = JSON.stringify(delta).length;
+    return deltaBytes < JSON.stringify(view).length ? { type: "delta", delta } : snapshot;
   }
 
   private fail(ws: WebSocket, code: WireErrorCode): void {
@@ -213,13 +233,15 @@ export class GameWsServer {
     conn.helloTimer = null;
     conn.seatId = claim.seatId;
     if (claim.displaced instanceof WebSocket) claim.displaced.close(4409, "seat resumed elsewhere");
-    this.send(ws, {
+    const sent = this.send(ws, {
       type: "welcome",
       version: GUILDMARK_VERSION,
       seatId: claim.seatId,
       reconnectToken: claim.reconnectToken,
       view,
     });
+    conn.base = sent ? view : null;
+    conn.framesSinceKeyframe = 0;
   }
 
   /** Per-seat `viewFor` snapshots; slow sockets skip frames (backpressure). */
@@ -229,7 +251,18 @@ export class GameWsServer {
       // Skip before building the view: a backlogged socket would drop the frame anyway.
       if (ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > MAX_BUFFERED_BYTES) continue;
       const view = this.table.viewFor(conn.seatId);
-      if (view) this.send(ws, { type: "snapshot", view }, true);
+      if (!view) continue;
+      let frame: ServerWireMessage;
+      try {
+        frame = this.frameFor(conn, view);
+      } catch {
+        // computeDelta rejects NaN/non-plain values that JSON.stringify would null out; never starve the socket.
+        frame = { type: "snapshot", view };
+      }
+      // The base moves only with a frame that was actually queued: a dropped delta must not advance it.
+      if (!this.send(ws, frame, true)) continue;
+      conn.base = view;
+      conn.framesSinceKeyframe = frame.type === "delta" ? conn.framesSinceKeyframe + 1 : 0;
     }
   }
 

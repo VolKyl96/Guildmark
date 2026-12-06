@@ -5,8 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PlayerWorldView } from "@guildmark/core";
+import { WebSocket } from "ws";
+import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyDelta, createInitialWorld, stepWorld, viewFor, type PlayerWorldView, type WorldState } from "@guildmark/core";
 import { GuildmarkHost, PUBLISH_MIN_INTERVAL_MS, messagePortTransport } from "../src/host/hostProcess";
+import { GameWsServer, KEYFRAME_EVERY, WS_PATH } from "../src/host/wsServer";
 import { QUICK_TUNNEL_URL, lanTunnel, spawnTunnel, type TunnelHandle } from "../src/host/tunnel";
 import { parseInviteUri, RemoteTable } from "../src/main/remoteTable";
 
@@ -156,5 +158,87 @@ describe("guest auto-reconnect", () => {
     await sleep(150);
     expect(views.length).toBe(settled);
     expect(socketOf(table)).toBeNull();
+  });
+});
+
+describe("delta frames on the wire", () => {
+  it("rebuilds the exact view from deltas, with a full keyframe every KEYFRAME_EVERY frames", async () => {
+    let world: WorldState = createInitialWorld({ secret: 7 });
+    const server = new GameWsServer({
+      hostSeatId: PLAYER_DYNASTY_ID,
+      seatIds: () => world.tableSeats.map((s) => s.seatId),
+      viewFor: (seatId) => viewFor(world, seatId),
+      applyRemote: () => undefined,
+    });
+    const port = await server.listen();
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}?t=${server.inviteSecret}`);
+    const frames: { type: string; view?: PlayerWorldView; delta?: unknown }[] = [];
+    ws.on("message", (d) => frames.push(JSON.parse(d.toString())));
+    try {
+      await new Promise((r) => ws.once("open", r));
+      ws.send(JSON.stringify({ type: "hello", version: GUILDMARK_VERSION }));
+      await vi.waitFor(() => expect(frames[0]?.type).toBe("welcome"));
+      const count = KEYFRAME_EVERY + 3;
+      for (let i = 0; i < count; i++) {
+        world = stepWorld(world, 1);
+        server.broadcast();
+      }
+      await vi.waitFor(() => expect(frames).toHaveLength(count + 1));
+      const types = frames.slice(1).map((f) => f.type);
+      expect(types.filter((t) => t === "delta").length).toBeGreaterThan(count / 2);
+      expect(types[KEYFRAME_EVERY - 1]).toBe("snapshot");
+      let view = frames[0].view!;
+      for (const f of frames.slice(1)) view = f.type === "delta" ? applyDelta(view, f.delta) : f.view!;
+      expect(view).toEqual(viewFor(world, view.viewerSeatId ?? view.viewerDynastyId!));
+      const bytes = (t: string) => frames.slice(1).filter((f) => f.type === t).reduce((n, f) => n + JSON.stringify(f).length, 0);
+      const perDelta = bytes("delta") / types.filter((t) => t === "delta").length;
+      const perSnapshot = bytes("snapshot") / types.filter((t) => t === "snapshot").length;
+      console.info(`[delta wire] avg delta ${Math.round(perDelta)} B vs snapshot ${Math.round(perSnapshot)} B`);
+      expect(perDelta).toBeLessThan(perSnapshot / 2);
+    } finally {
+      ws.terminate();
+      await server.close();
+    }
+  });
+
+  it("falls back to a full snapshot when a view cannot be diffed (NaN)", async () => {
+    let view: unknown = { id: "w1", n: 1 };
+    const server = new GameWsServer({
+      hostSeatId: "dyn_host",
+      seatIds: () => ["dyn_host", "dyn_guest"],
+      viewFor: () => view as PlayerWorldView,
+      applyRemote: () => undefined,
+    });
+    const port = await server.listen();
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}?t=${server.inviteSecret}`);
+    const frames: Record<string, unknown>[] = [];
+    ws.on("message", (d) => frames.push(JSON.parse(d.toString())));
+    try {
+      await new Promise((r) => ws.once("open", r));
+      ws.send(JSON.stringify({ type: "hello", version: GUILDMARK_VERSION }));
+      await vi.waitFor(() => expect(frames[0]?.type).toBe("welcome"));
+      view = { id: "w1", n: Number.NaN };
+      server.broadcast();
+      await vi.waitFor(() => expect(frames[1]).toEqual({ type: "snapshot", view: { id: "w1", n: null } }));
+    } finally {
+      ws.terminate();
+      await server.close();
+    }
+  });
+
+  it("keeps a RemoteTable guest's view equal to the host's across delta frames", async () => {
+    const host = makeHost();
+    await host.handleLocal({ type: "startGame", houseName: "Velmar" });
+    const views: PlayerWorldView[] = [];
+    const table = new RemoteTable(parseInviteUri(await host.inviteUri())!, (v) => views.push(v), () => undefined);
+    tables.push(table);
+    table.connect();
+    await vi.waitFor(() => expect(views.length).toBe(1));
+    const seat = views[0].viewerSeatId ?? views[0].viewerDynastyId!;
+    for (let i = 0; i < 3; i++) {
+      await sleep(PUBLISH_MIN_INTERVAL_MS + 10);
+      host.tickOnce();
+    }
+    await vi.waitFor(() => expect(views.at(-1)).toEqual(host.viewFor(seat)));
   });
 });

@@ -1,5 +1,5 @@
 import { WebSocket } from "ws";
-import { GUILDMARK_VERSION, MAX_SEQ, type ClientCommand, type PlayerWorldView } from "@guildmark/core";
+import { GUILDMARK_VERSION, MAX_SEQ, applyDelta, type ClientCommand, type PlayerWorldView } from "@guildmark/core";
 import { INVITE_URI_PATTERN, ServerWireMessageSchema } from "../host/messages";
 
 export interface ParsedInvite {
@@ -37,6 +37,8 @@ export class RemoteTable {
   private stopped = false;
   private retries = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Last full view; `null` until a welcome/snapshot, or after a delta failed (wait for the next keyframe). */
+  private view: PlayerWorldView | null = null;
 
   constructor(
     private readonly invite: ParsedInvite,
@@ -88,9 +90,17 @@ export class RemoteTable {
       if (msg.type === "welcome") {
         RemoteTable.seats.set(this.key, { seatId: msg.seatId, reconnectToken: msg.reconnectToken });
         this.retries = 0;
-        this.onView(msg.view as unknown as PlayerWorldView);
+        this.setView(msg.view as unknown as PlayerWorldView);
       } else if (msg.type === "snapshot") {
-        this.onView(msg.view as unknown as PlayerWorldView);
+        this.setView(msg.view as unknown as PlayerWorldView);
+      } else if (msg.type === "delta") {
+        if (!this.view) return;
+        try {
+          this.setView(applyDelta(this.view, msg.delta));
+        } catch {
+          this.view = null;
+          this.onError("delta_rejected");
+        }
       } else if (msg.type === "error") {
         this.onError(msg.code);
         // A taken or missing chair: ask once more for any free one (the HUD shows which was given).
@@ -108,6 +118,7 @@ export class RemoteTable {
     ws.on("close", (code) => {
       if (this.socket !== ws) return;
       this.socket = null;
+      this.view = null; // the next socket starts a new delta chain with its welcome
       // 4409: our seat resumed elsewhere (retrying would make two clients evict each other); 4400: version mismatch.
       if (this.stopped || code === 4409 || code === 4400) return;
       if (this.retries >= RemoteTable.MAX_RETRIES) return this.onError("reconnect_failed");
@@ -117,6 +128,11 @@ export class RemoteTable {
         this.connect();
       }, delay);
     });
+  }
+
+  private setView(view: PlayerWorldView): void {
+    this.view = view;
+    this.onView(view);
   }
 
   send(command: ClientCommand): void {

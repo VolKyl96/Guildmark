@@ -238,8 +238,9 @@ describe("Test 3: host privileges live only on the local MessagePort", () => {
     expect(await host.saves.listSaves()).toEqual([]);
 
     host.tickOnce();
-    await guestA.next((m) => m.type === "snapshot");
-    await guestB.next((m) => m.type === "snapshot");
+    const frame = (m: Record<string, unknown>) => m.type === "snapshot" || m.type === "delta";
+    await guestA.next(frame);
+    await guestB.next(frame);
 
     for (const [guest, welcome, rivalToken] of [
       [guestA, welcomeA, welcomeB.reconnectToken],
@@ -248,7 +249,13 @@ describe("Test 3: host privileges live only on the local MessagePort", () => {
       const wire = JSON.stringify(guest.received);
       expect(wire).not.toContain(String(SECRET));
       expect(wire).not.toContain(rivalToken as string);
-      const keys = allKeys(guest.received.map((m) => m.view ?? null));
+      const keys = allKeys(guest.received.map((m) => m.view ?? m.delta ?? null));
+      // Delta paths name fields as array strings, not object keys.
+      for (const m of guest.received) {
+        for (const op of (m.delta as { ops: { path: unknown[] }[] } | undefined)?.ops ?? []) {
+          for (const seg of op.path) if (typeof seg === "string") keys.add(seg);
+        }
+      }
       for (const banned of ["secret", "secretBag", "unrevealedDisaster", "reconnectToken"]) expect(keys.has(banned)).toBe(false);
       for (const msg of guest.received.filter((m) => m.view)) {
         const view = msg.view as { viewerDynastyId: string; dynasties: { id: string; ownSecretBag: unknown }[] };

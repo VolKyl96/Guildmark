@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AnyCommandSchema, MAX_SEQ, OriginIdSchema, SafeIdSchema, TableHouseCountSchema, TownIdSchema, VictoryRuleSchema, type PlayerWorldView } from "@guildmark/core";
+import { AnyCommandSchema, MAX_DELTA_OPS, MAX_SEQ, OriginIdSchema, SafeIdSchema, TableHouseCountSchema, TownIdSchema, VictoryRuleSchema, type PlayerWorldView, type WorldDelta } from "@guildmark/core";
 import { SaveSlotSchema } from "./saveStore";
 
 export const RECONNECT_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
@@ -53,6 +53,8 @@ export type ServerWireMessage =
       readonly view: PlayerWorldView;
     }
   | { readonly type: "snapshot"; readonly view: PlayerWorldView }
+  /** Changes against the last snapshot/delta this socket was sent (keyframes repair a broken chain). */
+  | { readonly type: "delta"; readonly delta: WorldDelta }
   | { readonly type: "ack"; readonly seq: number }
   | { readonly type: "error"; readonly code: WireErrorCode };
 
@@ -68,6 +70,13 @@ export const ServerWireMessageSchema = z.discriminatedUnion("type", [
     })
     .strict(),
   z.object({ type: z.literal("snapshot"), view: z.object({ id: SafeIdSchema }).passthrough() }).strict(),
+  // Ops are deep-validated by `applyDelta` (forbidden keys, non-finite numbers, depth).
+  z
+    .object({
+      type: z.literal("delta"),
+      delta: z.object({ v: z.literal(1), ops: z.array(z.unknown()).max(MAX_DELTA_OPS) }).strict(),
+    })
+    .strict(),
   z.object({ type: z.literal("ack"), seq: z.number().finite().int().min(0).max(MAX_SEQ) }).strict(),
   z.object({ type: z.literal("error"), code: z.string().max(32) }).strict(),
 ]);
