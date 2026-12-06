@@ -129,6 +129,21 @@ describe("guest auto-reconnect", () => {
     expect(socketOf(table)).toBeNull();
   });
 
+  it("gives up on a rejected invite (403) instead of retrying", async () => {
+    RemoteTable.retryBaseMs = 20;
+    const { invite } = await joinTable();
+    const secret = invite.secret.replace(/^./, (c) => (c === "0" ? "1" : "0"));
+    const errors: string[] = [];
+    const bad = new RemoteTable({ ...invite, secret, wsUrl: invite.wsUrl.replace(invite.secret, secret) }, () => undefined, (e) => errors.push(e));
+    tables.push(bad);
+    bad.connect();
+    await vi.waitFor(() => expect(errors).toContain("http_403"));
+    const settled = errors.length;
+    await sleep(150);
+    expect(errors.length).toBe(settled);
+    expect(socketOf(bad)).toBeNull();
+  });
+
   it("does not fight back when its seat is resumed elsewhere (4409)", async () => {
     RemoteTable.retryBaseMs = 20;
     const { invite, views, table } = await joinTable();

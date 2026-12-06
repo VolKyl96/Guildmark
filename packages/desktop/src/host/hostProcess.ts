@@ -239,7 +239,7 @@ export class GuildmarkHost implements GameTable {
   /** Leading-edge publish, then at most one trailing publish per interval (reads the world at fire time). */
   private publish(): void {
     if (this.publishTimer !== null || !this.running) return;
-    const wait = this.lastPublishAt + PUBLISH_MIN_INTERVAL_MS - Date.now();
+    const wait = this.lastPublishAt + PUBLISH_MIN_INTERVAL_MS - performance.now();
     if (wait <= 0) return this.publishNow();
     this.publishTimer = setTimeout(() => {
       this.publishTimer = null;
@@ -249,7 +249,7 @@ export class GuildmarkHost implements GameTable {
 
   private publishNow(): void {
     if (!this.world || !this.running) return;
-    this.lastPublishAt = Date.now();
+    this.lastPublishAt = performance.now();
     this.post({ type: "snapshot", view: viewFor(this.world, this.hostSeatId) });
     try {
       this.ws?.broadcast();
