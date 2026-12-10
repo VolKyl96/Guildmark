@@ -21,14 +21,21 @@ let ok = true;
 try {
   const core = await vite.ssrLoadModule("/packages/core/src/index.ts");
   const scenarios = [
-    { title: "Classic 3-Guild Table", playerOrigin: "yeomen" },
-    { title: "Guildless Freeburgher Table", playerOrigin: "freeman" },
+    { title: "Kronburg Classic 3-Guild Table", townId: "kronburg", playerOrigin: "yeomen" },
+    { title: "Kronburg Guildless Freeburgher Table", townId: "kronburg", playerOrigin: "freeman" },
+    { title: "Nebelsteg Classic 3-Guild Table", townId: "nebelsteg", playerOrigin: "yeomen" },
+    { title: "Nebelsteg Guildless Freeburgher Table", townId: "nebelsteg", playerOrigin: "freeman" },
   ];
   for (const s of scenarios) {
     const t0 = performance.now();
-    const r = core.runBalanceScenario({ years: 2, playerOrigin: s.playerOrigin, drivePlayerWithAi: true });
+    const r = core.runBalanceScenario({
+      years: 2,
+      townId: s.townId,
+      playerOrigin: s.playerOrigin,
+      drivePlayerWithAi: true,
+    });
     const ms = Math.round(performance.now() - t0);
-    console.log(`\n== ${s.title} (player: ${s.playerOrigin}, ${r.minutes} min in ${ms} ms) ==`);
+    console.log(`\n== ${s.title} (${s.townId}, player: ${s.playerOrigin}, ${r.minutes} min in ${ms} ms) ==`);
     console.table(
       r.houses.map((h) => ({
         House: h.houseName,

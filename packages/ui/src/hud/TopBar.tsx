@@ -1,4 +1,4 @@
-import { chronicleYearOf, dayOf, houseTitle, resolveMsg, t, timeOfDayLabel, YEAR_THEME_DEFS, type WorldPace } from "@guildmark/core";
+import { chronicleYearOf, computeTableStandings, dayOf, houseTitle, resolveMsg, t, timeOfDayLabel, YEAR_THEME_DEFS, type WorldPace } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CodexButton, LocaleToggle } from "../kit/Buttons";
 import { SeasonWheel } from "../kit/SeasonWheel";
@@ -37,6 +37,18 @@ export function TopBar() {
     return a && !a.settled && s.worldView.minute < a.endsAtMinute
       ? Math.ceil((a.endsAtMinute - s.worldView.minute) * 0.5)
       : null;
+  });
+  const encounterMinutes = useSelector((s) => {
+    const enc = viewerOf(s.worldView)?.ownEncounter;
+    return enc && s.worldView.minute < enc.expiresAtMinute
+      ? Math.max(1, enc.expiresAtMinute - s.worldView.minute)
+      : null;
+  });
+  const chronicleRank = useSelector((s) => {
+    if (s.worldView.victoryOutcome !== null || s.worldView.victoryRule.mode === "endless") return null;
+    const standings = computeTableStandings(s.worldView);
+    const idx = standings.findIndex((row) => row.dynastyId === s.worldView.viewerDynastyId);
+    return idx >= 0 ? idx + 1 : 1;
   });
   const hasVictory = useSelector((s) => s.worldView.victoryOutcome !== null);
 
@@ -91,6 +103,30 @@ export function TopBar() {
           }}
         >
           ⚖ {t("auction.live_pill", locale, { seconds: auctionSeconds })}
+        </CodexButton>
+      )}
+      {encounterMinutes !== null && (
+        <CodexButton
+          variant="primary"
+          data-open-encounter="true"
+          onClick={() => {
+            playFoley("parchment");
+            store.openModal("encounter");
+          }}
+        >
+          ✦ {t("encounter.live_pill", locale, { minutes: encounterMinutes })}
+        </CodexButton>
+      )}
+      {chronicleRank !== null && (
+        <CodexButton
+          variant="secondary"
+          data-open-chronicle-progress="true"
+          onClick={() => {
+            playFoley("parchment");
+            store.openModal("victory");
+          }}
+        >
+          ♔ {t("victory.progress_pill", locale, { rank: chronicleRank })}
         </CodexButton>
       )}
       {hasVictory && (

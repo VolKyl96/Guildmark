@@ -108,9 +108,11 @@ describe("EN/UK i18n & uk-inflect invariants", () => {
     const ukKeys = Object.keys(UK_MESSAGES) as I18nKey[];
     expect([...ukKeys].sort(byId)).toEqual([...enKeys].sort(byId));
 
+    const placeholders = (s: string) => [...s.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort();
     for (const key of enKeys) {
       expect(EN_MESSAGES[key].trim().length).toBeGreaterThan(0);
       expect(UK_MESSAGES[key].trim().length).toBeGreaterThan(0);
+      expect(placeholders(UK_MESSAGES[key]), key).toEqual(placeholders(EN_MESSAGES[key]));
     }
     expect(t("hud.year", "uk", { year: 1412 })).toBe("Рік 1412");
     expect(t("hud.year", "en", { year: 1412 })).toBe("Year 1412");

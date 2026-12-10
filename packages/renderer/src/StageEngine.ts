@@ -113,7 +113,16 @@ export class StageEngine {
       previous !== null &&
       (townChanged || previous.id !== view.id || previous.viewerDynastyId !== view.viewerDynastyId || view.minute < previous.minute);
     this.townId = view.townId;
-    if (replaced) this.sales.reset();
+    if (replaced || townChanged) {
+      this.sales.reset();
+      this.pendingPlotPress = null;
+      this.hoverPoint = null;
+      this.hoverDirty = true;
+    }
+    const town = getTownGraph(this.townId);
+    if (townChanged) {
+      this.camera?.setWorldSize(town.width, town.height);
+    }
     if (townChanged && this.app && this.scene) {
       const old = this.scene;
       this.app.stage.removeChild(old);
@@ -129,7 +138,9 @@ export class StageEngine {
     this.clock.observe(view.minute, view.pace, performance.now());
     if (!this.scene) return;
     this.applyView(view);
-    if ((previous === null && !this.hostCentered) || townChanged) this.centerOnViewerHero();
+    if ((previous === null && !this.hostCentered) || townChanged) {
+      if (!this.centerOnViewerHero()) this.moveCamera({ x: town.width / 2, y: town.height / 2 }, 1);
+    }
   }
 
   private buildScene(townId: TownId): StageScene {

@@ -47,6 +47,12 @@ export class Camera2D {
     this.transform = new CameraTransform(options.worldWidth, options.worldHeight);
   }
 
+  setWorldSize(width: number, height: number): void {
+    this.gesture = null;
+    this.stopMotion();
+    this.transform.setWorldSize(width, height);
+  }
+
   setViewport(width: number, height: number): void {
     const t = this.transform;
     if (t.viewWidth === width && t.viewHeight === height) return;

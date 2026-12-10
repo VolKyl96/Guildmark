@@ -1,5 +1,6 @@
 import { minuteOfDay, seasonOf, type AmbientLightState, type Locale, type PlayerWorldView, type TownId } from "@guildmark/core";
 import { Container, type Texture } from "pixi.js";
+import { probeTownArt, type LoadedTownArt } from "./assets/townArtLoader";
 import { createGlowTexture } from "./layers/glowTexture";
 import { NightLightLayer } from "./layers/NightLightLayer";
 import { TerrainLayer } from "./layers/TerrainLayer";
@@ -15,8 +16,14 @@ export class StageScene extends Container {
   readonly weather: WeatherLayer;
   readonly night: NightLightLayer;
   private readonly glow: Texture = createGlowTexture();
+  private disposed = false;
 
-  constructor(locale: Locale, onPlotPress: (plotId: string) => void, readonly townId: TownId = "kronburg") {
+  constructor(
+    locale: Locale,
+    onPlotPress: (plotId: string) => void,
+    readonly townId: TownId = "kronburg",
+    loadArt: (id: TownId) => Promise<LoadedTownArt> = (id) => probeTownArt(id)
+  ) {
     super();
     this.terrain = new TerrainLayer(townId);
     this.roads = new WaterRoadLayer(locale, townId);
@@ -33,6 +40,11 @@ export class StageScene extends Container {
       this.weather.particles,
       this.sorted.overlay
     );
+    void loadArt(townId).then((art) => {
+      if (this.disposed) return;
+      this.terrain.applyTownArt(art);
+      this.night.applyWindowMask(art.windowMask);
+    });
   }
 
   applyView(view: PlayerWorldView): void {
@@ -59,8 +71,14 @@ export class StageScene extends Container {
     this.night.update(dtSeconds, ambient, worldMinute, ambient.lanternGlow > 0.01 ? this.sorted.lanternPositions() : []);
   }
 
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.disposed = true;
+    super.destroy(options);
+  }
+
   /** The shared gradient is not owned by any one sprite, so destroy it explicitly. */
   disposeTextures(): void {
+    this.disposed = true;
     this.glow.destroy(true);
   }
 }

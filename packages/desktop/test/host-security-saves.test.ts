@@ -9,6 +9,7 @@ import { GUILDMARK_VERSION, PLAYER_DYNASTY_ID, applyPlayerCommand, createInitial
 import { GuildmarkHost, messagePortTransport } from "../src/host/hostProcess";
 import { SAVE_SCHEMA_VERSION, SavedWorldSchema, SaveStore } from "../src/host/saveStore";
 import { lanTunnel } from "../src/host/tunnel";
+import { APP_ORIGIN, resolveUiFile, serveAppRequest } from "../src/main/appProtocol";
 import { parseInviteUri, RemoteTable } from "../src/main/remoteTable";
 
 const SECRET = 0xdeadbeef; // 3735928559 — must never appear on the wire
@@ -783,5 +784,86 @@ describe("SavedWorldSchema with Sprint 03 estates, cellars and year themes", () 
 
     const protoScene = JSON.stringify(w).replace('"committedMoves":{}', '"committedMoves":{"__proto__":"press"}');
     expect(SavedWorldSchema.safeParse(JSON.parse(protoScene)).success).toBe(false);
+  });
+});
+
+describe("app:// protocol asset server", () => {
+  it("uses zero-copy stat for HEAD probes, enforces GET/HEAD + CSP/nosniff, and blocks traversal", async () => {
+    const uiDir = path.join(tmp, "ui");
+    const artDir = path.join(uiDir, "assets", "towns", "kronburg");
+    await fsp.mkdir(artDir, { recursive: true });
+    await fsp.writeFile(path.join(uiDir, "index.html"), "<!doctype html><html></html>");
+    const webpBytes = Buffer.from("RIFF1234WEBP");
+    await fsp.writeFile(path.join(artDir, "spring.webp"), webpBytes);
+
+    expect(resolveUiFile(uiDir, "/")).toBe(path.join(uiDir, "index.html"));
+    expect(resolveUiFile(uiDir, "/../etc/passwd")).toBeNull();
+    expect(resolveUiFile(uiDir, "/%2e%2e/secret")).toBeNull();
+    expect(resolveUiFile(uiDir, "/assets\\evil.js")).toBeNull();
+    expect(resolveUiFile(uiDir, "/bad\0file")).toBeNull();
+    expect(resolveUiFile(uiDir, "/%E0%A4%A")).toBeNull();
+
+    const statCalls: string[] = [];
+    const readCalls: string[] = [];
+    const trackedFs = {
+      stat: (async (filePath: string) => {
+        statCalls.push(filePath);
+        return fsp.stat(filePath);
+      }) as typeof fsp.stat,
+      readFile: (async (filePath: string) => {
+        readCalls.push(filePath);
+        return fsp.readFile(filePath);
+      }) as typeof fsp.readFile,
+    };
+
+    const headOk = await serveAppRequest(
+      uiDir,
+      new Request(`${APP_ORIGIN}/assets/towns/kronburg/spring.webp`, { method: "HEAD" }),
+      trackedFs
+    );
+    expect(headOk.status).toBe(200);
+    expect(headOk.headers.get("content-type")).toBe("image/webp");
+    expect(headOk.headers.get("content-length")).toBe(String(webpBytes.byteLength));
+    expect(headOk.headers.get("content-security-policy")).toContain("default-src 'self' app:");
+    expect(headOk.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await headOk.text()).toBe("");
+    expect(statCalls).toHaveLength(1);
+    expect(readCalls).toHaveLength(0);
+
+    const headMissing = await serveAppRequest(
+      uiDir,
+      new Request(`${APP_ORIGIN}/assets/towns/kronburg/missing.webp`, { method: "HEAD" }),
+      trackedFs
+    );
+    expect(headMissing.status).toBe(404);
+    expect(readCalls).toHaveLength(0);
+
+    const headDir = await serveAppRequest(
+      uiDir,
+      new Request(`${APP_ORIGIN}/assets`, { method: "HEAD" }),
+      trackedFs
+    );
+    expect(headDir.status).toBe(404);
+    expect(readCalls).toHaveLength(0);
+
+    const getIndex = await serveAppRequest(uiDir, new Request(`${APP_ORIGIN}/`, { method: "GET" }), trackedFs);
+    expect(getIndex.status).toBe(200);
+    expect(getIndex.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(getIndex.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await getIndex.text()).toContain("<!doctype html>");
+    expect(readCalls).toHaveLength(1);
+
+    const postDenied = await serveAppRequest(
+      uiDir,
+      new Request(`${APP_ORIGIN}/index.html`, { method: "POST" }),
+      trackedFs
+    );
+    expect(postDenied.status).toBe(405);
+    expect(postDenied.headers.get("allow")).toBe("GET, HEAD");
+
+    const badHost = await serveAppRequest(uiDir, new Request("app://other/index.html", { method: "GET" }), trackedFs);
+    expect(badHost.status).toBe(404);
+    const traversal = await serveAppRequest(uiDir, new Request(`${APP_ORIGIN}/../secret`, { method: "GET" }), trackedFs);
+    expect(traversal.status).toBe(404);
   });
 });
