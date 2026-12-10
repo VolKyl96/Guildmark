@@ -4,8 +4,18 @@ import { fileURLToPath } from "node:url";
 import { options } from "preact";
 import { render } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { createInitialWorld, PLAYER_DYNASTY_ID, t, type Locale } from "@guildmark/core";
+import {
+  createInitialWorld,
+  DAYS_PER_YEAR,
+  MINUTES_PER_DAY,
+  PLAYER_DYNASTY_ID,
+  stepWorld,
+  t,
+  type Locale,
+  type WorldState,
+} from "@guildmark/core";
 import { activeKinsman, deedStatus, plotWindow } from "../src/play";
+import { viewerOf } from "../src/selectors";
 import { TownEditor } from "../src/editor/TownEditor";
 import { Gallery } from "../src/gallery/Gallery";
 import { FOLEY_CUES, playFoley } from "../src/audio/foley";
@@ -14,10 +24,13 @@ import { PanelErrorBoundary } from "../src/kit/ErrorBoundary";
 import { MemberPortrait } from "../src/kit/MemberPortrait";
 import { WaxSeal } from "../src/kit/WaxSeal";
 import { RemoteStatusBanner } from "../src/hud/RemoteStatusBanner";
+import { TopBar } from "../src/hud/TopBar";
 import type { RemoteStatus } from "../src/store/types";
 import { createAppStore, StoreContext } from "../src/store/store";
 import { TitleLobby } from "../src/windows/TitleLobby";
 import { DynastyBook } from "../src/windows/DynastyBook";
+import { OutskirtsEncounterModal } from "../src/windows/OutskirtsEncounterModal";
+import { VictoryFolioModal } from "../src/windows/VictoryFolioModal";
 import { WorkshopInspector } from "../src/windows/WorkshopInspector";
 
 const uiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -488,6 +501,174 @@ describe("Sprint 05 guards: illuminated portraits, victory folio, and 8-cue audi
     for (const cue of FOLEY_CUES) {
       expect(() => playFoley(cue)).not.toThrow();
     }
+  });
+
+  it.each(LOCALES)(
+    "renders Outskirts Encounter gallery stand, live HUD pills, and in-progress vs sealed Victory Folio (%s)",
+    (locale) => {
+      const galleryStore = createAppStore({ locale, screen: "gallery" });
+      const galleryHtml = render(
+        <StoreContext.Provider value={galleryStore}>
+          <Gallery />
+        </StoreContext.Provider>
+      );
+      expect(galleryHtml).toContain('data-window="outskirts-encounter"');
+      expect(galleryHtml).toContain(t("gallery.encounter", locale));
+      galleryStore.destroy();
+
+      const endlessStore = createAppStore({
+        locale,
+        world: createInitialWorld({ victoryRule: { mode: "endless" } }),
+      });
+      const endlessBar = render(
+        <StoreContext.Provider value={endlessStore}>
+          <TopBar />
+        </StoreContext.Provider>
+      );
+      expect(endlessBar).not.toContain("data-open-encounter");
+      expect(endlessBar).not.toContain("data-open-chronicle-progress");
+      expect(endlessBar).not.toContain("data-open-victory");
+      endlessStore.destroy();
+
+      const raceStore = createAppStore({
+        locale,
+        world: createInitialWorld({ victoryRule: { mode: "ascendancy_race" } }),
+      });
+      const raceModal = render(
+        <StoreContext.Provider value={raceStore}>
+          <VictoryFolioModal />
+        </StoreContext.Provider>
+      );
+      expect(raceModal).toContain('data-victory-state="in_progress"');
+      expect(raceModal).toContain("150");
+      expect(raceModal).toContain("2500");
+      raceStore.destroy();
+
+      const timed0 = createInitialWorld({
+        townId: "nebelsteg",
+        victoryRule: { mode: "chronicle_years", targetYears: 3 },
+      });
+      const withEncounter: WorldState = {
+        ...timed0,
+        dynasties: timed0.dynasties.map((d) =>
+          d.id === PLAYER_DYNASTY_ID
+            ? {
+                ...d,
+                pendingEncounter: {
+                  id: `enc_${PLAYER_DYNASTY_ID}_${timed0.minute}`,
+                  encounterId: "wounded_courier",
+                  memberId: d.members[0]!.id,
+                  activityKind: "woodcut_fuel",
+                  createdAtMinute: timed0.minute,
+                  expiresAtMinute: timed0.minute + 120,
+                },
+              }
+            : d
+        ),
+      };
+      const progressStore = createAppStore({ locale, world: withEncounter });
+      const progressBar = render(
+        <StoreContext.Provider value={progressStore}>
+          <TopBar />
+        </StoreContext.Provider>
+      );
+      expect(progressBar).toContain('data-open-encounter="true"');
+      expect(progressBar).toContain('data-open-chronicle-progress="true"');
+      expect(progressBar).not.toContain("data-open-victory");
+
+      const progressModal = render(
+        <StoreContext.Provider value={progressStore}>
+          <VictoryFolioModal />
+        </StoreContext.Provider>
+      );
+      expect(progressModal).toContain('data-victory-state="in_progress"');
+      expect(progressModal).toContain('data-standing-viewer="true"');
+      expect(progressModal).toContain(t("victory.standings_title", locale));
+      expect(progressModal).not.toContain("vellum-doc");
+      expect(progressModal).not.toContain("data-continue-chronicle");
+      expect(fontViolations(progressBar + progressModal)).toEqual([]);
+      progressStore.destroy();
+
+      const sealedWorld = stepWorld({ ...timed0, minute: 3 * DAYS_PER_YEAR * MINUTES_PER_DAY - 1 }, 1);
+      const sealedStore = createAppStore({ locale, world: sealedWorld });
+      const sealedBar = render(
+        <StoreContext.Provider value={sealedStore}>
+          <TopBar />
+        </StoreContext.Provider>
+      );
+      expect(sealedBar).toContain('data-open-victory="true"');
+      expect(sealedBar).not.toContain("data-open-chronicle-progress");
+
+      const sealedModal = render(
+        <StoreContext.Provider value={sealedStore}>
+          <VictoryFolioModal />
+        </StoreContext.Provider>
+      );
+      expect(sealedModal).toContain('data-victory-state="sealed"');
+      expect(sealedModal).toContain("vellum-doc");
+      expect(sealedModal).toContain("gm-wax-seal");
+      expect(sealedModal).toContain("data-continue-chronicle");
+
+      expect(sealedStore.dispatchCommand({ type: "continueAfterVictory" })).toBe(true);
+      const continuedModal = render(
+        <StoreContext.Provider value={sealedStore}>
+          <VictoryFolioModal />
+        </StoreContext.Provider>
+      );
+      expect(continuedModal).toContain('data-victory-state="sealed"');
+      expect(continuedModal).toContain('data-continued-free-play="true"');
+      expect(continuedModal).toContain(t("victory.continued_note", locale));
+      expect(continuedModal).not.toContain("data-continue-chronicle");
+      expect(fontViolations(sealedModal + continuedModal)).toEqual([]);
+      expect(sealedModal + continuedModal).not.toMatch(/NaN|Infinity/);
+      sealedStore.destroy();
+    }
+  );
+
+  it("supports reopening, dismissing, and resolving an active Outskirts Encounter via store modals", () => {
+    const base = createInitialWorld({ playerOrigin: "freeman" });
+    const encounterId = `enc_${PLAYER_DYNASTY_ID}_${base.minute}`;
+    const world: WorldState = {
+      ...base,
+      dynasties: base.dynasties.map((d) =>
+        d.id === PLAYER_DYNASTY_ID
+          ? {
+              ...d,
+              pendingEncounter: {
+                id: encounterId,
+                encounterId: "rare_mountain_root",
+                memberId: d.members[0]!.id,
+                activityKind: "forage_herbs",
+                createdAtMinute: base.minute,
+                expiresAtMinute: base.minute + 120,
+              },
+            }
+          : d
+      ),
+    };
+    const store = createAppStore({ locale: "en", screen: "game", world });
+    store.openModal("encounter");
+    expect(store.getState().activeModal).toBe("encounter");
+    const modalHtml = render(
+      <StoreContext.Provider value={store}>
+        <OutskirtsEncounterModal />
+      </StoreContext.Provider>
+    );
+    expect(modalHtml).toContain('data-window="outskirts-encounter"');
+    expect(modalHtml).toContain('data-encounter="rare_mountain_root"');
+
+    store.closeOverlays();
+    expect(store.getState().activeModal).toBeNull();
+    expect(viewerOf(store.getState().worldView)?.ownEncounter?.id).toBe(encounterId);
+
+    store.openModal("encounter");
+    expect(store.getState().activeModal).toBe("encounter");
+
+    expect(store.dispatchCommand({ type: "chooseOutskirtsEncounter", encounterId, choice: "careful" })).toBe(true);
+    expect(viewerOf(store.getState().worldView)?.ownEncounter).toBeNull();
+    store.closeOverlays();
+    expect(store.getState().activeModal).toBeNull();
+    store.destroy();
   });
 });
 

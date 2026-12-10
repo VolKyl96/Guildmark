@@ -185,3 +185,13 @@
 .gm-lobby {
   overflow-y: auto;
 }
+
+[data-victory-standings] li {
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid transparent;
+}
+
+[data-victory-standings] .gm-standing-viewer {
+  border-left-color: var(--vermilion);
+  background: rgba(201, 162, 74, 0.16);
+}

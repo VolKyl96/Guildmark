@@ -17,10 +17,16 @@ export class CameraTransform {
   viewHeight = 0;
 
   constructor(
-    readonly worldWidth: number,
-    readonly worldHeight: number,
+    public worldWidth: number,
+    public worldHeight: number,
     readonly margin: number = CAMERA_MARGIN_PX
   ) {}
+
+  setWorldSize(width: number, height: number): void {
+    this.worldWidth = width;
+    this.worldHeight = height;
+    this.clamp();
+  }
 
   setViewport(width: number, height: number): void {
     this.viewWidth = width;

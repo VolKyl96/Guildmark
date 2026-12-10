@@ -481,5 +481,46 @@ describe("townArtLoader two-tier 4K seasonal artwork & fallback", () => {
     expect(partial.seasons.spring).toBeUndefined();
     expect(partial.windowMask).toBe(stubTex);
   });
+
+  it("resets motion and clamps bounds on setWorldSize, and probes town art only once from StageScene (5 HEADs)", async () => {
+    const { camera } = makeCamera();
+    camera.pointerDown(1, { x: 400, y: 300 }, 0, 0);
+    camera.pointerMove(1, { x: 460, y: 300 }, 16);
+    camera.pointerUp(1, { x: 460, y: 300 }, 20);
+    camera.transform.panBy(-1e6, -1e6);
+    camera.transform.clamp();
+
+    camera.setWorldSize(1600, 1000);
+    expect(camera.transform.worldWidth).toBe(1600);
+    expect(camera.transform.worldHeight).toBe(1000);
+    const beforeUpdateX = camera.transform.offsetX;
+    camera.update(0.05);
+    expect(camera.transform.offsetX).toBe(beforeUpdateX);
+    const bottomRight = camera.transform.screenToWorld({ x: 800, y: 600 });
+    expect(bottomRight.x).toBeCloseTo(1600 + camera.transform.margin, 6);
+    expect(bottomRight.y).toBeCloseTo(1000 + camera.transform.margin, 6);
+
+    const methods: string[] = [];
+    const urls: string[] = [];
+    await probeTownArt("kronburg", "assets/towns", {
+      fetchImpl: (async (url, init) => {
+        methods.push(init?.method ?? "GET");
+        urls.push(String(url));
+        return new Response(null, { status: 404 });
+      }) as typeof fetch,
+    });
+    expect(methods).toEqual(["HEAD", "HEAD", "HEAD", "HEAD", "HEAD"]);
+    expect(new Set(urls).size).toBe(5);
+
+    const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
+    const stageSceneSrc = readFileSync(path.join(srcDir, "StageScene.ts"), "utf8");
+    const terrainSrc = readFileSync(path.join(srcDir, "layers/TerrainLayer.ts"), "utf8");
+    const nightSrc = readFileSync(path.join(srcDir, "layers/NightLightLayer.ts"), "utf8");
+    expect(stageSceneSrc).toContain("probeTownArt(");
+    expect(terrainSrc).not.toContain("probeTownArt");
+    expect(terrainSrc).toContain("applyTownArt(");
+    expect(nightSrc).not.toContain("probeTownArt");
+    expect(nightSrc).toContain("applyWindowMask(");
+  });
 });
 

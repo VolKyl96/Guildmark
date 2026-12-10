@@ -2,7 +2,7 @@ import type { AnyCommand, HouseSeatCount, Locale, OriginId, PlayerWorldView, Sea
 
 export type Screen = "lobby" | "game" | "gallery" | "editor";
 export type BookTab = "lineage" | "seasons" | "caravans" | "coalitions" | "magistrat" | "pacts";
-export type ActiveModal = "auction" | "syndicate" | "scenes" | "folio" | "victory" | null;
+export type ActiveModal = "auction" | "syndicate" | "scenes" | "folio" | "victory" | "encounter" | null;
 
 export interface StartGamePayload {
   readonly houseName: string;

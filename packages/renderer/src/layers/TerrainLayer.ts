@@ -2,7 +2,6 @@ import { getTownGraph, type Season, type TownId, type Vec2 } from "@guildmark/co
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import {
   beginCrossfade,
-  probeTownArt,
   stepCrossfade,
   type CrossfadeState,
   type LoadedTownArt,
@@ -28,11 +27,12 @@ export class TerrainLayer extends Container {
     this.eventMode = "none";
     this.addChild(this.g, this.canvasRoot);
     this.setSeason("spring");
-    void probeTownArt(this.townId).then((loaded) => {
-      if (this.disposed) return;
-      this.art = loaded;
-      if (this.season) this.refreshCanvasSprites(this.crossfade.from, this.season, 1);
-    });
+  }
+
+  applyTownArt(loaded: LoadedTownArt): void {
+    if (this.disposed) return;
+    this.art = loaded;
+    if (this.season) this.refreshCanvasSprites(this.crossfade.from, this.season, 1);
   }
 
   override destroy(options?: Parameters<Container["destroy"]>[0]): void {

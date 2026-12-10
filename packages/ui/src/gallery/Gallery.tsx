@@ -18,6 +18,7 @@ import { DynastyBook } from "../windows/DynastyBook";
 import { FairAuctionModal } from "../windows/FairAuctionModal";
 import { HomesteadWindow } from "../windows/HomesteadWindow";
 import { LandmarkActivityModal } from "../windows/LandmarkActivityModal";
+import { OutskirtsEncounterModal } from "../windows/OutskirtsEncounterModal";
 import { PlotFoundingModal } from "../windows/PlotFoundingModal";
 import { SyndicateModal } from "../windows/SyndicateModal";
 import { VictoryFolioModal } from "../windows/VictoryFolioModal";
@@ -244,9 +245,14 @@ export function Gallery() {
         </Stand>
       </div>
 
-      <Stand title="gallery.victory" locale={locale}>
-        {provide(fixtures.victory, <VictoryFolioModal />)}
-      </Stand>
+      <div class="gm-gallery-pair">
+        <Stand title="gallery.encounter" locale={locale}>
+          {provide(fixtures.encounter, <OutskirtsEncounterModal />)}
+        </Stand>
+        <Stand title="gallery.victory" locale={locale}>
+          {provide(fixtures.victory, <VictoryFolioModal />)}
+        </Stand>
+      </div>
 
       <Stand title="gallery.book" locale={locale}>
         {provide(fixtures.pacts, <DynastyBook />)}

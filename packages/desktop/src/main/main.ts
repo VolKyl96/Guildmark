@@ -1,4 +1,3 @@
-import { promises as fsp } from "node:fs";
 import path from "node:path";
 import {
   app,
@@ -22,30 +21,13 @@ import {
 } from "@guildmark/core";
 import { INVITE_URI_PATTERN, LocalHostOutboundSchema, StartGamePayloadSchema } from "../host/messages";
 import { SaveSlotSchema } from "../host/saveStore";
+import { APP_ORIGIN, resolveUiFile, serveAppRequest } from "./appProtocol";
 import { parseInviteUri, RemoteTable } from "./remoteTable";
+
+export { resolveUiFile };
 
 /** `--quick`: the renderer jumps straight into the latest (or a new) chronicle. */
 const isQuickLaunch = process.argv.includes("--quick");
-
-const APP_ORIGIN = "app://guildmark";
-const CSP =
-  "default-src 'self' app:; script-src 'self' app:; worker-src 'self' app: blob:; style-src 'self' app: 'unsafe-inline'; img-src 'self' app: data: blob:; font-src 'self' app: data:; connect-src 'self' app: data: blob: ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-const MIME: Readonly<Record<string, string>> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".webp": "image/webp",
-  ".jpg": "image/jpeg",
-  ".woff2": "font/woff2",
-  ".woff": "font/woff",
-  ".ogg": "audio/ogg",
-  ".wav": "audio/wav",
-  ".map": "application/json",
-};
 
 // Unpackaged runs would otherwise share Electron's generic `userData` folder.
 app.setName("Guildmark");
@@ -63,43 +45,6 @@ let remote: RemoteTable | null = null;
 let pendingInvite: string | null = null;
 let nextRequestId = 1;
 const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
-
-// ------------------------------------------------------------ app:// protocol
-
-/** Resolves a request path inside `uiDist`, or `null` when it would escape it. */
-export function resolveUiFile(root: string, urlPath: string): string | null {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(urlPath);
-  } catch {
-    return null;
-  }
-  if (decoded.includes("\0")) return null;
-  const rel = decoded === "/" || decoded === "" ? "index.html" : decoded.replace(/^\/+/, "");
-  const full = path.resolve(root, rel);
-  const fromRoot = path.relative(root, full);
-  if (fromRoot === "" || fromRoot.startsWith("..") || path.isAbsolute(fromRoot)) return null;
-  return full;
-}
-
-async function serveApp(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const file = url.host === "guildmark" ? resolveUiFile(uiDist, url.pathname) : null;
-  if (!file) return new Response("Not found", { status: 404 });
-  try {
-    const body = await fsp.readFile(file);
-    return new Response(body, {
-      status: 200,
-      headers: {
-        "Content-Type": MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream",
-        "Content-Security-Policy": CSP,
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
-}
 
 // ------------------------------------------------------------ host utility process
 
@@ -308,7 +253,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
-    protocol.handle("app", serveApp);
+    protocol.handle("app", (request) => serveAppRequest(uiDist, request));
     registerIpc();
     host = startHost();
     mainWindow = createWindow();

@@ -9,7 +9,6 @@ import {
   type Vec2,
 } from "@guildmark/core";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
-import { probeTownArt } from "../assets/townArtLoader";
 import { jitter } from "../paint";
 import type { BuildingAnchors } from "../sprites/silhouettes";
 import type { WorkshopYard } from "../sprites/WorkshopYard";
@@ -72,17 +71,25 @@ export class NightLightLayer extends Container {
       this.fireHalos.push({ district: yard.plot.district, sprite: fire });
     }
     this.lights.addChild(this.lanternRoot);
-    void probeTownArt(this.townId).then(({ windowMask }) => {
-      if (this.disposed || !windowMask) return;
-      const mask = new Sprite(windowMask);
-      mask.width = width;
-      mask.height = height;
-      mask.blendMode = "add";
-      mask.tint = WINDOW_AMBER;
-      mask.alpha = 0;
-      this.windowMaskSprite = mask;
-      this.lights.addChildAt(mask, 0);
-    });
+  }
+
+  applyWindowMask(windowMask: Texture | null): void {
+    if (this.disposed) return;
+    if (this.windowMaskSprite) {
+      this.lights.removeChild(this.windowMaskSprite);
+      this.windowMaskSprite.destroy();
+      this.windowMaskSprite = null;
+    }
+    if (!windowMask) return;
+    const { width, height } = getTownGraph(this.townId);
+    const mask = new Sprite(windowMask);
+    mask.width = width;
+    mask.height = height;
+    mask.blendMode = "add";
+    mask.tint = WINDOW_AMBER;
+    mask.alpha = 0;
+    this.windowMaskSprite = mask;
+    this.lights.addChildAt(mask, 0);
   }
 
   override destroy(options?: Parameters<Container["destroy"]>[0]): void {

@@ -1,24 +1,30 @@
-import { useState } from "preact/hooks";
 import { OUTSKIRTS_ENCOUNTER_DEFS, resolveMsg, t } from "@guildmark/core";
 import { playFoley } from "../audio/foley";
 import { CloseButton, CodexButton, Rubric } from "../kit/Buttons";
 import { viewerOf } from "../selectors";
 import { useSelector, useStore } from "../store/store";
 
+export interface OutskirtsEncounterModalProps {
+  readonly onDismiss?: () => void;
+}
+
 /** Illuminated Outskirts Encounter choice modal for the viewer's own house. */
-export function OutskirtsEncounterModal() {
+export function OutskirtsEncounterModal({ onDismiss }: OutskirtsEncounterModalProps = {}) {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
   const view = useSelector((s) => s.worldView);
-  const [dismissedId, setDismissedId] = useState<string | null>(null);
   const me = viewerOf(view);
   const enc = me?.ownEncounter ?? null;
-  if (!me || !enc || dismissedId === enc.id) return null;
+  if (!me || !enc || view.minute >= enc.expiresAtMinute) return null;
 
   const def = OUTSKIRTS_ENCOUNTER_DEFS[enc.encounterId];
   if (!def) return null;
   const member = me.members.find((m) => m.id === enc.memberId);
   const remaining = Math.max(1, enc.expiresAtMinute - view.minute);
+  const close = () => {
+    onDismiss?.();
+    store.closeOverlays();
+  };
 
   return (
     <section class="gm-window gm-card gm-modal" data-window="outskirts-encounter" data-encounter={enc.encounterId}>
@@ -27,7 +33,7 @@ export function OutskirtsEncounterModal() {
           <Rubric>{t("encounter.rubric", locale)}</Rubric>
           <h2 class="gm-title">{resolveMsg(def.title, locale)}</h2>
         </div>
-        <CloseButton locale={locale} onClick={() => setDismissedId(enc.id)} />
+        <CloseButton locale={locale} onClick={close} />
       </header>
 
       <div class="gm-stack">
@@ -50,6 +56,7 @@ export function OutskirtsEncounterModal() {
                   onClick={() => {
                     if (store.dispatchCommand({ type: "chooseOutskirtsEncounter", encounterId: enc.id, choice: c.id })) {
                       playFoley("seal");
+                      close();
                     }
                   }}
                 >

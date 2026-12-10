@@ -14,6 +14,7 @@ import { TopBar } from "./hud/TopBar";
 import { useGameHotkeys } from "./hud/useGameHotkeys";
 import { PanelErrorBoundary } from "./kit/ErrorBoundary";
 import { plotWindow } from "./play";
+import { viewerOf } from "./selectors";
 import { useSelector, useStore } from "./store/store";
 import type { Screen } from "./store/types";
 import { BookOfHoursSceneModal } from "./windows/BookOfHoursSceneModal";
@@ -35,13 +36,6 @@ const hashScreen = (): Screen | undefined => (Object.hasOwn(HASH_SCREENS, locati
 const screenHash = (screen: Screen) => Object.keys(HASH_SCREENS).find((hash) => HASH_SCREENS[hash] === screen);
 
 const PLOT_WINDOWS = { homestead: HomesteadWindow, founding: PlotFoundingModal, landmark: LandmarkActivityModal };
-const MODALS = {
-  auction: FairAuctionModal,
-  syndicate: SyndicateModal,
-  scenes: BookOfHoursSceneModal,
-  folio: YearFolioModal,
-  victory: VictoryFolioModal,
-};
 
 /** Keeps the `#gallery` / `#editor` routes, document language and Escape key in step with the store. */
 function useShellBindings(): void {
@@ -96,8 +90,12 @@ function GameScreen() {
   const activeModal = useSelector((s) => s.activeModal);
   const remoteStatus = useSelector((s) => s.remoteStatus);
   const victoryOutcome = useSelector((s) => s.worldView.victoryOutcome);
+  const activeEncounterId = useSelector((s) => {
+    const enc = viewerOf(s.worldView)?.ownEncounter;
+    return enc && s.worldView.minute < enc.expiresAtMinute ? enc.id : null;
+  });
   const [dismissedOutcomeMinute, setDismissedOutcomeMinute] = useState<number | null>(null);
-  const ModalPanel = activeModal && MODALS[activeModal];
+  const [dismissedEncounterId, setDismissedEncounterId] = useState<string | null>(null);
   const plotId = useSelector((s) => s.selectedPlotId);
   const plotKind = useSelector((s) => plotWindow(s.worldView, s.selectedPlotId));
   const PlotPanel = plotKind && PLOT_WINDOWS[plotKind];
@@ -109,11 +107,61 @@ function GameScreen() {
     return () => syncTownAmbience({ active: false, townId, season, darkness: 0 });
   }, [townId, season, darknessBucket]);
 
+  const dismissVictory = () => {
+    if (victoryOutcome !== null) setDismissedOutcomeMinute(victoryOutcome.achievedAtMinute);
+  };
+  const dismissEncounter = () => {
+    if (activeEncounterId !== null) setDismissedEncounterId(activeEncounterId);
+  };
+
   const autoShowVictory =
-    activeModal !== "victory" &&
+    activeModal === null &&
     victoryOutcome !== null &&
     !victoryOutcome.continuedFreePlay &&
     dismissedOutcomeMinute !== victoryOutcome.achievedAtMinute;
+
+  const autoShowEncounter =
+    activeModal === null &&
+    !autoShowVictory &&
+    activeEncounterId !== null &&
+    dismissedEncounterId !== activeEncounterId;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "Escape") return;
+      if (autoShowVictory || activeModal === "victory") dismissVictory();
+      if (autoShowEncounter || activeModal === "encounter") dismissEncounter();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeModal, autoShowVictory, autoShowEncounter, activeEncounterId, victoryOutcome]);
+
+  const closeActiveModal = () => {
+    if (activeModal === "victory") dismissVictory();
+    else if (activeModal === "encounter") dismissEncounter();
+    store.closeOverlays();
+  };
+
+  const renderActiveModal = () => {
+    switch (activeModal) {
+      case "auction":
+        return <FairAuctionModal />;
+      case "syndicate":
+        return <SyndicateModal />;
+      case "scenes":
+        return <BookOfHoursSceneModal />;
+      case "folio":
+        return <YearFolioModal />;
+      case "victory":
+        return <VictoryFolioModal onDismiss={dismissVictory} />;
+      case "encounter":
+        return <OutskirtsEncounterModal onDismiss={dismissEncounter} />;
+      case null:
+        return null;
+    }
+  };
+
+  const activeModalNode = renderActiveModal();
 
   return (
     <div class="gm-game">
@@ -124,9 +172,6 @@ function GameScreen() {
       <RemoteStatusBanner status={remoteStatus} locale={locale} />
       <PanelErrorBoundary key="votes" locale={locale}>
         <HouseVoteBanner />
-      </PanelErrorBoundary>
-      <PanelErrorBoundary key="encounter" locale={locale}>
-        <OutskirtsEncounterModal />
       </PanelErrorBoundary>
       {PlotPanel && (
         <PanelErrorBoundary key={`plot:${plotId}`} locale={locale} onClose={store.closeOverlays}>
@@ -143,18 +188,19 @@ function GameScreen() {
           <DynastyBook />
         </PanelErrorBoundary>
       )}
-      {ModalPanel && (
-        <PanelErrorBoundary key={`modal:${activeModal}`} locale={locale} onClose={store.closeOverlays}>
-          <ModalPanel />
+      {activeModalNode && (
+        <PanelErrorBoundary key={`modal:${activeModal}`} locale={locale} onClose={closeActiveModal}>
+          {activeModalNode}
+        </PanelErrorBoundary>
+      )}
+      {autoShowEncounter && (
+        <PanelErrorBoundary key={`encounter-auto:${activeEncounterId}`} locale={locale} onClose={dismissEncounter}>
+          <OutskirtsEncounterModal onDismiss={dismissEncounter} />
         </PanelErrorBoundary>
       )}
       {autoShowVictory && (
-        <PanelErrorBoundary
-          key="victory-auto"
-          locale={locale}
-          onClose={() => setDismissedOutcomeMinute(victoryOutcome.achievedAtMinute)}
-        >
-          <VictoryFolioModal onDismiss={() => setDismissedOutcomeMinute(victoryOutcome.achievedAtMinute)} />
+        <PanelErrorBoundary key="victory-auto" locale={locale} onClose={dismissVictory}>
+          <VictoryFolioModal onDismiss={dismissVictory} />
         </PanelErrorBoundary>
       )}
     </div>

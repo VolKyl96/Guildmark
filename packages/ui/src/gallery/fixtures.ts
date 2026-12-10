@@ -42,6 +42,7 @@ export interface GalleryStores {
   readonly syndicate: AppStore;
   readonly scenes: AppStore;
   readonly folio: AppStore;
+  readonly encounter: AppStore;
   readonly victory: AppStore;
 }
 
@@ -351,6 +352,28 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
   const folio = make(folioWorld);
   folio.openModal("folio");
 
+  // Outskirts Encounter choice modal for the viewer's house.
+  const encounterWorld: WorldState = {
+    ...base,
+    dynasties: base.dynasties.map((d) =>
+      d.id === PLAYER_DYNASTY_ID
+        ? {
+            ...d,
+            pendingEncounter: {
+              id: `enc_${PLAYER_DYNASTY_ID}_${base.minute}`,
+              encounterId: "rare_mountain_root",
+              memberId: d.members[0]?.id ?? "mem_player_head",
+              activityKind: "forage_herbs",
+              createdAtMinute: base.minute,
+              expiresAtMinute: base.minute + 180,
+            },
+          }
+        : d
+    ),
+  };
+  const encounter = make(encounterWorld);
+  encounter.openModal("encounter");
+
   // Sprint 05 Victory Triumph Folio across 8 dynasties in Nebelsteg.
   const vic0 = createInitialWorld({
     townId: "nebelsteg",
@@ -381,6 +404,7 @@ export function createGalleryStores(base: WorldState = createInitialWorld()): Ga
     syndicate,
     scenes,
     folio,
+    encounter,
     victory,
   };
 }
