@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, promises as fsp, readdirSync, readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { options } from "preact";
@@ -14,6 +15,7 @@ import {
   type Locale,
   type WorldState,
 } from "@guildmark/core";
+import { syncTownArtAssets } from "../townArtPlugin";
 import { activeKinsman, deedStatus, plotWindow } from "../src/play";
 import { viewerOf } from "../src/selectors";
 import { TownEditor } from "../src/editor/TownEditor";
@@ -23,6 +25,7 @@ import { getAudioSettings, toggleAudioMute, updateAudioSettings } from "../src/a
 import { PanelErrorBoundary } from "../src/kit/ErrorBoundary";
 import { MemberPortrait } from "../src/kit/MemberPortrait";
 import { WaxSeal } from "../src/kit/WaxSeal";
+import { LedgerDock } from "../src/hud/LedgerDock";
 import { RemoteStatusBanner } from "../src/hud/RemoteStatusBanner";
 import { TopBar } from "../src/hud/TopBar";
 import type { RemoteStatus } from "../src/store/types";
@@ -669,6 +672,105 @@ describe("Sprint 05 guards: illuminated portraits, victory folio, and 8-cue audi
     store.closeOverlays();
     expect(store.getState().activeModal).toBeNull();
     store.destroy();
+  });
+
+  it.each(LOCALES)(
+    "disables host-only controls for remote guests and exposes 16-seat rival co-op options (%s)",
+    async (locale) => {
+      const saveCalls: string[] = [];
+      const startedPayloads: unknown[] = [];
+      const sealedWorld = stepWorld(
+        {
+          ...createInitialWorld({ victoryRule: { mode: "chronicle_years", targetYears: 3 } }),
+          minute: 3 * DAYS_PER_YEAR * MINUTES_PER_DAY - 1,
+        },
+        1
+      );
+      const guestStore = createAppStore({
+        locale,
+        world: sealedWorld,
+        bridge: {
+          version: "0.1.0",
+          sendCommand: () => {},
+          onSnapshot: () => () => {},
+          joinInvite: () => {},
+          saveGame: async (slot) => void saveCalls.push(slot),
+          startGame: (payload) => void startedPayloads.push(payload),
+        },
+      });
+      guestStore.joinInvite(`guildmark://join/127.0.0.1:4100?t=${"b".repeat(32)}`);
+      expect(guestStore.getState().isGuest).toBe(true);
+      await expect(guestStore.saveGame("quicksave")).resolves.toBe(false);
+      expect(saveCalls).toEqual([]);
+
+      const barHtml = render(
+        <StoreContext.Provider value={guestStore}>
+          <TopBar />
+        </StoreContext.Provider>
+      );
+      expect(barHtml).toContain('data-host-only="true"');
+      expect(barHtml).toContain("disabled");
+      expect(barHtml).toContain(t("hud.host_only_pace", locale));
+
+      const dockHtml = render(
+        <StoreContext.Provider value={guestStore}>
+          <LedgerDock />
+        </StoreContext.Provider>
+      );
+      expect(dockHtml).toContain('data-host-only="true"');
+      expect(dockHtml).toContain(t("dock.host_only_save", locale));
+
+      const victoryHtml = render(
+        <StoreContext.Provider value={guestStore}>
+          <VictoryFolioModal />
+        </StoreContext.Provider>
+      );
+      expect(victoryHtml).toContain('data-victory-guest-wait="true"');
+      expect(victoryHtml).toContain(t("victory.awaiting_host", locale));
+      expect(victoryHtml).not.toContain("data-continue-chronicle");
+
+      const lobbyHtml = render(
+        <StoreContext.Provider value={guestStore}>
+          <TitleLobby />
+        </StoreContext.Provider>
+      );
+      expect(lobbyHtml).toContain('data-rival-seats="2"');
+      expect(lobbyHtml).toContain("dyn_goldscale:s2");
+      expect(fontViolations(barHtml + dockHtml + victoryHtml + lobbyHtml)).toEqual([]);
+
+      guestStore.startNewGame("Velmar", "yeomen", 4, "nebelsteg", 8, { mode: "endless" }, 2);
+      expect(guestStore.getState().isGuest).toBe(false);
+      expect(startedPayloads).toEqual([
+        {
+          houseName: "Velmar",
+          origin: "yeomen",
+          houseSeatCount: 4,
+          townId: "nebelsteg",
+          houseCount: 8,
+          seatsPerRivalHouse: 2,
+          victoryRule: { mode: "endless" },
+        },
+      ]);
+      guestStore.destroy();
+    }
+  );
+
+  it("syncTownArtAssets copies optional 4K town plates into dist/assets/towns without failing when absent", async () => {
+    const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "guildmark-ui-art-"));
+    try {
+      expect(await syncTownArtAssets(path.join(tmp, "missing"), path.join(tmp, "out"))).toBe(0);
+      const srcKronburg = path.join(tmp, "assets", "towns", "kronburg");
+      const outTowns = path.join(tmp, "dist", "assets", "towns");
+      await fsp.mkdir(srcKronburg, { recursive: true });
+      await fsp.writeFile(path.join(srcKronburg, "spring.webp"), Buffer.from("RIFF0000WEBP"));
+      await fsp.writeFile(path.join(srcKronburg, "notes.txt"), "ignore");
+      const count = await syncTownArtAssets(path.join(tmp, "assets", "towns"), outTowns);
+      expect(count).toBe(1);
+      expect(existsSync(path.join(outTowns, "kronburg", "spring.webp"))).toBe(true);
+      expect(existsSync(path.join(outTowns, "kronburg", "notes.txt"))).toBe(false);
+    } finally {
+      await fsp.rm(tmp, { recursive: true, force: true });
+    }
   });
 });
 

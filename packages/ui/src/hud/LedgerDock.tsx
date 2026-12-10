@@ -22,6 +22,7 @@ export function LedgerDock() {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
   const desktop = useSelector((s) => s.connectionInfo.mode === "desktop");
+  const isGuest = useSelector((s) => s.isGuest);
   const dockNotice = useSelector((s) => s.dockNotice);
   useSelector((s) => yardKey(s.worldView.workshops, s.worldView.viewerDynastyId));
   const { workshops, viewerDynastyId } = store.getState().worldView;
@@ -41,6 +42,7 @@ export function LedgerDock() {
       ));
 
   const onSave = () => {
+    if (isGuest) return;
     void store.saveGame().then((ok) => {
       if (ok) playFoley("seal");
     });
@@ -86,7 +88,14 @@ export function LedgerDock() {
         </CodexButton>
         {desktop && (
           <>
-            <CodexButton onClick={onSave}>{t(dockNotice === "saved" ? "dock.saved" : "dock.save", locale)}</CodexButton>
+            <CodexButton
+              onClick={onSave}
+              disabled={isGuest}
+              data-host-only={isGuest ? "true" : undefined}
+              title={isGuest ? t("dock.host_only_save", locale) : undefined}
+            >
+              {t(dockNotice === "saved" ? "dock.saved" : "dock.save", locale)}
+            </CodexButton>
             <CodexButton variant="ghost" onClick={onInvite}>
               {t(dockNotice === "invite_copied" ? "dock.invite_copied" : "dock.invite", locale)}
             </CodexButton>

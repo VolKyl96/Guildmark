@@ -49,4 +49,9 @@ export const UK_SPRINT05_MESSAGES: Record<Sprint05Key, string> = {
   "gallery.portraits": "Ілюміновані портрети роду (Юність · Розквіт · Старійшина · Регалії)",
   "gallery.victory": "Фоліант Перемоги (Фінал Хроніки)",
   "gallery.encounter": "Пригода на околицях (Вибір у дорозі)",
+  "hud.host_only_pace": "Темп хроніки змінює лише Господар столу",
+  "dock.host_only_save": "Зберігає літопис столу лише Господар",
+  "victory.awaiting_host": "Очікуємо рішення Господаря столу щодо продовження гри…",
+  "lobby.rival_seats": "Місць у суперницьких Домах",
+  "lobby.seat_rival_partner": "{house} — Співвласник №2",
 };

@@ -15,7 +15,10 @@
     "desktop": "pnpm build && pnpm --filter @guildmark/desktop start",
     "editor": "pnpm --filter @guildmark/ui dev -- --open /#editor",
     "gallery": "pnpm --filter @guildmark/ui dev -- --open /#gallery",
-    "art:export-blender": "node tools/art-pipeline/exportTownToBlender.mjs"
+    "art:export-blender": "node tools/art-pipeline/exportTownToBlender.mjs",
+    "art:build-4k": "node tools/art-pipeline/buildTownArt4k.mjs",
+    "art:verify": "node tools/art-pipeline/buildTownArt4k.mjs --verify",
+    "art:icon": "node tools/art-pipeline/generateAppIcon.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

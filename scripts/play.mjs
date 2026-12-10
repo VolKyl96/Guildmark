@@ -18,6 +18,7 @@ const flags = new Set(process.argv.slice(2));
 const detached = flags.has("--detached") && !flags.has("--wait");
 
 const SOURCES = [
+  "assets/towns",
   "packages/core/src",
   "packages/renderer/src",
   "packages/ui/src",
@@ -69,7 +70,8 @@ function electronBinary() {
 }
 
 function launch() {
-  const args = [path.join(root, "packages/desktop/dist/main.cjs"), ...(flags.has("--quick") ? ["--quick"] : [])];
+  const forwardFlags = ["--quick", "--gallery", "--editor"].filter((f) => flags.has(f));
+  const args = [path.join(root, "packages/desktop/dist/main.cjs"), ...forwardFlags];
   // Some editor terminals set this, which would make Electron behave as plain Node.
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;

@@ -22,6 +22,7 @@ export function VictoryFolioModal({ onDismiss }: VictoryFolioModalProps = {}) {
   const store = useStore();
   const locale = useSelector((s) => s.locale);
   const view = useSelector((s) => s.worldView);
+  const isGuest = useSelector((s) => s.isGuest);
   const outcome = view.victoryOutcome;
   const isSealed = outcome !== null;
   const standings = outcome ? outcome.standings : computeTableStandings(view);
@@ -117,6 +118,10 @@ export function VictoryFolioModal({ onDismiss }: VictoryFolioModalProps = {}) {
               {outcome.continuedFreePlay ? (
                 <p class="gm-aux" data-continued-free-play="true">
                   {t("victory.continued_note", locale)}
+                </p>
+              ) : isGuest ? (
+                <p class="gm-aux" data-victory-guest-wait="true">
+                  {t("victory.awaiting_host", locale)}
                 </p>
               ) : (
                 <CodexButton

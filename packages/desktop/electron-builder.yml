@@ -18,6 +18,7 @@ protocols:
       - guildmark
 afterPack: ./scripts/fuses.mjs
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
