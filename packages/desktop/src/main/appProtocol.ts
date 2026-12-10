@@ -99,3 +99,10 @@ export async function serveAppRequest(
     return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });
   }
 }
+
+/** Resolves the initial `app://` URL from CLI launch flags (`--gallery`, `--editor`). */
+export function initialAppUrl(argv: readonly string[]): string {
+  if (argv.includes("--gallery")) return `${APP_ORIGIN}/index.html#gallery`;
+  if (argv.includes("--editor")) return `${APP_ORIGIN}/index.html#editor`;
+  return `${APP_ORIGIN}/index.html`;
+}

@@ -51,6 +51,7 @@ export function TopBar() {
     return idx >= 0 ? idx + 1 : 1;
   });
   const hasVictory = useSelector((s) => s.worldView.victoryOutcome !== null);
+  const isGuest = useSelector((s) => s.isGuest);
 
   return (
     <header class="gm-card gm-topbar">
@@ -146,9 +147,13 @@ export function TopBar() {
           <CodexButton
             key={option.pace}
             variant="ghost"
+            disabled={isGuest}
+            data-host-only={isGuest ? "true" : undefined}
+            title={isGuest ? t("hud.host_only_pace", locale) : undefined}
             aria-pressed={pace === option.pace}
             aria-label={t(option.key, locale)}
             onClick={() => {
+              if (isGuest) return;
               playFoley("parchment");
               store.dispatchCommand({ type: "setPace", pace: option.pace });
             }}

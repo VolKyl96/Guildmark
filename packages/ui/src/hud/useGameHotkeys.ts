@@ -32,8 +32,10 @@ export function useGameHotkeys(engine: RefObject<StageEngine>): void {
       if (code === "Space" || code === "F5") event.preventDefault();
       if (event.repeat) return;
       if (code === "Space") {
+        if (store.getState().isGuest) return;
         setPace(store.getState().worldView.pace === 0 ? 1 : 0);
       } else if (Object.hasOwn(PACE_KEYS, code)) {
+        if (store.getState().isGuest) return;
         setPace(PACE_KEYS[code]);
       } else if (code === "KeyB") {
         playFoley("parchment");
@@ -42,6 +44,7 @@ export function useGameHotkeys(engine: RefObject<StageEngine>): void {
       } else if (code === "KeyC" || code === "Home") {
         engine.current?.centerOnViewerHero();
       } else if (code === "F5") {
+        if (store.getState().isGuest) return;
         void store.saveGame("quicksave").then((ok) => {
           if (ok) playFoley("seal");
         });

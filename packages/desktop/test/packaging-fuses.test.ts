@@ -10,7 +10,10 @@ import {
   GUILDMARK_FUSES,
   readFuseWire,
 } from "../scripts/fuses.mjs";
+import { APP_ORIGIN, initialAppUrl } from "../src/main/appProtocol";
+import { parseWebpDimensions, TOWN_ART_PLATES, verifyTownArtAssets } from "../../../tools/art-pipeline/buildTownArt4k.mjs";
 import { exportTownBlenderBundle } from "../../../tools/art-pipeline/exportTownToBlender.mjs";
+import { ICON_SIZES } from "../../../tools/art-pipeline/generateAppIcon.mjs";
 
 const desktopDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -23,11 +26,30 @@ function makeMockElectronBinary(initialWire = "10110001") {
   return Buffer.concat([prefix, sentinel, header, wire, suffix]);
 }
 
+function makeSyntheticVp8xWebp(width: number, height: number): Buffer {
+  const buf = Buffer.alloc(30);
+  buf.write("RIFF", 0, "ascii");
+  buf.writeUInt32LE(22, 4);
+  buf.write("WEBP", 8, "ascii");
+  buf.write("VP8X", 12, "ascii");
+  buf.writeUInt32LE(10, 16);
+  const w = width - 1;
+  const h = height - 1;
+  buf[24] = w & 0xff;
+  buf[25] = (w >> 8) & 0xff;
+  buf[26] = (w >> 16) & 0xff;
+  buf[27] = h & 0xff;
+  buf[28] = (h >> 8) & 0xff;
+  buf[29] = (h >> 16) & 0xff;
+  return buf;
+}
+
 describe("Guildmark Setup electron-builder config, Electron Fuses, and Blender exporter", () => {
-  it("ships complete Windows NSIS installer config matching UI resources and protocol association", async () => {
+  it("ships complete Windows NSIS installer config, PNG/ICO app icons, and protocol association", async () => {
     const yml = await fsp.readFile(path.join(desktopDir, "electron-builder.yml"), "utf8");
     expect(yml).toContain("productName: Guildmark");
     expect(yml).toContain("asar: true");
+    expect(yml).toContain("icon: build/icon.ico");
     expect(yml).toContain("from: ../ui/dist");
     expect(yml).toContain("to: ui");
     expect(yml).toContain("- guildmark");
@@ -36,6 +58,24 @@ describe("Guildmark Setup electron-builder config, Electron Fuses, and Blender e
 
     const iconStat = await fsp.stat(path.join(desktopDir, "build", "icon.svg"));
     expect(iconStat.size).toBeGreaterThan(100);
+
+    const png = await fsp.readFile(path.join(desktopDir, "build", "icon.png"));
+    expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    expect(png.readUInt32BE(16)).toBe(256);
+    expect(png.readUInt32BE(20)).toBe(256);
+
+    const ico = await fsp.readFile(path.join(desktopDir, "build", "icon.ico"));
+    expect(ico.readUInt16LE(0)).toBe(0);
+    expect(ico.readUInt16LE(2)).toBe(1);
+    expect(ico.readUInt16LE(4)).toBe(ICON_SIZES.length);
+    for (let i = 0; i < ICON_SIZES.length; i++) {
+      const size = ICON_SIZES[i];
+      const base = 6 + i * 16;
+      expect(ico[base]).toBe(size >= 256 ? 0 : size);
+      expect(ico[base + 1]).toBe(size >= 256 ? 0 : size);
+      const imgOffset = ico.readUInt32LE(base + 12);
+      expect(ico.subarray(imgOffset, imgOffset + 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    }
   });
 
   it("hardens Electron FuseV1 bytes (disables RUN_AS_NODE, NODE_OPTIONS, inspect; enables ASAR integrity) and preserves trailing fuses", () => {
@@ -68,7 +108,7 @@ describe("Guildmark Setup electron-builder config, Electron Fuses, and Blender e
     expect(() => applyFuseWire(Buffer.concat([before, Buffer.from(FUSE_SENTINEL, "latin1")]))).toThrow(/Duplicate/);
   });
 
-  it("exports matching NavGraph manifests and Blender 5.2 builder scripts for Kronburg and Nebelsteg", async () => {
+  it("exports matching NavGraph manifests and Blender 5.2 builder scripts (including plazas) for Kronburg and Nebelsteg", async () => {
     const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "guildmark-blender-"));
     try {
       for (const townId of TOWN_IDS) {
@@ -82,6 +122,7 @@ describe("Guildmark Setup electron-builder config, Electron Fuses, and Blender e
         expect(navJson.splines).toHaveLength(graph.splines.length);
         expect(navJson.barriers).toHaveLength(graph.barriers.length);
         expect(py).toContain("Blender 5.2");
+        expect(py).toContain("build_plaza_polygon");
         expect(py).toContain("4096");
         expect(py).toContain("2730");
         expect(py).toContain("windows_mask");
@@ -89,6 +130,38 @@ describe("Guildmark Setup electron-builder config, Electron Fuses, and Blender e
           expect(py).toContain(`"${season}"`);
         }
       }
+    } finally {
+      await fsp.rm(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("validates 4K WebP plate dimensions and resolves CLI launch hashes cleanly", async () => {
+    expect(initialAppUrl(["electron", "main.cjs"])).toBe(`${APP_ORIGIN}/index.html`);
+    expect(initialAppUrl(["electron", "main.cjs", "--gallery"])).toBe(`${APP_ORIGIN}/index.html#gallery`);
+    expect(initialAppUrl(["electron", "main.cjs", "--editor"])).toBe(`${APP_ORIGIN}/index.html#editor`);
+
+    expect(parseWebpDimensions(makeSyntheticVp8xWebp(4096, 2730))).toEqual({ width: 4096, height: 2730 });
+    expect(() => parseWebpDimensions(Buffer.from("not-webp"))).toThrow();
+
+    const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "guildmark-webp-"));
+    try {
+      const okBuf = makeSyntheticVp8xWebp(4096, 2730);
+      for (const townId of TOWN_IDS) {
+        await fsp.mkdir(path.join(tmp, townId), { recursive: true });
+        for (const plate of TOWN_ART_PLATES) {
+          await fsp.writeFile(path.join(tmp, townId, `${plate}.webp`), okBuf);
+        }
+      }
+      expect(await verifyTownArtAssets(tmp)).toEqual({ ok: true, filesChecked: 10, missing: [], invalid: [] });
+
+      await fsp.writeFile(path.join(tmp, "kronburg", "winter.webp"), makeSyntheticVp8xWebp(1920, 1080));
+      await fsp.rm(path.join(tmp, "nebelsteg", "windows_mask.webp"));
+      const report = await verifyTownArtAssets(tmp);
+      expect(report.ok).toBe(false);
+      expect(report.missing).toEqual(["nebelsteg/windows_mask.webp"]);
+      expect(report.invalid).toEqual([
+        { file: "kronburg/winter.webp", reason: "expected 4096x2730, got 1920x1080" },
+      ]);
     } finally {
       await fsp.rm(tmp, { recursive: true, force: true });
     }

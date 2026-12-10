@@ -72,6 +72,7 @@ export interface AppState {
   readonly dockNotice: "saved" | "invite_copied" | null;
   /** A chronicle is running in this session and can be returned to. */
   readonly hasActiveGame: boolean;
+  readonly isGuest: boolean;
   readonly remoteStatus: RemoteStatus;
 }
 
@@ -81,6 +82,7 @@ export interface AppStoreOptions {
   /** Initial standalone world (fixtures and tests). Kept private to the store. */
   readonly world?: WorldState;
   readonly bridge?: GuildmarkDesktopBridge | null;
+  readonly isGuest?: boolean;
 }
 
 export interface AppStore {
@@ -96,7 +98,8 @@ export interface AppStore {
     houseSeatCount?: HouseSeatCount,
     townId?: TownId,
     houseCount?: TableHouseCount,
-    victoryRule?: VictoryRule
+    victoryRule?: VictoryRule,
+    seatsPerRivalHouse?: 1 | 2
   ): void;
   loadGame(slot: string): void;
   /** Resolves false when saving is unavailable or the host refused. */

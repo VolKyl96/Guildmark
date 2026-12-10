@@ -154,6 +154,20 @@ def build_plot_building(plot, h_px: float, body_mat, roof_mat, window_mat):
     win.data.materials.append(window_mat)
 
 
+def build_plaza_polygon(plaza, h_px: float, mat):
+    pts = plaza.get("polygon") or []
+    if len(pts) < 3:
+        return None
+    mesh = bpy.data.meshes.new(f"plaza_{plaza['id']}")
+    verts = [(wx(p["x"]), wy(p["y"], h_px), 0.025) for p in pts]
+    mesh.from_pydata(verts, [], [list(range(len(verts)))])
+    mesh.update()
+    obj = bpy.data.objects.new(f"plaza_{plaza['id']}", mesh)
+    obj.data.materials.append(mat)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def build_town(nav_path: pathlib.Path):
     nav = json.loads(nav_path.read_text(encoding="utf-8"))
     w_px = float(nav["worldWidthPx"])
@@ -182,7 +196,10 @@ def build_town(nav_path: pathlib.Path):
         else:
             build_curve(f"cliff_{b['id']}", b["polyline"], h_px, 28.0, 0.28, cliff_mat)
 
-    # Streets, bridges & cobbled plazas
+    # Plazas, streets, bridges & cobbled squares
+    for pl in nav["plazas"]:
+        build_plaza_polygon(pl, h_px, road_mat)
+
     for sp in nav["splines"]:
         z = 0.09 if sp["isBridge"] else 0.03
         build_curve(f"road_{sp['id']}", sp["controlPoints"], h_px, sp["widthPx"], z, road_mat)

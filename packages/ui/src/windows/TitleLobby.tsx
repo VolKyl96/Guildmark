@@ -27,6 +27,7 @@ const INVITE_MESSAGES = {
 const DEFAULT_HOUSE = "Velmar";
 const SEAT_COUNTS: readonly HouseSeatCount[] = [1, 2, 3, 4];
 const HOUSE_COUNTS: readonly TableHouseCount[] = [5, 6, 7, 8];
+const RIVAL_SEAT_COUNTS = [1, 2] as const;
 const VICTORY_PRESETS = [
   { id: "endless", labelKey: "victory.mode.endless", rule: { mode: "endless" } },
   { id: "chronicle_3", labelKey: "victory.mode.chronicle_years_3", rule: { mode: "chronicle_years", targetYears: 3 } },
@@ -49,6 +50,7 @@ export function TitleLobby() {
   const [origin, setOrigin] = useState<OriginId>("yeomen");
   const [seatCount, setSeatCount] = useState<HouseSeatCount>(1);
   const [houseCount, setHouseCount] = useState<TableHouseCount>(6);
+  const [rivalSeats, setRivalSeats] = useState<1 | 2>(1);
   const [victoryPreset, setVictoryPreset] = useState<VictoryPresetId>("endless");
   const [seatId, setSeatId] = useState("");
   const rivals = ALL_RIVALS.slice(0, Math.max(0, houseCount - 1));
@@ -74,7 +76,7 @@ export function TitleLobby() {
           onSubmit={(event) => {
             event.preventDefault();
             playFoley("seal");
-            store.startNewGame(houseName, origin, seatCount, townId, houseCount, selectedVictory);
+            store.startNewGame(houseName, origin, seatCount, townId, houseCount, selectedVictory, rivalSeats);
           }}
         >
           <span class="gm-aux">{t("lobby.town", locale)}</span>
@@ -103,6 +105,14 @@ export function TitleLobby() {
           <div class="gm-segment" role="group" aria-label={t("lobby.house_count", locale)}>
             {HOUSE_COUNTS.map((n) => (
               <CodexButton key={n} variant="ghost" data-houses={n} aria-pressed={houseCount === n} onClick={() => setHouseCount(n)}>
+                {n}
+              </CodexButton>
+            ))}
+          </div>
+          <span class="gm-aux">{t("lobby.rival_seats", locale)}</span>
+          <div class="gm-segment" role="group" aria-label={t("lobby.rival_seats", locale)}>
+            {RIVAL_SEAT_COUNTS.map((n) => (
+              <CodexButton key={n} variant="ghost" data-rival-seats={n} aria-pressed={rivalSeats === n} onClick={() => setRivalSeats(n)}>
                 {n}
               </CodexButton>
             ))}
@@ -175,7 +185,13 @@ export function TitleLobby() {
               ...SEAT_COUNTS.slice(1).map(
                 (n) => [seatIdFor(PLAYER_DYNASTY_ID, n), t("lobby.seat_shared", locale, { n })] as const
               ),
-              ...rivals.map((d) => [d.id, t("lobby.seat_rival", locale, { house: houseTitle(d.houseName, locale) })] as const),
+              ...rivals.flatMap((d) => {
+                const house = houseTitle(d.houseName, locale);
+                return [
+                  [d.id, t("lobby.seat_rival", locale, { house })] as const,
+                  [seatIdFor(d.id, 2), t("lobby.seat_rival_partner", locale, { house })] as const,
+                ];
+              }),
             ]}
             onChange={setSeatId}
           />

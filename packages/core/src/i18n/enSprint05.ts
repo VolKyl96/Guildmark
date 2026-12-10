@@ -45,4 +45,9 @@ export const EN_SPRINT05_MESSAGES = {
   "gallery.portraits": "Illuminated Dynasty Portraits (Youth · Prime · Elder · Regalia)",
   "gallery.victory": "Chronicle Triumph Folio (Victory Modes)",
   "gallery.encounter": "Outskirts Encounter (Road Choice)",
+  "hud.host_only_pace": "Only the Table Host controls chronicle speed",
+  "dock.host_only_save": "Only the Table Host saves the table chronicle",
+  "victory.awaiting_host": "Awaiting the Table Host to continue free play…",
+  "lobby.rival_seats": "Seats per Rival House",
+  "lobby.seat_rival_partner": "{house} — Co-op Partner #2",
 } as const;

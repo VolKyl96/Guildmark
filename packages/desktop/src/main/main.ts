@@ -21,13 +21,14 @@ import {
 } from "@guildmark/core";
 import { INVITE_URI_PATTERN, LocalHostOutboundSchema, StartGamePayloadSchema } from "../host/messages";
 import { SaveSlotSchema } from "../host/saveStore";
-import { APP_ORIGIN, resolveUiFile, serveAppRequest } from "./appProtocol";
+import { APP_ORIGIN, initialAppUrl, resolveUiFile, serveAppRequest } from "./appProtocol";
 import { parseInviteUri, RemoteTable } from "./remoteTable";
 
 export { resolveUiFile };
 
 /** `--quick`: the renderer jumps straight into the latest (or a new) chronicle. */
-const isQuickLaunch = process.argv.includes("--quick");
+const isQuickLaunch =
+  process.argv.includes("--quick") && !process.argv.includes("--gallery") && !process.argv.includes("--editor");
 
 // Unpackaged runs would otherwise share Electron's generic `userData` folder.
 app.setName("Guildmark");
@@ -42,6 +43,7 @@ protocol.registerSchemesAsPrivileged([
 let mainWindow: BrowserWindow | null = null;
 let host: UtilityProcess | null = null;
 let remote: RemoteTable | null = null;
+let remoteInviteUri: string | null = null;
 let pendingInvite: string | null = null;
 let nextRequestId = 1;
 const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
@@ -93,6 +95,7 @@ function leaveRemote(): void {
   if (remote) sendToRenderer("gm:remoteStatus", null);
   remote?.close();
   remote = null;
+  remoteInviteUri = null;
 }
 
 // ------------------------------------------------------------ IPC (renderer -> main)
@@ -127,12 +130,17 @@ function registerIpc(): void {
   });
   ipcMain.handle("gm:listSaves", (event) => (trusted(event) ? hostRequest({ type: "listSaves" }) : []));
   ipcMain.handle("gm:saveGame", async (event, raw: unknown) => {
+    if (remote) throw new Error("guest cannot save remote table");
     const slot = SaveSlotSchema.safeParse(raw);
     if (!trusted(event) || !slot.success) throw new Error("invalid save slot");
     await hostRequest({ type: "saveGame", slot: slot.data });
   });
   ipcMain.handle("gm:getInviteUri", async (event) => {
     if (!trusted(event)) throw new Error("untrusted sender");
+    if (remote && remoteInviteUri) {
+      clipboard.writeText(remoteInviteUri);
+      return remoteInviteUri;
+    }
     const uri = String(await hostRequest({ type: "getInviteUri" }));
     clipboard.writeText(uri);
     return uri;
@@ -141,6 +149,7 @@ function registerIpc(): void {
     const invite = typeof raw === "string" ? parseInviteUri(raw) : null;
     if (!trusted(event) || !invite) return;
     leaveRemote();
+    remoteInviteUri = (raw as string).trim();
     let status: "reconnecting" | "connection_lost" | null = null;
     const setStatus = (next: typeof status) => {
       if (remote !== table || next === status) return;
@@ -205,7 +214,7 @@ function createWindow(): BrowserWindow {
     if (pendingInvite) sendToRenderer("gm:invite", pendingInvite);
     pendingInvite = null;
   });
-  void win.loadURL(`${APP_ORIGIN}/index.html`);
+  void win.loadURL(initialAppUrl(process.argv));
   return win;
 }
 
